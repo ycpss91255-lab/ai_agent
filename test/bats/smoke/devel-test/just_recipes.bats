@@ -47,6 +47,20 @@ checkout() {
   assert_output "exec-output"
 }
 
+@test "two just run at the same time start the container once" {
+  cat >"${BATS_TEST_TMPDIR}/bin/docker" <<'STUB'
+#!/bin/bash
+cat "${CALLS}.up" 2>/dev/null
+exit 0
+STUB
+  printf '#!/bin/bash\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/run.sh"
+  bash "${repo}/script/local/run/agent.sh" claude </dev/null >/dev/null 2>&1 &
+  bash "${repo}/script/local/run/agent.sh" codex </dev/null >/dev/null 2>&1
+  wait
+  assert_equal "$(grep -c '^run$' "${CALLS}")" "1"
+  assert_equal "$(grep -c '^\[exec\]' "${CALLS}")" "2"
+}
+
 @test "just setup slug gives each checkout its own image and project name" {
   other="$(checkout two)"
   run bash "${repo}/script/local/setup/slug.sh"
@@ -56,8 +70,9 @@ checkout() {
   run cat "${CALLS}"
   assert_line --index 0 --regexp '^\[setup\]\[set\]\[--local\]\[image\.rule_1\]\[string:ai_agent-[0-9a-f]{12}\]$'
   assert_line --index 1 --regexp '^\[setup\]\[set\]\[--local\]\[project\.name\]\[ai_agent-[0-9a-f]{12}\]$'
-  refute [ "${lines[0]}" = "${lines[2]}" ]
-  refute [ "${lines[1]}" = "${lines[3]}" ]
+  assert_line --index 2 "[setup][apply]"
+  refute [ "${lines[0]}" = "${lines[3]}" ]
+  refute [ "${lines[1]}" = "${lines[4]}" ]
 }
 
 @test "just setup workspace points the first mount at the directory and keeps the others" {
