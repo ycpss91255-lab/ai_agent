@@ -67,7 +67,7 @@ just run agy
 
 ## 日常の使い方
 
-引数は CLI に渡され、CLI の終了コードが返ります。agent はワークスペースのディレクトリで起動します。複数のターミナルを同時に開けます。すべて同じコンテナを共有し、停止するまで動き続けます。
+引数は CLI に渡され、CLI の終了コードが返ります。agent はワークスペースのディレクトリで起動します。複数のターミナルを同時に開けます。すべて同じコンテナを共有し、停止するまで動き続けます。ホストまたは Docker の再起動後は、`just run` を実行するとコンテナを作り直します。
 
 ```bash
 just run claude --version
@@ -106,7 +106,6 @@ just docker stop
 | `[[build.args]]` | 台湾のミラー、`Asia/Taipei` | APT ミラーとタイムゾーン |
 | `[network] mode` | `bridge` | rootless Docker で内側の Docker に必要 |
 | `[security] privileged` | `true` | 内側の Docker に必要 |
-| `[lifecycle] restart` | `unless-stopped` | Docker daemon の再起動後、コンテナが自動で復帰 |
 
 `just setup workspace` を実行しない場合、ワークスペースは名前が `_ws` で終わる最も近い親ディレクトリです。なければ checkout 自体になります。すべての設定は [`.base/README.md`](../.base/README.md) を参照してください。
 

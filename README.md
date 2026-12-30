@@ -67,7 +67,7 @@ just run agy
 
 ## Daily use
 
-Arguments go to the CLI, and its exit code comes back. The agents start in the workspace directory. Open as many terminals as you like; they share one container, which keeps running until you stop it.
+Arguments go to the CLI, and its exit code comes back. The agents start in the workspace directory. Open as many terminals as you like; they share one container, which keeps running until you stop it. After the host or Docker restarts, `just run` creates the container again.
 
 ```bash
 just run claude --version
@@ -106,7 +106,6 @@ just docker stop
 | `[[build.args]]` | Taiwan mirrors, `Asia/Taipei` | APT mirrors and time zone |
 | `[network] mode` | `bridge` | The inner Docker needs it under rootless Docker |
 | `[security] privileged` | `true` | The inner Docker needs it |
-| `[lifecycle] restart` | `unless-stopped` | The container comes back after the Docker daemon restarts |
 
 Without `just setup workspace`, the workspace is the nearest parent directory whose name ends in `_ws`, or the checkout itself. All settings are described in [`.base/README.md`](.base/README.md).
 

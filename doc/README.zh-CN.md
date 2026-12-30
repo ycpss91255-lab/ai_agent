@@ -67,7 +67,7 @@ just run agy
 
 ## 日常使用
 
-参数会传给 CLI，并返回它的退出码。agent 从工作区目录开始运行。可以同时打开多个终端，它们共用一个容器；容器会持续运行，直到你停止它。
+参数会传给 CLI，并返回它的退出码。agent 从工作区目录开始运行。可以同时打开多个终端，它们共用一个容器；容器会持续运行，直到你停止它。主机或 Docker 重新启动后，再执行 `just run` 就会重新创建容器。
 
 ```bash
 just run claude --version
@@ -106,7 +106,6 @@ just docker stop
 | `[[build.args]]` | 台湾的镜像站、`Asia/Taipei` | APT 镜像站与时区 |
 | `[network] mode` | `bridge` | rootless Docker 下，内层 Docker 需要这个设置 |
 | `[security] privileged` | `true` | 内层 Docker 需要这个设置 |
-| `[lifecycle] restart` | `unless-stopped` | Docker daemon 重新启动后，容器会自动恢复 |
 
 没有执行 `just setup workspace` 时，工作区是名称以 `_ws` 结尾的最近一层上层目录；没有的话，就是 checkout 本身。所有设置见 [`.base/README.md`](../.base/README.md)。
 
