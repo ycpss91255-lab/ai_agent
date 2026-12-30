@@ -1,9 +1,6 @@
 if [[ "${EUID}" != 0 && -z "${AS_HOST_USER:-}" ]] && read -r _ _host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}" && [[ "${_host_uid}" != 0 ]]; then
-  _bash=(bash)
-  if shopt -q login_shell; then _bash+=(-l); fi
-  if [[ -n "${BASH_EXECUTION_STRING+x}" ]]; then
-    exec as-host-user "${_bash[@]}" -ic "${BASH_EXECUTION_STRING}" "$0" "$@"
-  fi
-  exec as-host-user "${_bash[@]}"
+  mapfile -d '' -t _argv <"/proc/$$/cmdline"
+  if [[ "${_argv[0]}" == -* ]]; then _argv=(bash -l "${_argv[@]:1}"); fi
+  exec as-host-user bash "${_argv[@]:1}"
 fi
 unset _host_uid
