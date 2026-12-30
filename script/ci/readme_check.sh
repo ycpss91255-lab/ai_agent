@@ -63,6 +63,9 @@ run_block 1
 run_block 2
 run_block 3
 run_block 5
+[[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
+[[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
+[[ "$(just run agy --version 2>/dev/null)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "just run agy does not start agy"
 just docker exec as-host-user sh -c 'echo made >"${HOME}/work/made" && echo made >"${HOME}/.claude/made"'
 for file in projects/made .claude/made; do
   [[ "$(stat -c %u "${HOME}/${file}")" == "$(id -u)" ]] || fail "${file} is not owned by the host user"
