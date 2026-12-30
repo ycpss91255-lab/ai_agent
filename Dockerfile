@@ -374,9 +374,10 @@ ARG CONFIG_SRC="config"
 #     rm -rf /var/lib/apt/lists/* && \
 #     dpkg-query -W > /usr/local/share/base/packages.txt
 
-# Claude Code & OpenAI Codex CLI
+# Claude Code & OpenAI Codex CLI, plus the statusline the shared settings call.
 RUN npm install -g \
         @anthropic-ai/claude-code@2.1.355 \
+        ccstatusline@2.2.34 \
         @openai/codex@0.179.0 \
         && \
     usermod -aG docker "${USER}"
@@ -604,6 +605,7 @@ COPY Dockerfile /lint/Dockerfile
 # symlinks since the target sits inside the build context).
 COPY script/*.sh /lint/
 COPY script/docker/*.sh /lint/repo/
+COPY script/hooks/pre/run.sh /lint/hooks/pre/run.sh
 # Helpers sourced by the wrappers. Must sit next to them so
 # build.sh / run.sh / exec.sh / stop.sh / setup.sh can source _lib.sh
 # (which in turn sources i18n.sh); setup.sh also sources _tui_conf.sh.
@@ -614,7 +616,7 @@ COPY script/docker/*.sh /lint/repo/
 # under lib/. Single COPY preserves the directory structure.
 COPY .base/dist/script/docker/lib /lint/lib
 COPY .base/dist/script/docker/wrapper /lint/wrapper
-RUN shellcheck -S warning /lint/entrypoint.sh /lint/repo/*.sh /lint/wrapper/*.sh /lint/lib/*.sh
+RUN shellcheck -S warning /lint/entrypoint.sh /lint/repo/*.sh /lint/hooks/pre/*.sh /lint/wrapper/*.sh /lint/lib/*.sh
 WORKDIR /lint
 RUN hadolint Dockerfile
 

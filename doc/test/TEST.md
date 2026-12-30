@@ -1,6 +1,6 @@
 # TEST.md
 
-**50 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**58 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -83,3 +83,16 @@
 | `runc-rootless passes other calls to runc` | No bundle, no change |
 | `the inner dockerd uses runc-rootless under rootless Docker` | Entrypoint |
 | `the inner dockerd keeps its default runtime under rootful Docker` | Entrypoint |
+
+## test/bats/smoke/devel-test/host_settings.bats
+
+| Test | Description |
+|------|-------------|
+| `a command started in ~/work moves to the workspace's host path` | Agents find the host's memory |
+| `a command started outside ~/work stays where it is` | No other directory changes |
+| `the host's claude.json is copied in with mode 0600` | First start |
+| `an existing claude.json in the container is kept` | Later starts |
+| `the pre-run hook creates the shared directories and the snapshot` | Host side |
+| `the pre-run hook succeeds when the host has no claude.json` | Host side |
+| `the pre-run hook drops a snapshot the host no longer has` | Host side |
+| `the host's claude.json is copied in under rootless Docker` | First start |

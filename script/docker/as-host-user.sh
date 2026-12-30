@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ -n "${WS_PATH:-}" && -d "${WS_PATH}" && "${PWD}/" == "${HOME}/work/"* ]]; then
+  cd "${WS_PATH}${PWD#"${HOME}/work"}"
+fi
+
 read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
-if [[ "${EUID}" == 0 || "${host_uid}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
+seed='src="${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}"; dest="${HOME}/.claude.json"
+  [ -e "${dest}" ] || [ ! -s "${src}" ] || install -m 0600 "${src}" "${dest}"
+  exec "$@"'
+if [[ "${EUID}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
   exec "$@"
+fi
+if [[ "${host_uid}" == 0 ]]; then
+  exec sh -c "${seed}" sh "$@"
 fi
 if [[ -O "${HOME}" ]]; then
   sudo find "${HOME}" -xdev -user "$(id -u)" -exec chown -h 0:0 {} +
 fi
 exec sudo -E unshare --user --map-user="$(id -u)" --map-group="$(id -g)" -- \
-  env AS_HOST_USER=1 HOME="${HOME}" USER="$(id -un)" LOGNAME="$(id -un)" PATH="${PATH}" "$@"
+  env AS_HOST_USER=1 HOME="${HOME}" USER="$(id -un)" LOGNAME="$(id -un)" PATH="${PATH}" \
+  sh -c "${seed}" sh "$@"
