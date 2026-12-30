@@ -1,0 +1,2 @@
+# test/bats/smoke/shared/ -- repo-owned bats helpers and specs shared by the
+# devel-test and runtime-test stages. The Dockerfile copies it, so it must exist.

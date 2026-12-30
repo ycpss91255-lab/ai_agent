@@ -2,7 +2,7 @@
 
 # AI Agent 開発環境
 
-[![CI](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
+[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
 
 Docker-in-Docker (DinD) AI エージェント開発コンテナ。Claude Code、Gemini CLI、OpenAI Codex CLI がプリインストールされています。CPU と NVIDIA GPU の2つのバリアントを提供し、非 root ユーザーで実行され、ホストの UID/GID を自動的にマッチングします。
 
@@ -30,14 +30,14 @@ Docker-in-Docker (DinD) AI エージェント開発コンテナ。Claude Code、
 ## TL;DR
 
 ```bash
-./build.sh && ./run.sh    # ビルドして起動（CPU、デフォルト）
+just docker build && just docker run    # ビルドして起動（CPU、デフォルト）
 ```
 
 - Claude Code + Gemini CLI + OpenAI Codex CLI を含む隔離された Docker-in-Docker コンテナ
 - 非 root ユーザー、ホストから UID/GID を自動検出
 - 初回実行時に OAuth 認証情報を自動コピー、会話履歴はローカルに永続化
 - GPG AES-256 による API キーの暗号化（オプション）
-- デフォルトは CPU バリアント、GPU バリアントは `./run.sh devel-gpu` を使用
+- デフォルトは CPU バリアント、GPU バリアントは `just docker run devel-gpu` を使用
 
 ## 概要
 
@@ -120,18 +120,18 @@ flowchart LR
 
 ```bash
 # ビルド（実行のたびに .env を自動生成）
-./build.sh              # CPU バリアント（デフォルト）
-./build.sh devel-gpu    # GPU バリアント
-./build.sh --no-env test  # ビルドのみ、.env 更新なし
+just docker build              # CPU バリアント（デフォルト）
+just docker build devel-gpu    # GPU バリアント
+just docker build --no-env test  # ビルドのみ、.env 更新なし
 
 # 起動
-./run.sh                          # CPU バリアント（デフォルト）
-./run.sh devel-gpu                # GPU バリアント
-./run.sh --data-dir ../agent_foo  # データディレクトリを指定
-./run.sh --no-env -d              # バックグラウンド起動、.env 更新をスキップ
+just docker run                          # CPU バリアント（デフォルト）
+just docker run devel-gpu                # GPU バリアント
+just docker run --data-dir ../agent_foo  # データディレクトリを指定
+just docker run --no-env -d              # バックグラウンド起動、.env 更新をスキップ
 
 # 実行中のコンテナに入る
-./exec.sh
+just docker exec
 ```
 
 ## 会話の永続化
@@ -157,7 +157,7 @@ flowchart LR
 - 初回起動：OAuth 認証情報をホストからデータディレクトリにコピー
 - 以降の起動：データディレクトリに既存データがあれば、そのまま使用（上書きしない）
 - データディレクトリは自由にコピー、バックアップ、移動が可能
-- 手動オーバーライド：`./run.sh --data-dir /path/to/dir`
+- 手動オーバーライド：`just docker run --data-dir /path/to/dir`
 
 ## 複数インスタンスの実行
 
@@ -179,8 +179,8 @@ docker compose -p ai3 --env-file .env run --rm devel
 ```bash
 mkdir ../agent_proj1 ../agent_proj2
 
-./run.sh --data-dir ../agent_proj1
-./run.sh --data-dir ../agent_proj2
+just docker run --data-dir ../agent_proj1
+just docker run --data-dir ../agent_proj2
 ```
 
 認証情報、会話履歴、Session データは完全に隔離されます。クリーンアップ時は対応するディレクトリを削除するだけです：
@@ -236,7 +236,7 @@ rm .env.keys
 
 ```bash
 git subtree add --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 追加後のディレクトリ構造の例：
@@ -257,7 +257,7 @@ my_project/
 
 ```bash
 cd docker/ai_agent
-./build.sh && ./run.sh
+just docker build && just docker run
 ```
 
 `build.sh` は内部で `--base-path` を使用しているため、どこから実行してもパス検出が正しく動作します。
@@ -280,7 +280,7 @@ subtree が `my_project/docker/ai_agent/` にある場合：
 
 ```bash
 git subtree pull --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 > **注意事項**：

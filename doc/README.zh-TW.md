@@ -2,7 +2,7 @@
 
 # AI Agent 開發環境
 
-[![CI](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
+[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
 
 Docker-in-Docker (DinD) AI 代理開發容器，預裝 Claude Code、Gemini CLI 與 OpenAI Codex CLI。提供 CPU 與 NVIDIA GPU 兩種版本，以非 root 用戶運行，並自動對應主機的 UID/GID。
 
@@ -30,14 +30,14 @@ Docker-in-Docker (DinD) AI 代理開發容器，預裝 Claude Code、Gemini CLI 
 ## TL;DR
 
 ```bash
-./build.sh && ./run.sh    # 建置並啟動（CPU，預設）
+just docker build && just docker run    # 建置並啟動（CPU，預設）
 ```
 
 - 隔離的 Docker-in-Docker 容器，含 Claude Code + Gemini CLI + OpenAI Codex CLI
 - 非 root 用戶，自動從主機偵測 UID/GID
 - 首次運行時自動複製 OAuth 憑證，對話記錄持久化保存於本地
 - 可選擇以 GPG AES-256 加密 API 金鑰
-- 預設為 CPU 版本，GPU 版本請使用 `./run.sh devel-gpu`
+- 預設為 CPU 版本，GPU 版本請使用 `just docker run devel-gpu`
 
 ## 概覽
 
@@ -120,18 +120,18 @@ flowchart LR
 
 ```bash
 # 建置（每次執行時自動產生 .env）
-./build.sh              # CPU 版本（預設）
-./build.sh devel-gpu    # GPU 版本
-./build.sh --no-env test  # 建置但不更新 .env
+just docker build              # CPU 版本（預設）
+just docker build devel-gpu    # GPU 版本
+just docker build --no-env test  # 建置但不更新 .env
 
 # 啟動
-./run.sh                          # CPU 版本（預設）
-./run.sh devel-gpu                # GPU 版本
-./run.sh --data-dir ../agent_foo  # 指定資料目錄
-./run.sh --no-env -d              # 背景啟動，跳過 .env 更新
+just docker run                          # CPU 版本（預設）
+just docker run devel-gpu                # GPU 版本
+just docker run --data-dir ../agent_foo  # 指定資料目錄
+just docker run --no-env -d              # 背景啟動，跳過 .env 更新
 
 # 進入運行中的容器
-./exec.sh
+just docker exec
 ```
 
 ## 對話持久化
@@ -157,7 +157,7 @@ flowchart LR
 - 首次啟動：OAuth 憑證從主機複製到資料目錄
 - 後續啟動：資料目錄已有資料，直接使用（不覆寫）
 - 可自由複製、備份或移動資料目錄
-- 手動覆蓋：`./run.sh --data-dir /path/to/dir`
+- 手動覆蓋：`just docker run --data-dir /path/to/dir`
 
 ## 多實例運行
 
@@ -179,8 +179,8 @@ docker compose -p ai3 --env-file .env run --rm devel
 ```bash
 mkdir ../agent_proj1 ../agent_proj2
 
-./run.sh --data-dir ../agent_proj1
-./run.sh --data-dir ../agent_proj2
+just docker run --data-dir ../agent_proj1
+just docker run --data-dir ../agent_proj2
 ```
 
 憑證、對話記錄與 Session 資料完全隔離。清理時只需刪除對應目錄：
@@ -236,7 +236,7 @@ rm .env.keys
 
 ```bash
 git subtree add --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 加入後的目錄結構範例：
@@ -257,7 +257,7 @@ my_project/
 
 ```bash
 cd docker/ai_agent
-./build.sh && ./run.sh
+just docker build && just docker run
 ```
 
 `build.sh` 內部使用 `--base-path`，因此無論從何處執行，路徑偵測都能正確運作。
@@ -280,7 +280,7 @@ cd docker/ai_agent
 
 ```bash
 git subtree pull --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 > **注意事項**：
