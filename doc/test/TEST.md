@@ -96,3 +96,7 @@
 | `the pre-run hook succeeds when the host has no claude.json` | Host side |
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
+
+## script/ci/release_archive_check.sh
+
+Runs in the `release-archive` CI job, before any release. It packs the release archives as the release worker does, unpacks the `tar.gz` and the `zip`, and runs `just docker setup apply` and `just docker build` in each.

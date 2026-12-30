@@ -22,9 +22,23 @@ jobs:
       image_name: ai_agent
       merge_group_same_repo: 'true'
 
+  release-archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      files: ${{ steps.files.outputs.files }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: files
+        run: echo "files=$(paste -sd' ' script/ci/release_files.txt)" >> "${GITHUB_OUTPUT}"
+      - run: bash .base/script/ci/install-just.sh "$(bash .base/dist/script/base/just-version.sh)"
+      - run: script/ci/release_archive_check.sh
+
   ci-rollup:
     name: ci-rollup
-    needs: call-docker-build
+    needs: [call-docker-build, release-archive]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -32,11 +46,10 @@ jobs:
       - name: 檢查必要 job 結果
         env:
           BUILD_RESULT: ${{ needs.call-docker-build.result }}
+          ARCHIVE_RESULT: ${{ needs.release-archive.result }}
         run: |
-          if [ "${BUILD_RESULT}" != "success" ]; then
-            echo "call-docker-build 結果為 ${BUILD_RESULT}"
-            exit 1
-          fi
+          echo "call-docker-build：${BUILD_RESULT}；release-archive：${ARCHIVE_RESULT}"
+          [ "${BUILD_RESULT}" = success ] && [ "${ARCHIVE_RESULT}" = success ]
 
   call-release:
     needs: call-docker-build
