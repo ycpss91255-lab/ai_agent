@@ -7,11 +7,13 @@ readmes=(README.md doc/README.zh-TW.md doc/README.zh-CN.md doc/README.ja.md)
 fail() { printf 'readme_check: %s\n' "$*" >&2; exit 1; }
 
 blocks() { awk '/^```bash$/ { inside = 1; next } /^```$/ { if (inside) print "--"; inside = 0; next } inside' "$1"; }
-shape() { sed -nE 's/^(#+|\| ---|- ).*/\1/p' "$1"; }
+shape() { sed -nE 's/^(#+|\||- ).*/\1/p' "$1"; }
+inline() { awk '/^```/ { inside = !inside; next } !inside' "$1" | grep -oE '`[^`]+`' | sort; }
 
 for readme in "${readmes[@]}"; do
   diff <(blocks README.md) <(blocks "${readme}") || fail "${readme}: commands differ from README.md"
   diff <(shape README.md) <(shape "${readme}") || fail "${readme}: sections, lists or tables differ from README.md"
+  diff <(inline README.md) <(inline "${readme}") || fail "${readme}: inline code differs from README.md"
   while read -r link; do
     [[ -e "$(dirname "${readme}")/${link%%#*}" ]] || fail "${readme}: broken link ${link}"
   done < <(grep -oE '\]\([^)#][^)]*\)' "${readme}" | sed -E 's/^\]\((.*)\)$/\1/' | grep -v '^https\?:')
@@ -21,7 +23,7 @@ while read -r command; do
   grep -Fq "| \`${command//|/\\|}\` |" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
 done < <(blocks README.md | grep -E '^(just|docker|git|curl) ')
 while read -r command; do
-  grep -Fq "| \`${command}" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
+  grep -Eq "^\| \`${command}[ \`]" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
 done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
 
 mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
@@ -32,7 +34,12 @@ HOME="$(mktemp -d)"
 export HOME
 cleanup() {
   if [[ -f "${HOME}/ai_agent/.env.generated" ]]; then
-    (cd "${HOME}/ai_agent" && just docker stop) || true
+    (
+      cd "${HOME}/ai_agent"
+      just docker stop
+      image="$(sed -n 's/^IMAGE_NAME=//p' .env.generated)"
+      [[ "${image}" != ai_agent-* ]] || docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${image}:devel"
+    ) || true
   fi
   rm -rf -- "${HOME:?}"
 }

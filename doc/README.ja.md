@@ -80,8 +80,8 @@ just docker stop
 | `just run claude`、`just run codex`、`just run agy` | CLI を起動。コンテナが動いていなければ一緒に起動 |
 | `just docker exec bash` | 実行中のコンテナでシェルを開く |
 | `just docker stop` | コンテナを停止して削除。共有ディレクトリ以外のファイルは失われる |
-| `just docker build` | 更新後に image を再ビルド |
-| `just docker setup apply` | 設定ファイルの変更を適用 |
+| `just docker build` | 更新後に image を再ビルド。実行中のコンテナは `just docker stop` まで古いまま |
+| `just docker setup apply` | 設定ファイルの変更を適用。実行中のコンテナは `just docker stop` まで古いまま |
 
 ## ホストと共有する内容
 
@@ -97,7 +97,7 @@ just docker stop
 
 ## 設定
 
-`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` を実行してコンテナを再起動します。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
+`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
 
 | 設定 | 既定値 | 説明 |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ just docker exec as-host-user python3 script.py
 
 ## CLI の更新
 
-バージョンは [`Dockerfile`](../Dockerfile) で固定され、CLI は自動更新しません。npm のバージョン、または [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) に従って `AGY_URL` と `AGY_SHA512` を変更し、image を再ビルドします。
+バージョンは [`Dockerfile`](../Dockerfile) で固定され、CLI は自動更新しません。npm のバージョン、または [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) に従って `AGY_URL` と `AGY_SHA512` を変更し、`just docker build` と `just docker stop` を実行します。次の `just run` から新しいバージョンが起動します。
 
 ## 開発とテスト
 

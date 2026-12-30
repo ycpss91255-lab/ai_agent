@@ -80,8 +80,8 @@ just docker stop
 | `just run claude`, `just run codex`, `just run agy` | Start a CLI, and the container if it is not running |
 | `just docker exec bash` | Open a shell in the running container |
 | `just docker stop` | Stop and remove the container; files outside the shared directories are lost |
-| `just docker build` | Build the image again after an update |
-| `just docker setup apply` | Apply changes to the setup files |
+| `just docker build` | Build the image again after an update; a running container keeps the old one until `just docker stop` |
+| `just docker setup apply` | Apply changes to the setup files; a running container keeps the old ones until `just docker stop` |
 
 ## What is shared with the host
 
@@ -97,7 +97,7 @@ just docker stop
 
 ## Configuration
 
-`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and restart the container. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
+`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ just docker exec as-host-user python3 script.py
 
 ## Update the CLIs
 
-The versions are pinned in the [`Dockerfile`](Dockerfile) and the CLIs do not update themselves. Edit the npm versions, or `AGY_URL` and `AGY_SHA512` from the [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json), then build the image again.
+The versions are pinned in the [`Dockerfile`](Dockerfile) and the CLIs do not update themselves. Edit the npm versions, or `AGY_URL` and `AGY_SHA512` from the [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json), then run `just docker build` and `just docker stop`. The next `just run` starts the new versions.
 
 ## Development and tests
 
