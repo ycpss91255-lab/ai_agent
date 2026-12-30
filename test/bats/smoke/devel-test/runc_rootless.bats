@@ -35,6 +35,14 @@ source_entrypoint() {
   assert_equal "$(jq .process.oomScoreAdj "${bundle}/config.json")" "500"
 }
 
+@test "runc-rootless keeps 64-bit integers intact" {
+  echo '{"process":{"oomScoreAdj":0,"rlimits":[{"type":"RLIMIT_MEMLOCK","hard":18446744073709551615}]}}' >"${bundle}/config.json"
+  run create_with_own_score 300
+  run cat "${bundle}/config.json"
+  assert_output --partial "18446744073709551615"
+  assert_output --regexp '"oomScoreAdj": ?300'
+}
+
 @test "runc-rootless passes other calls to runc" {
   run runc-rootless --version
   assert_success

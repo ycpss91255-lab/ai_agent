@@ -1,6 +1,6 @@
 # TEST.md
 
-**45 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**46 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -75,6 +75,7 @@
 |------|-------------|
 | `runc-rootless raises a score below its own` | `oomScoreAdj` in the bundle |
 | `runc-rootless keeps a score above its own` | `oomScoreAdj` in the bundle |
+| `runc-rootless keeps 64-bit integers intact` | Unlimited rlimits |
 | `runc-rootless passes other calls to runc` | No bundle, no change |
 | `the inner dockerd uses runc-rootless under rootless Docker` | Entrypoint |
 | `the inner dockerd keeps its default runtime under rootful Docker` | Entrypoint |
