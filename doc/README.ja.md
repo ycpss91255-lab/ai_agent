@@ -26,7 +26,7 @@ just docker stop
 | workspace | 同じ絶対パスと `~/work` | 読み書き可 |
 | `~/.claude.json` | `~/.claude.json` | コンテナ作成時にコピー |
 
-- 各 CLI は memory、信頼設定、履歴を絶対パスで管理するため、workspace はホストと同じパスにもマウントします。`~/work` で起動したシェルと CLI は自動でそのパスに移動します。
+- 各 CLI は memory、信頼設定、履歴を絶対パスで管理するため、workspace はホストと同じパスにもマウントします。`~/work` で起動した CLI は自動でそのパスに移動し、rootless Docker ではシェルも移動します。
 - ログインは共有なので、コンテナ内で更新された token はホストにも反映されます。
 - コンテナ内の Claude が `~/.claude.json` に加えた変更は、ホストに反映されません。
 - **これはサンドボックスではありません。** コンテナ内の agent はホストの agent 設定と hooks を変更でき、ホストはそれを実行します。内側の Docker のため、コンテナは privileged で動作します。

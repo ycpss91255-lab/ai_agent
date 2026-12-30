@@ -26,7 +26,7 @@ just docker stop
 | the workspace | the same absolute path, and `~/work` | read-write |
 | `~/.claude.json` | `~/.claude.json` | copied when the container is created |
 
-- The agents key memory, trust and history on the absolute path, so the workspace keeps its host path. Shells and CLIs started in `~/work` move there.
+- The agents key memory, trust and history on the absolute path, so the workspace keeps its host path. CLIs started in `~/work` move there; under rootless Docker, shells do too.
 - Logins are shared, so a token refreshed in the container is refreshed for the host.
 - Changes Claude makes to `~/.claude.json` in the container do not reach the host.
 - **This is not a sandbox.** An agent in the container can change the host's agent settings and hooks, which the host then runs. The container is privileged because of the inner Docker.

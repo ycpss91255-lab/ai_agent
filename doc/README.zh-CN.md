@@ -26,7 +26,7 @@ just docker stop
 | workspace | 相同的绝对路径，以及 `~/work` | 可读写 |
 | `~/.claude.json` | `~/.claude.json` | 创建容器时复制 |
 
-- 三家都以绝对路径对应 memory、信任与历史，所以 workspace 保留主机的路径。在 `~/work` 启动的 shell 与 CLI 会自动切换过去。
+- 三家都以绝对路径对应 memory、信任与历史，所以 workspace 保留主机的路径。在 `~/work` 启动的 CLI 会自动切换过去；rootless Docker 下，shell 也会。
 - 登录是共用的，容器内刷新的 token，主机也同步更新。
 - 容器内的 Claude 对 `~/.claude.json` 的修改不会写回主机。
 - **这不是沙箱。** 容器内的 agent 能修改主机的 agent 设置与 hooks，而主机会执行它们。因为有内层 Docker，容器以 privileged 运行。
