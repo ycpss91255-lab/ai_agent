@@ -1,0 +1,18 @@
+set working-directory := '../../..'
+set positional-arguments
+
+[private]
+default:
+    @just --list run
+
+[doc('Start Claude Code in the container.')]
+claude *args:
+    @exec ./script/local/run/agent.sh claude "$@"
+
+[doc('Start Codex in the container.')]
+codex *args:
+    @exec ./script/local/run/agent.sh codex "$@"
+
+[doc('Start Antigravity CLI in the container.')]
+agy *args:
+    @exec ./script/local/run/agent.sh agy "$@"

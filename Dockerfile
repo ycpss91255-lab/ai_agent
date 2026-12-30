@@ -617,7 +617,7 @@ COPY script/local /lint/local
 # under lib/. Single COPY preserves the directory structure.
 COPY .base/dist/script/docker/lib /lint/lib
 COPY .base/dist/script/docker/wrapper /lint/wrapper
-RUN shellcheck -S warning /lint/entrypoint.sh /lint/repo/*.sh /lint/hooks/pre/*.sh /lint/wrapper/*.sh /lint/lib/*.sh
+RUN shellcheck -S warning /lint/entrypoint.sh /lint/repo/*.sh /lint/hooks/pre/*.sh /lint/local/*/*.sh /lint/wrapper/*.sh /lint/lib/*.sh
 WORKDIR /lint
 RUN hadolint Dockerfile
 
