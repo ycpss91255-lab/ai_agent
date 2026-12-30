@@ -7,3 +7,8 @@ default:
 [doc('Set the image and Compose project names for this checkout.')]
 slug:
     @./script/local/setup/slug.sh
+
+[doc('Mount DIR, with your projects, as the workspace.')]
+[positional-arguments]
+workspace dir:
+    @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/workspace.sh" "$1"
