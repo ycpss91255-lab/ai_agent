@@ -80,8 +80,8 @@ just docker stop
 | `just run claude`、`just run codex`、`just run agy` | 啟動 CLI；容器沒有執行時一併啟動 |
 | `just docker exec bash` | 在執行中的容器開啟 shell |
 | `just docker stop` | 停止並移除容器；共用目錄以外的檔案會消失 |
-| `just docker build` | 更新後重新建置 image |
-| `just docker setup apply` | 套用設定檔的修改 |
+| `just docker build` | 更新後重新建置 image；執行中的容器在 `just docker stop` 之前仍使用舊的 |
+| `just docker setup apply` | 套用設定檔的修改；執行中的容器在 `just docker stop` 之前仍使用舊的 |
 
 ## 與主機共用的內容
 
@@ -97,7 +97,7 @@ just docker stop
 
 ## 設定
 
-`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 並重新啟動容器。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
+`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
 
 | 設定 | 預設值 | 說明 |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ just docker exec as-host-user python3 script.py
 
 ## 更新 CLI
 
-版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不會自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 與 `AGY_SHA512`，再重新建置 image。
+版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不會自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 與 `AGY_SHA512`，再執行 `just docker build` 與 `just docker stop`。下一次 `just run` 就會啟動新版本。
 
 ## 開發與測試
 
