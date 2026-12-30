@@ -1,6 +1,6 @@
 # TEST.md
 
-**58 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**63 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -96,6 +96,16 @@
 | `the pre-run hook succeeds when the host has no claude.json` | Host side |
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
+
+## test/bats/smoke/devel-test/just_recipes.bats
+
+| Test | Description |
+|------|-------------|
+| `just run starts the container first when it is not running` | Arguments are passed on |
+| `just run enters the running container` | No second container |
+| `just run returns the CLI's exit code and keeps stdout clean` | Usable in scripts |
+| `two just run at the same time start the container once` | No race |
+| `just setup slug gives each checkout its own image and project name` | Two checkouts |
 
 ## script/ci/release_archive_check.sh
 

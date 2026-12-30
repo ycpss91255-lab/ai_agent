@@ -13,6 +13,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   -- repo previously had no LICENSE and no badges. Aligns with
   the org-wide Apache 2.0 migration tracked across 17 sister
   repos.
+- `just run claude`, `just run codex` and `just run agy` start a CLI, and the container if needed. `just setup slug` gives a checkout its own image and Compose project names (#82).
 - `merge_group` trigger and a `ci-rollup` check in the main workflow, so the merge queue can be enabled (#66).
 
 ### Changed

@@ -606,6 +606,7 @@ COPY Dockerfile /lint/Dockerfile
 COPY script/*.sh /lint/
 COPY script/docker/*.sh /lint/repo/
 COPY script/hooks/pre/run.sh /lint/hooks/pre/run.sh
+COPY script/local /lint/local
 # Helpers sourced by the wrappers. Must sit next to them so
 # build.sh / run.sh / exec.sh / stop.sh / setup.sh can source _lib.sh
 # (which in turn sources i18n.sh); setup.sh also sources _tui_conf.sh.
@@ -616,7 +617,7 @@ COPY script/hooks/pre/run.sh /lint/hooks/pre/run.sh
 # under lib/. Single COPY preserves the directory structure.
 COPY .base/dist/script/docker/lib /lint/lib
 COPY .base/dist/script/docker/wrapper /lint/wrapper
-RUN shellcheck -S warning /lint/entrypoint.sh /lint/repo/*.sh /lint/hooks/pre/*.sh /lint/wrapper/*.sh /lint/lib/*.sh
+RUN shellcheck -S warning /lint/entrypoint.sh /lint/repo/*.sh /lint/hooks/pre/*.sh /lint/local/*/*.sh /lint/wrapper/*.sh /lint/lib/*.sh
 WORKDIR /lint
 RUN hadolint Dockerfile
 
