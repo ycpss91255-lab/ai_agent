@@ -1,0 +1,61 @@
+#!/usr/bin/env bats
+
+setup() {
+  load "${BATS_TEST_DIRNAME}/test_helper"
+  repo="$(checkout one)"
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  export CALLS="${BATS_TEST_TMPDIR}/calls"
+  export RUNNING=""
+  cat >"${BATS_TEST_TMPDIR}/bin/docker" <<'STUB'
+#!/bin/bash
+[[ "$*" == *"project=me-ai_agent"* && "$*" == *"service=devel"* ]] && echo "${RUNNING}"
+exit 0
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}/bin/docker"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+}
+
+checkout() {
+  local dir="${BATS_TEST_TMPDIR}/$1" name
+  mkdir -p "${dir}/script"
+  cp -r /lint/local "${dir}/script/local"
+  echo "PROJECT_NAME=me-ai_agent" >"${dir}/.env.generated"
+  for name in run exec setup; do
+    printf '#!/bin/bash\necho %s\nprintf "[%%s]" %s "$@" >>"${CALLS}"; echo >>"${CALLS}"\n' "${name}-output" "${name}" >"${dir}/script/${name}.sh"
+  done
+  echo 'exit "${EXEC_STATUS:-0}"' >>"${dir}/script/exec.sh"
+  chmod +x "${dir}"/script/*.sh
+  echo "${dir}"
+}
+
+@test "just run starts the container first when it is not running" {
+  run bash "${repo}/script/local/run/agent.sh" claude -p "a b" </dev/null
+  assert_success
+  assert_equal "$(cat "${CALLS}")" "[run][-d]
+[exec][-T][--][claude][-p][a b]"
+}
+
+@test "just run enters the running container" {
+  RUNNING=abc123 run bash "${repo}/script/local/run/agent.sh" agy </dev/null
+  assert_success
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][--][agy]"
+}
+
+@test "just run returns the CLI's exit code and keeps stdout clean" {
+  EXEC_STATUS=7 run --separate-stderr bash "${repo}/script/local/run/agent.sh" codex </dev/null
+  assert_failure 7
+  assert_output "exec-output"
+}
+
+@test "just setup slug gives each checkout its own image and project name" {
+  other="$(checkout two)"
+  run bash "${repo}/script/local/setup/slug.sh"
+  assert_success
+  run bash "${other}/script/local/setup/slug.sh"
+  assert_success
+  run cat "${CALLS}"
+  assert_line --index 0 --regexp '^\[setup\]\[set\]\[--local\]\[image\.rule_1\]\[string:ai_agent-[0-9a-f]{12}\]$'
+  assert_line --index 1 --regexp '^\[setup\]\[set\]\[--local\]\[project\.name\]\[ai_agent-[0-9a-f]{12}\]$'
+  refute [ "${lines[0]}" = "${lines[2]}" ]
+  refute [ "${lines[1]}" = "${lines[3]}" ]
+}
