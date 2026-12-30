@@ -70,7 +70,7 @@ just docker exec as-host-user sh -c 'echo made >"${HOME}/work/made" && echo made
 for file in projects/made .claude/made; do
   [[ "$(stat -c %u "${HOME}/${file}")" == "$(id -u)" ]] || fail "${file} is not owned by the host user"
 done
-just docker exec as-host-user docker run --rm hello-world | grep -q 'Hello from Docker'
+[[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 run_block 4
 [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")" ]] ||
   fail "just docker stop left a container"
