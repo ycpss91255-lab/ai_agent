@@ -19,16 +19,6 @@ _start_dockerd() {
   fi
 }
 
-# ── OAuth: copy one credential file, on first run only ──
-_copy_credential() {
-  local src="$1" dest="$2" label="$3"
-  if [[ -f "${src}" && ! -f "${dest}" ]]; then
-    mkdir -p "$(dirname "${dest}")"
-    install -m 0600 "${src}" "${dest}"
-    echo "Initialized ${label} credentials from host."
-  fi
-}
-
 # ── API keys: decrypt .env.gpg if present ──
 _load_encrypted_env() {
   local enc="${HOME}/work/.env.gpg" decrypted key value
@@ -43,7 +33,5 @@ _load_encrypted_env() {
 }
 
 _start_dockerd
-_copy_credential /tmp/.claude-credentials.json "${HOME}/.claude/.credentials.json" Claude
-_copy_credential /tmp/.gemini-credentials.json "${HOME}/.gemini/oauth_creds.json" Gemini
 _load_encrypted_env
 set -- as-host-user "$@"

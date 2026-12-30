@@ -206,6 +206,9 @@ shm_size = ""
 # here parses, and nothing emits it. Use the numbered form until that
 # changes.
 [environment]
+env_1 = "WS_PATH=${WS_PATH}"
+# The CLIs are pinned in the image; an update belongs in the Dockerfile.
+env_2 = "DISABLE_AUTOUPDATER=1"
 # env_1 = "DISPLAY="
 # env_2 = "NVIDIA_VISIBLE_DEVICES=all"
 # env_3 = "PULSE_SERVER="
@@ -293,3 +296,33 @@ wrapper_transcript_days = 14
 [[volumes]]
 source = "${WS_PATH}"
 target = "/home/${USER_NAME}/work"
+
+# The workspace again, at its host path: the agents key memory, trust and
+# history on the absolute path.
+[[volumes]]
+source = "${WS_PATH}"
+target = "${WS_PATH}"
+
+# Memory, settings, skills, hooks, history and logins, shared read-write with
+# the host. A token refreshed in here is therefore refreshed for the host too.
+[[volumes]]
+source = "${HOME}/.claude"
+target = "/home/${USER_NAME}/.claude"
+
+[[volumes]]
+source = "${HOME}/.codex"
+target = "/home/${USER_NAME}/.codex"
+
+[[volumes]]
+source = "${HOME}/.gemini"
+target = "/home/${USER_NAME}/.gemini"
+
+[[volumes]]
+source = "${HOME}/.agents"
+target = "/home/${USER_NAME}/.agents"
+
+# A snapshot of the host's ~/.claude.json, taken by script/hooks/pre/run.sh.
+[[volumes]]
+source = "./data/host-claude"
+target = "/run/host-claude"
+mode = "ro"

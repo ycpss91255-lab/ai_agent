@@ -2,381 +2,54 @@
 
 [![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](./LICENSE)
 
-[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml)
-
 **[English](README.md)** | **[繁體中文](doc/README.zh-TW.md)** | **[简体中文](doc/README.zh-CN.md)** | **[日本語](doc/README.ja.md)**
 
-Docker-in-Docker (DinD) development container for AI agents, with Claude Code, Gemini CLI, and OpenAI Codex CLI pre-installed. Available in CPU and NVIDIA GPU variants. Runs as non-root user with host UID/GID matching.
+One development container with **Claude Code**, **OpenAI Codex** and **Antigravity (agy)**. The three share the host's memory, settings, skills, hooks and logins, and can use an isolated Docker daemon inside the container.
 
-## Table of Contents
+## Quick start
 
-- [TL;DR](#tldr)
-- [Overview](#overview)
-- [Prerequisites](#prerequisites)
-- [Quick Start](#quick-start)
-- [Conversation Persistence](#conversation-persistence)
-- [Running Multiple Instances](#running-multiple-instances)
-- [Authentication](#authentication)
-  - [OAuth (Interactive Login)](#oauth-interactive-login)
-  - [API Key (Encrypted)](#api-key-encrypted)
-- [Usage as Subtree](#usage-as-subtree)
-- [Configuration](#configuration)
-- [Smoke Tests](#smoke-tests)
-- [Architecture](#architecture)
-  - [Dockerfile Stages](#dockerfile-stages)
-  - [Compose Services](#compose-services)
-  - [Entrypoint Flow](#entrypoint-flow)
-  - [Pre-installed Tools](#pre-installed-tools)
-  - [Container Capabilities](#container-capabilities)
-
-## TL;DR
+Needs Docker with Compose v2, [`just`](https://github.com/casey/just), and an x86_64 host. Log in to each CLI on the host first.
 
 ```bash
-just docker build && just docker run    # Build and run (CPU, default)
+just docker build
+just docker run            # shell in the container
+just docker run claude     # or codex, agy
+just docker exec           # another shell in the running container
+just docker stop
 ```
 
-- Isolated Docker-in-Docker container with Claude Code + Gemini CLI + OpenAI Codex CLI
-- Non-root user, auto-detected UID/GID from host
-- OAuth credentials auto-copied on first run, conversations persisted locally
-- Optionally encrypted API keys (GPG AES-256)
-- CPU default, GPU via `just docker run devel-gpu`
+## What is shared with the host
 
-## Overview
+| Host | Container | Mode |
+|---|---|---|
+| `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` | same path under the home | read-write |
+| the workspace | the same absolute path, and `~/work` | read-write |
+| `~/.claude.json` | `~/.claude.json` | copied when the container is created |
 
-```mermaid
-graph TB
-    subgraph Host
-        H_OAuth["~/.claude & ~/.gemini & ~/.codex<br/>(OAuth credentials)"]
-        H_WS["Workspace<br/>(WS_PATH)"]
-        H_Data["Data Directory<br/>(agent_* or ./data/)"]
-    end
+- The agents key memory, trust and history on the absolute path, so the workspace keeps its host path. Shells and CLIs started in `~/work` move there.
+- Logins are shared, so a token refreshed in the container is refreshed for the host.
+- Changes Claude makes to `~/.claude.json` in the container do not reach the host.
+- **This is not a sandbox.** An agent in the container can change the host's agent settings and hooks, which the host then runs. The container is privileged because of the inner Docker.
 
-    subgraph "Container (DinD)"
-        EP["entrypoint.sh"]
-        DinD["dockerd<br/>(isolated)"]
-        Claude["Claude Code"]
-        Gemini["Gemini CLI"]
-        Codex["Codex CLI"]
-        Tools["git, python3, jq,<br/>ripgrep, make, cmake..."]
+## Rootless Docker
 
-        EP -->|"1. start"| DinD
-        EP -->|"2. copy credentials<br/>(first run)"| Claude
-        EP -->|"2."| Gemini
-        EP -->|"2."| Codex
-        EP -->|"3. decrypt API keys<br/>(if .env.gpg)"| Tools
-    end
-
-    H_OAuth -->|"read-only mount"| EP
-    H_WS -->|"bind mount<br/>~/work"| Tools
-    H_Data -->|"bind mount<br/>~/.claude, ~/.gemini,<br/>~/.codex"| Claude
-    H_Data -->|"bind mount"| Gemini
-    H_Data -->|"bind mount"| Codex
-
-```
-
-```mermaid
-graph LR
-    subgraph "Dockerfile Stages"
-        sys["sys<br/>user, locale, tz"]
-        base["base<br/>dev tools, docker"]
-        devel["devel<br/>claude, gemini, codex"]
-        test["test<br/>bats smoke test"]
-    end
-
-    sys --> base --> devel --> test
-
-    subgraph "Compose Services"
-        S_CPU["devel<br/>(CPU, default)"]
-        S_GPU["devel-gpu<br/>(NVIDIA GPU)"]
-        S_Test["test<br/>(ephemeral)"]
-    end
-
-    devel -.-> S_CPU
-    devel -.-> S_GPU
-    test -.-> S_Test
-
-```
-
-```mermaid
-flowchart LR
-    subgraph "run.sh"
-        A["Generate .env<br/>(template)"] --> B["Derive BASE_IMAGE<br/>(post_setup.sh)"]
-        B --> C{"--data-dir?"}
-        C -->|yes| D["Use specified dir"]
-        C -->|no| E{"agent_* found?"}
-        E -->|yes| F["Use agent_* dir"]
-        E -->|no| G["Use ./data/"]
-        D --> H["docker compose run"]
-        F --> H
-        G --> H
-    end
-```
-
-## Prerequisites
-
-- Docker with Compose V2
-- GPU variant requires [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
-- Host-side OAuth login for Claude Code (`claude`), Gemini CLI (`gemini`), and/or Codex CLI (`codex`)
-
-## Quick Start
+Under rootless Docker the host user is container uid 0, so the image's uid 1000 cannot use the host's files. `as-host-user` runs a command in a user namespace that maps uid 1000 onto the host user: it stays non-root and has no capabilities. Shells and the three CLIs use it automatically; for any other one-shot command write it out:
 
 ```bash
-# Build (auto-generates .env on every run)
-just docker build              # CPU variant (default)
-just docker build devel-gpu    # GPU variant
-just docker build --no-env test  # Build without refreshing .env
-
-# Run
-just docker run                          # CPU variant (default)
-just docker run devel-gpu                # GPU variant
-just docker run --data-dir ../agent_foo  # Specify data directory
-just docker run --no-env -d              # Background start, skip .env refresh
-
-# Exec into running container
-just docker exec
+just docker run as-host-user python3 script.py
 ```
 
-## Conversation Persistence
+`sudo` does not work inside it. For root, use `docker exec -u root <container> bash`.
 
-Conversation history and session data are persisted via bind mount, surviving container restarts.
+## Updating the CLIs
 
-`run.sh` automatically scans upward from the project directory for an `agent_*` directory. If found, data is stored there; otherwise it falls back to `./data/`.
-
-```
-# Example: if ../agent_myproject/ exists
-../agent_myproject/
-├── .claude/    # Claude Code conversations, settings, session
-├── .gemini/    # Gemini CLI conversations, settings, session
-└── .codex/     # Codex CLI conversations, settings, session
-
-# Fallback: no agent_* directory found
-./data/
-├── .claude/
-├── .gemini/
-└── .codex/
-```
-
-- First startup: OAuth credentials are copied from the host into the data directory
-- Subsequent startups: data directory already has data and is used directly (no overwrite)
-- You can freely copy, backup, or move the data directory
-- Override manually: `just docker run --data-dir /path/to/dir`
-
-## Running Multiple Instances
-
-Use `--project-name` (`-p`) to create fully isolated instances, each with its own named volumes:
-
-```bash
-# Instance 1
-docker compose -p ai1 --env-file .env run --rm devel
-
-# Instance 2 (in another terminal)
-docker compose -p ai2 --env-file .env run --rm devel
-
-# Instance 3
-docker compose -p ai3 --env-file .env run --rm devel
-```
-
-For multiple instances, create separate `agent_*` directories:
-
-```bash
-mkdir ../agent_proj1 ../agent_proj2
-
-just docker run --data-dir ../agent_proj1
-just docker run --data-dir ../agent_proj2
-```
-
-Credentials, conversations, and session data are fully isolated. To clean up, simply delete the directory:
-
-```bash
-rm -rf ../agent_proj1
-```
-
-## Authentication
-
-Two methods are supported. Both can be used at the same time.
-
-### OAuth (Interactive Login)
-
-For interactive CLI usage. Log in on the host first:
-
-```bash
-claude   # Log in to Claude Code
-gemini   # Log in to Gemini CLI
-codex    # Log in to Codex CLI
-```
-
-Credentials (`~/.claude`, `~/.gemini`, `~/.codex`) are mounted read-only into the container and copied into the data directory on first startup. Subsequent startups reuse the existing data.
-
-### API Key (Encrypted)
-
-For programmatic API access. Keys are stored encrypted with GPG (AES-256), never in plaintext.
-
-```bash
-# 1. Create plaintext .env
-cat <<EOF > .env.keys
-ANTHROPIC_API_KEY=sk-ant-xxxxx
-GEMINI_API_KEY=xxxxx
-OPENAI_API_KEY=sk-xxxxx
-EOF
-
-# 2. Encrypt (you will be prompted to set a passphrase)
-encrypt_env.sh    # available inside container, or ./encrypt_env.sh on host
-
-# 3. Remove plaintext
-rm .env.keys
-```
-
-On container startup, if `.env.gpg` is detected in the workspace, you will be prompted for the passphrase. Decrypted keys are only held in memory as environment variables.
-
-> **Note:** `.env` and `.env.gpg` are already in `.gitignore`.
-
-## Usage as Subtree
-
-This repo can be embedded into another project via `git subtree`, letting the project carry its own Docker dev environment.
-
-### Adding to Your Project
-
-```bash
-git subtree add --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-lab/ai_agent.git main --squash
-```
-
-Example directory structure after adding:
-
-```text
-my_project/
-├── src/                         # Project source code
-├── docker/ai_agent/             # Subtree
-│   ├── build.sh
-│   ├── run.sh
-│   ├── compose.yaml
-│   ├── Dockerfile
-│   └── .base/
-└── ...
-```
-
-### Building and Running
-
-```bash
-cd docker/ai_agent
-just docker build && just docker run
-```
-
-`build.sh` uses `--base-path` internally, so path detection works correctly regardless of where you run it from.
-
-### Workspace Detection
-
-<details>
-<summary>Click to expand detection behavior when used as subtree</summary>
-
-When the subtree sits at `my_project/docker/ai_agent/`:
-
-- **IMAGE_NAME**: directory name is `ai_agent` (not `docker_*`), so detection falls through to `.env.example` which has `IMAGE_NAME=ai_agent` — works correctly.
-- **WS_PATH**: strategy 1 (sibling scan) and strategy 2 (path traversal) may not match, so strategy 3 (fallback) resolves to the parent directory (`my_project/docker/`).
-
-**Recommendation**: after the first build, edit `WS_PATH` in `.env` to point to your actual workspace. The value is preserved on subsequent builds.
-
-</details>
-
-### Syncing with Upstream
-
-```bash
-git subtree pull --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-lab/ai_agent.git main --squash
-```
-
-> **Notes**:
-> - Local modifications are tracked by git normally.
-> - `subtree pull` may produce merge conflicts if upstream changed the same files you modified locally.
-> - Do **not** modify `.base/` inside the subtree — it is managed by the env repo's own subtree.
+Versions are pinned in the `Dockerfile` and self-update is off. Edit the npm versions, or `AGY_URL` and `AGY_SHA512` from the [manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json), then rebuild.
 
 ## Configuration
 
-`.env` is auto-generated on every `build.sh` / `run.sh` invocation (pass `--no-env` to skip). See [.env.example](.env.example) for details.
+`setup.toml` holds mounts, network and privileges; `setup.local.toml` overrides it per machine. See [`.base/README.md`](.base/README.md). Tests are listed in [TEST.md](doc/test/TEST.md).
 
-| Variable | Description |
-|----------|-------------|
-| `USER_NAME` / `USER_UID` / `USER_GID` | Container user matching host (auto-detected) |
-| `GPU_ENABLED` | Auto-detected, drives `BASE_IMAGE` and `GPU_VARIANT` |
-| `BASE_IMAGE` | `node:20-slim` (CPU) or `nvidia/cuda:13.1.1-cudnn-devel-ubuntu24.04` (GPU) |
-| `WS_PATH` | Host path mounted to `~/work` inside container |
-| `IMAGE_NAME` | Docker image name (default: `ai_agent`) |
+## Known gaps
 
-## Smoke Tests
-
-See [TEST.md](doc/test/TEST.md) for details.
-
-## Architecture
-
-```text
-ai_agent/
-├── Dockerfile                                    # Multi-stage build (sys -> base -> devel -> test)
-├── compose.yaml                                  # Services: devel (CPU), devel-gpu, test
-├── build.sh -> .base/script/docker/build.sh   # Symlink
-├── run.sh -> .base/script/docker/run.sh       # Symlink
-├── exec.sh -> .base/script/docker/exec.sh     # Symlink
-├── stop.sh -> .base/script/docker/stop.sh     # Symlink
-├── Makefile -> .base/script/docker/Makefile   # Symlink
-├── encrypt_env.sh                                # Helper to encrypt API keys
-├── post_setup.sh                                 # Derives BASE_IMAGE from GPU_ENABLED
-├── .env.example                                  # IMAGE_NAME fallback
-├── setup.conf                                    # Repo override of .base/setup.conf
-├── script/
-│   └── entrypoint.sh                             # DinD startup, OAuth copy, API key decryption
-├── test/
-│   └── smoke/
-│       └── agent_env.bats                        # Bats smoke tests (repo-specific)
-├── doc/                                          # Translated READMEs
-│   ├── README.zh-TW.md
-│   ├── README.zh-CN.md
-│   └── README.ja.md
-├── .base/                                     # Shared scripts, tests, CI (git subtree)
-├── .github/workflows/
-│   └── main.yaml                                 # CI/CD (calls template reusable workflows)
-└── README.md
-```
-
-### Dockerfile Stages
-
-| Stage | Purpose |
-|-------|---------|
-| `sys` | User/group creation, locale, timezone, Node.js (GPU only) |
-| `base` | Dev tools, Python, build tools, Docker, jq, ripgrep |
-| `devel` | Claude Code, Gemini CLI, Codex CLI, entrypoint, non-root user |
-| `test` | Bats smoke tests (ephemeral, discarded after verification) |
-
-### Compose Services
-
-| Service | Description |
-|---------|-------------|
-| `devel` | CPU variant (default) |
-| `devel-gpu` | GPU variant with NVIDIA device reservation |
-| `test` | Smoke test (profile-gated) |
-
-### Entrypoint Flow
-
-1. Start `dockerd` (DinD) via sudo, wait until ready (up to 30s)
-2. Copy OAuth credentials from read-only mount into `data/` directory (first run only)
-3. Decrypt `.env.gpg` and export API keys as environment variables (if present)
-4. Execute CMD (`bash`)
-
-### Pre-installed Tools
-
-| Tool | Purpose |
-|------|---------|
-| Claude Code | Anthropic AI CLI |
-| Gemini CLI | Google AI CLI |
-| Codex CLI | OpenAI AI CLI |
-| Docker (DinD) | Isolated Docker daemon inside container |
-| Node.js 20 | Runtime for CLI tools |
-| Python 3 | Scripting and development |
-| git, curl, wget | Version control and downloads |
-| jq, ripgrep | JSON processing and code search |
-| make, g++, cmake | Build toolchain |
-| tree | Directory visualization |
-
-GPU variant additionally includes: CUDA 13.1.1, cuDNN, OpenCL, Vulkan.
-
-### Container Capabilities
-
-Both services require `SYS_ADMIN`, `NET_ADMIN`, `MKNOD` capabilities with `seccomp:unconfined` for DinD to function. The inner Docker daemon is fully isolated from the host.
+- The GPU variant has not been ported to the current base.
+- `.env.gpg` (encrypted API keys) is untested with `just docker run`, which does not pass through the entrypoint.
