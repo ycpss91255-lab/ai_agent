@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+repo="${PWD}"
+readmes=(README.md doc/README.zh-TW.md doc/README.zh-CN.md doc/README.ja.md)
+fail() { printf 'readme_check: %s\n' "$*" >&2; exit 1; }
+
+blocks() { awk '/^```bash$/ { inside = 1; next } /^```$/ { if (inside) print "--"; inside = 0; next } inside' "$1"; }
+shape() { sed -nE 's/^(#+|\| ---|- ).*/\1/p' "$1"; }
+
+for readme in "${readmes[@]}"; do
+  diff <(blocks README.md) <(blocks "${readme}") || fail "${readme}: commands differ from README.md"
+  diff <(shape README.md) <(shape "${readme}") || fail "${readme}: sections, lists or tables differ from README.md"
+  while read -r link; do
+    [[ -e "$(dirname "${readme}")/${link%%#*}" ]] || fail "${readme}: broken link ${link}"
+  done < <(grep -oE '\]\([^)#][^)]*\)' "${readme}" | sed -E 's/^\]\((.*)\)$/\1/' | grep -v '^https\?:')
+done
+
+while read -r command; do
+  grep -Fq "| \`${command}\` |" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
+done < <({ blocks README.md; grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`'; } | grep -E '^(just|docker|git|curl) ' | sort -u)
+
+mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
+[[ "${#block[@]}" == 7 ]] || fail "README.md: expected 7 bash blocks, found ${#block[@]}"
+
+export DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
+HOME="$(mktemp -d)"
+export HOME
+cleanup() {
+  if [[ -f "${HOME}/ai_agent/.env.generated" ]]; then
+    (cd "${HOME}/ai_agent" && just docker stop) || true
+  fi
+  rm -rf -- "${HOME:?}"
+}
+trap cleanup EXIT
+git config --global url."${repo}".insteadOf https://github.com/ycpss91255-lab/ai_agent.git
+git config --global --add safe.directory "${repo}/.git"
+mkdir "${HOME}/projects"
+echo 'print("script.py ran")' >"${HOME}/projects/script.py"
+
+run_block() {
+  printf '== block %s\n' "$1"
+  local line
+  while IFS= read -r line; do
+    printf '$ %s\n' "${line}"
+    case "${line}" in
+      'just run '*' '*) ;;
+      'just run '*) line+=" --version" ;;
+      'just docker exec bash') line="script -qec '${line}' /dev/null </dev/null" ;;
+    esac
+    eval "${line}"
+  done < <(printf '%s' "${block[$1]}")
+}
+
+cd "${HOME}"
+run_block 0
+run_block 1
+[[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
+run_block 2
+run_block 3
+run_block 5
+just docker exec as-host-user sh -c 'echo made >"${HOME}/work/made" && echo made >"${HOME}/.claude/made"'
+for file in projects/made .claude/made; do
+  [[ "$(stat -c %u "${HOME}/${file}")" == "$(id -u)" ]] || fail "${file} is not owned by the host user"
+done
+just docker exec as-host-user docker run --rm hello-world | grep -q 'Hello from Docker'
+run_block 4
+[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")" ]] ||
+  fail "just docker stop left a container"
+echo "readme_check: ok"
