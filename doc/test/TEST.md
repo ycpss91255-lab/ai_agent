@@ -1,6 +1,6 @@
 # TEST.md
 
-**67 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**68 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -106,6 +106,7 @@
 | `just run starts the container first when it is not running` | Arguments are passed on |
 | `just run enters the running container` | No second container |
 | `just run returns the CLI's exit code and keeps stdout clean` | Usable in scripts |
+| `two just run at the same time start the container once` | No race |
 | `just setup slug gives each checkout its own image and project name` | Two checkouts |
 | `just setup workspace points the first mount at the directory and keeps the others` | Relative path |
 | `just setup workspace leaves the settings alone when the directory is missing` | |
