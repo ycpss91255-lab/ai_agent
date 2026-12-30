@@ -1,6 +1,6 @@
 # TEST.md
 
-**40 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**42 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -65,6 +65,8 @@
 | `an interactive shell moves to the host user under rootless Docker` | bashrc drop-in |
 | `an interactive shell keeps its command, arguments and status under rootless Docker` | `bash -ic` |
 | `a root shell stays root under rootless Docker` | `docker exec -u root` |
+| `as-host-user runs the command unchanged for root` | No sudo |
+| `an interactive shell keeps its script and arguments under rootless Docker` | `bash -i <script>` |
 | `a login shell finds the agent CLI wrappers` | `/etc/profile` resets PATH |
 | `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |

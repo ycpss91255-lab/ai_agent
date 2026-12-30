@@ -82,6 +82,23 @@ rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
   assert_line "uid 0"
 }
 
+@test "as-host-user runs the command unchanged for root" {
+  rootless
+  run sudo env HOME="${HOME}" AS_HOST_USER_UID_MAP="${AS_HOST_USER_UID_MAP}" /usr/local/bin/as-host-user id -u
+  assert_success
+  assert_output "0"
+}
+
+@test "an interactive shell keeps its script and arguments under rootless Docker" {
+  rootless
+  stub as-host-user 'echo mapped; AS_HOST_USER=1 exec "$@"'
+  echo 'echo "script [$1]"; exit 6' >"${BATS_TEST_TMPDIR}/s.sh"
+  run bash -i "${BATS_TEST_TMPDIR}/s.sh" "q w"
+  assert_failure 6
+  assert_line "mapped"
+  assert_line "script [q w]"
+}
+
 @test "a login shell finds the agent CLI wrappers" {
   run bash -lc 'command -v claude'
   assert_success
