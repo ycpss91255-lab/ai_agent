@@ -1,5 +1,3 @@
-**[English](CHANGELOG.md)** | **[繁體中文](CHANGELOG.zh-TW.md)** | **[简体中文](CHANGELOG.zh-CN.md)** | **[日本語](CHANGELOG.ja.md)**
-
 # Changelog
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
@@ -7,32 +5,51 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v3.0.0]
+
+One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's memory, settings and logins. The repository now builds on [base](https://github.com/ycpss91255-lab/base) v0.43.0-rc9.
+
+### Breaking changes
+
+- **Not a sandbox any more.** The host's `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
+- **Data directories are gone.** `./data/`, `agent_*` and `--data-dir` are no longer used. Conversations in them are not imported, and nothing deletes them.
+- **Gemini CLI is replaced by Antigravity CLI (`agy`)** (#71).
+- **Commands run through `just`.** `build.sh`, `run.sh`, `exec.sh` and `stop.sh` are no longer in the repository root.
+- **Settings moved** from `.env` to `setup.toml` and `setup.local.toml`. `WS_PATH`, `DATA_DIR` and `*_HOST_DIR` in `.env` are ignored.
+- **The GPU variant `devel-gpu` is gone** (#74).
+- **x86_64 only**, because `agy` is pinned to that build.
+- **API keys in `.env.gpg` do not reach the CLIs.** Log in on the host instead.
+
+### Upgrade from v2.0.0
+
+1. Stop the old container with `./stop.sh`.
+2. Log in to `claude`, `codex` and `agy` on the host.
+3. Make a new clone and follow the [Quick start](https://github.com/ycpss91255-lab/ai_agent#quick-start). Use `just setup workspace DIR` for the directory that `WS_PATH` named.
+4. Copy what you still need from the old data directory by hand.
+
+| v2.0.0 | v3.0.0 |
+| --- | --- |
+| `./build.sh` | `just docker build` |
+| `./run.sh` | `just run claude`, `just run codex` or `just run agy` |
+| `./exec.sh` | `just docker exec bash` |
+| `./stop.sh` | `just docker stop` |
+
 ### Added
-- `LICENSE` (Apache 2.0) and CI / License badges in
-  `README.md` + 3 translated READMEs (#41). Fresh add
-  -- repo previously had no LICENSE and no badges. Aligns with
-  the org-wide Apache 2.0 migration tracked across 17 sister
-  repos.
-- `just run claude`, `just run codex` and `just run agy` start a CLI, and the container if needed. `just setup slug` gives a checkout its own image and Compose project names (#82). `just setup workspace DIR` chooses the directory to mount (#87).
+
+- `just run claude`, `just run codex` and `just run agy` start a CLI, and the container if needed. `just setup slug` gives a checkout its own image and container names (#82).
+- `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
+- Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent. CI runs their commands and checks that the four languages match (#83).
-- `merge_group` trigger and a `ci-rollup` check in the main workflow, so the merge queue can be enabled (#66).
+- `LICENSE` (Apache 2.0) (#41).
 
 ### Changed
-- Share the host's `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents` read-write, and mount the workspace at its host path so the agents find the same memory and history. The container is not a sandbox. Replaces the credential copy at startup (#72).
-- Replace Gemini CLI with Antigravity CLI (`agy`), pinned and verified by sha512, linux/amd64 only (#71).
-- Re-establish `.base/` at base v0.43.0-rc9 (was v0.41.0) instead of upgrading (#63): `setup.toml` replaces `setup.conf`, commands run through `just docker <verb>`, `script/entrypoint.sh` is now a bringup sourced by base's orchestrator (#62), and smoke tests live under `test/bats/smoke/`.
-- Pin the npm agent CLIs to exact versions. Turn GUI forwarding off: it mounted the host's `XDG_RUNTIME_DIR`, which holds the rootless Docker socket.
-- Remove `post_setup.sh`, which no wrapper called, and the `config/` snapshots that shadowed base's defaults.
-- Rename `ycpss91255-docker` to `ycpss91255-lab` in the READMEs and workflows (#67).
-- Align English `README.md` with the template framework reference applied in `ycpss91255-docker/ros1_bridge#63` (merge `148c411`): add CI status badge under the H1 title, move the 4-language switch link below the title, and refresh the Directory Structure block so wrapper-symlink targets point at `template/script/docker/<name>` and the obsolete `.template_version` row is dropped (the version pin moved to `template/.version` in template v0.16.0). Translations under `doc/` are intentionally untouched and will be fanned out in a follow-up PR.
+
+- The CLIs are pinned to exact versions and do not update themselves.
 
 ### Fixed
+
 - The inner Docker did not come back after the container restarted, because of a stale pid file (#80).
-- The release archives could not be used: `justfile`, `setup.toml`, `config/`, `encrypt_env.sh` and `LICENSE` were missing. CI now unpacks and builds both archives before a release (#81).
-- The inner Docker could not run containers on a rootless host. runc now keeps a permitted `oom_score_adj`, and the container uses the bridge network (#70).
-- Under rootless Docker the agents could not read the host user's 0600 files or write bind mounts. They now run in a user namespace mapped to the host user, still non-root (#69).
-- The inner `dockerd` never started: its log redirect ran as the unprivileged user, who cannot write `/var/log`.
-- Restore `.env.example` (removed during APT-mirror refactor) so `setup.sh`'s IMAGE_NAME detection has its documented fallback. Without this, any checkout under a non-`docker_*` / non-`*_ws` directory name falls through to `IMAGE_NAME=unknown`.
+- The release archives hold everything needed to build. CI unpacks and builds both before a release (#81).
 
 ## [v2.0.0] - 2026-03-28
 

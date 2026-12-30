@@ -89,7 +89,8 @@ jobs:
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          script/ci/release_notes.sh "${VERSION}" > notes.md
           gh release create "${VERSION}" --verify-tag --title "${VERSION}" \
             --prerelease="${PRERELEASE}" --generate-notes \
-            --notes-file doc/changelog/CHANGELOG.md \
+            --notes-file notes.md \
             "archives/ai_agent-${VERSION}.tar.gz" "archives/ai_agent-${VERSION}.zip"
