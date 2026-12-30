@@ -63,3 +63,22 @@ source_entrypoint() {
   assert_output --partial "nohup dockerd"
   refute_output --partial "runtime"
 }
+
+@test "pid files left by a previous start are removed before dockerd starts" {
+  echo "0 0 4294967295" >"${AS_HOST_USER_UID_MAP}"
+  printf '#!/bin/sh\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/pgrep"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/pgrep"
+  run source_entrypoint
+  assert_success
+  assert_line --index 0 "sudo rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid"
+  assert_line --index 1 --partial "nohup dockerd"
+}
+
+@test "the pid file of a running dockerd is kept" {
+  echo "0 0 4294967295" >"${AS_HOST_USER_UID_MAP}"
+  printf '#!/bin/sh\necho 42\n' >"${BATS_TEST_TMPDIR}/bin/pgrep"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/pgrep"
+  run source_entrypoint
+  assert_success
+  refute_output --partial "docker.pid"
+}
