@@ -1,6 +1,6 @@
 # TEST.md
 
-**65 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**67 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -83,6 +83,8 @@
 | `runc-rootless passes other calls to runc` | No bundle, no change |
 | `the inner dockerd uses runc-rootless under rootless Docker` | Entrypoint |
 | `the inner dockerd keeps its default runtime under rootful Docker` | Entrypoint |
+| `a pid file left by a previous start is removed before dockerd starts` | `docker restart` |
+| `the pid file of a running dockerd is kept` | |
 
 ## test/bats/smoke/devel-test/host_settings.bats
 
