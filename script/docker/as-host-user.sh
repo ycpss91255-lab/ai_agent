@@ -2,7 +2,7 @@
 set -euo pipefail
 
 read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
-if [[ "${host_uid}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
+if [[ "${EUID}" == 0 || "${host_uid}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
   exec "$@"
 fi
 if [[ -O "${HOME}" ]]; then
