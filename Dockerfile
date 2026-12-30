@@ -602,6 +602,7 @@ COPY Dockerfile /lint/Dockerfile
 # symlinks since the target sits inside the build context).
 COPY script/*.sh /lint/
 COPY script/docker/*.sh /lint/repo/
+COPY script/hooks/pre/run.sh /lint/hooks/pre/run.sh
 # Helpers sourced by the wrappers. Must sit next to them so
 # build.sh / run.sh / exec.sh / stop.sh / setup.sh can source _lib.sh
 # (which in turn sources i18n.sh); setup.sh also sources _tui_conf.sh.
