@@ -119,3 +119,7 @@ Runs in the `release-archive` CI job, before any release. It packs the release a
 ## script/ci/readme_check.sh
 
 Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, and that the inner Docker runs a container.
+
+## script/ci/release_notes_check.sh
+
+Runs in the `readme` CI job. It checks that the release notes hold only the section of the released version, that a version without a section is refused, and that the changelog's links exist.
