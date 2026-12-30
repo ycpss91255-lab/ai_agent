@@ -9,4 +9,6 @@ mkdir -p "${snapshot}"
 chmod 0700 "${snapshot}"
 if [[ -s "${HOME}/.claude.json" ]]; then
   install -m 0600 "${HOME}/.claude.json" "${snapshot}/claude.json"
+else
+  rm -f "${snapshot}/claude.json"
 fi
