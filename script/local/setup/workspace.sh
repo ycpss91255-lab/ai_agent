@@ -17,3 +17,4 @@ mounts[0]="${dir}:/home/\${USER_NAME}/work"
 for i in "${!mounts[@]}"; do
   ./script/setup.sh set --local "volumes.mount_$((i + 1))" "${mounts[i]}"
 done
+echo "setup workspace: ${dir}. A running container keeps the old directory until you run 'just docker stop'."
