@@ -25,6 +25,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Align English `README.md` with the template framework reference applied in `ycpss91255-docker/ros1_bridge#63` (merge `148c411`): add CI status badge under the H1 title, move the 4-language switch link below the title, and refresh the Directory Structure block so wrapper-symlink targets point at `template/script/docker/<name>` and the obsolete `.template_version` row is dropped (the version pin moved to `template/.version` in template v0.16.0). Translations under `doc/` are intentionally untouched and will be fanned out in a follow-up PR.
 
 ### Fixed
+- The release archives could not be used: `justfile`, `setup.toml`, `config/`, `encrypt_env.sh` and `LICENSE` were missing. CI now unpacks and builds both archives before a release (#81).
 - The inner Docker could not run containers on a rootless host. runc now keeps a permitted `oom_score_adj`, and the container uses the bridge network (#70).
 - Under rootless Docker the agents could not read the host user's 0600 files or write bind mounts. They now run in a user namespace mapped to the host user, still non-root (#69).
 - The inner `dockerd` never started: its log redirect ran as the unprivileged user, who cannot write `/var/log`.

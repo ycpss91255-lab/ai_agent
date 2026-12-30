@@ -27,14 +27,18 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-    outputs:
-      files: ${{ steps.files.outputs.files }}
     steps:
       - uses: actions/checkout@v7
-      - id: files
-        run: echo "files=$(paste -sd' ' script/ci/release_files.txt)" >> "${GITHUB_OUTPUT}"
       - run: bash .base/script/ci/install-just.sh "$(bash .base/dist/script/base/just-version.sh)"
-      - run: script/ci/release_archive_check.sh
+      - run: |
+          mkdir "${RUNNER_TEMP}/archives"
+          script/ci/release_archive_check.sh "ai_agent-${GITHUB_REF_NAME//\//-}" "${RUNNER_TEMP}/archives"
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/archives/
+          if-no-files-found: error
 
   ci-rollup:
     name: ci-rollup
@@ -52,17 +56,29 @@ jobs:
           [ "${BUILD_RESULT}" = success ] && [ "${ARCHIVE_RESULT}" = success ]
 
   call-release:
-    needs: call-docker-build
+    needs: [call-docker-build, release-archive]
     if: startsWith(github.ref, 'refs/tags/')
-    # call-release uses softprops/action-gh-release@v2, which needs
-    # contents: write to create a GitHub Release. A called workflow can
-    # only narrow the grant it is handed, and GitHub Actions' default
-    # GITHUB_TOKEN is read-only, so this grant must live here
-    # (release-worker.yaml declaring it upstream is not enough). It sits on
-    # this job rather than at the workflow scope so call-docker-build does
-    # not inherit a write it never uses.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
-    uses: ycpss91255-lab/base/.github/workflows/release-worker.yaml@v0.43.0-rc9
-    with:
-      archive_name_prefix: ai_agent
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: bash .base/script/ci/verify-tag-on-main.sh
+      - id: version
+        run: bash .base/script/ci/release-version.sh >> "${GITHUB_OUTPUT}"
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-archives
+          path: archives
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "${VERSION}" --verify-tag --title "${VERSION}" \
+            --prerelease="${PRERELEASE}" --generate-notes \
+            --notes-file doc/changelog/CHANGELOG.md \
+            "archives/ai_agent-${VERSION}.tar.gz" "archives/ai_agent-${VERSION}.zip"
