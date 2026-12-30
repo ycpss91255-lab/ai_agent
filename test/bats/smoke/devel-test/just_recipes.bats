@@ -91,6 +91,7 @@ STUB
   assert_equal "$(cat "${CALLS}")" "[set][--local][volumes.mount_1][${BATS_TEST_TMPDIR}/projects:/home/\${USER_NAME}/work]
 [set][--local][volumes.mount_2][\${WS_PATH}:\${WS_PATH}]
 [set][--local][volumes.mount_3][/data:/data:ro]"
+  assert_output --partial "just docker stop"
 }
 
 @test "just setup workspace leaves the settings alone when the directory is missing" {
