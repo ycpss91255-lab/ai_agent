@@ -75,6 +75,13 @@ rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
   assert_line "ran name [a b] 1"
 }
 
+@test "a root shell stays root under rootless Docker" {
+  rootless
+  stub as-host-user 'echo "as-host-user $*"'
+  run sudo env HOME="${HOME}" PATH="${PATH}" AS_HOST_USER_UID_MAP="${AS_HOST_USER_UID_MAP}" bash -ic 'echo "uid $(id -u)"'
+  assert_line "uid 0"
+}
+
 @test "a login shell finds the agent CLI wrappers" {
   run bash -lc 'command -v claude'
   assert_success
