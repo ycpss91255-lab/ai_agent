@@ -15,9 +15,14 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   repos.
 
 ### Changed
+- Re-establish `.base/` at base v0.43.0-rc9 (was v0.41.0) instead of upgrading (#63): `setup.toml` replaces `setup.conf`, commands run through `just docker <verb>`, `script/entrypoint.sh` is now a bringup sourced by base's orchestrator (#62), and smoke tests live under `test/bats/smoke/`.
+- Pin the npm agent CLIs to exact versions. Turn GUI forwarding off: it mounted the host's `XDG_RUNTIME_DIR`, which holds the rootless Docker socket.
+- Remove `post_setup.sh`, which no wrapper called, and the `config/` snapshots that shadowed base's defaults.
+- Rename `ycpss91255-docker` to `ycpss91255-lab` in the READMEs and workflows (#67).
 - Align English `README.md` with the template framework reference applied in `ycpss91255-docker/ros1_bridge#63` (merge `148c411`): add CI status badge under the H1 title, move the 4-language switch link below the title, and refresh the Directory Structure block so wrapper-symlink targets point at `template/script/docker/<name>` and the obsolete `.template_version` row is dropped (the version pin moved to `template/.version` in template v0.16.0). Translations under `doc/` are intentionally untouched and will be fanned out in a follow-up PR.
 
 ### Fixed
+- The inner `dockerd` never started: its log redirect ran as the unprivileged user, who cannot write `/var/log`.
 - Restore `.env.example` (removed during APT-mirror refactor) so `setup.sh`'s IMAGE_NAME detection has its documented fallback. Without this, any checkout under a non-`docker_*` / non-`*_ws` directory name falls through to `IMAGE_NAME=unknown`.
 
 ## [v2.0.0] - 2026-03-28

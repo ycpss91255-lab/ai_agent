@@ -1,8 +1,8 @@
 # AI Agent Dev Environment
 
-[![CI](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](./LICENSE)
+[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](./LICENSE)
 
-[![CI](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml)
+[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml)
 
 **[English](README.md)** | **[繁體中文](doc/README.zh-TW.md)** | **[简体中文](doc/README.zh-CN.md)** | **[日本語](doc/README.ja.md)**
 
@@ -32,14 +32,14 @@ Docker-in-Docker (DinD) development container for AI agents, with Claude Code, G
 ## TL;DR
 
 ```bash
-./build.sh && ./run.sh    # Build and run (CPU, default)
+just docker build && just docker run    # Build and run (CPU, default)
 ```
 
 - Isolated Docker-in-Docker container with Claude Code + Gemini CLI + OpenAI Codex CLI
 - Non-root user, auto-detected UID/GID from host
 - OAuth credentials auto-copied on first run, conversations persisted locally
 - Optionally encrypted API keys (GPG AES-256)
-- CPU default, GPU via `./run.sh devel-gpu`
+- CPU default, GPU via `just docker run devel-gpu`
 
 ## Overview
 
@@ -122,18 +122,18 @@ flowchart LR
 
 ```bash
 # Build (auto-generates .env on every run)
-./build.sh              # CPU variant (default)
-./build.sh devel-gpu    # GPU variant
-./build.sh --no-env test  # Build without refreshing .env
+just docker build              # CPU variant (default)
+just docker build devel-gpu    # GPU variant
+just docker build --no-env test  # Build without refreshing .env
 
 # Run
-./run.sh                          # CPU variant (default)
-./run.sh devel-gpu                # GPU variant
-./run.sh --data-dir ../agent_foo  # Specify data directory
-./run.sh --no-env -d              # Background start, skip .env refresh
+just docker run                          # CPU variant (default)
+just docker run devel-gpu                # GPU variant
+just docker run --data-dir ../agent_foo  # Specify data directory
+just docker run --no-env -d              # Background start, skip .env refresh
 
 # Exec into running container
-./exec.sh
+just docker exec
 ```
 
 ## Conversation Persistence
@@ -159,7 +159,7 @@ Conversation history and session data are persisted via bind mount, surviving co
 - First startup: OAuth credentials are copied from the host into the data directory
 - Subsequent startups: data directory already has data and is used directly (no overwrite)
 - You can freely copy, backup, or move the data directory
-- Override manually: `./run.sh --data-dir /path/to/dir`
+- Override manually: `just docker run --data-dir /path/to/dir`
 
 ## Running Multiple Instances
 
@@ -181,8 +181,8 @@ For multiple instances, create separate `agent_*` directories:
 ```bash
 mkdir ../agent_proj1 ../agent_proj2
 
-./run.sh --data-dir ../agent_proj1
-./run.sh --data-dir ../agent_proj2
+just docker run --data-dir ../agent_proj1
+just docker run --data-dir ../agent_proj2
 ```
 
 Credentials, conversations, and session data are fully isolated. To clean up, simply delete the directory:
@@ -238,7 +238,7 @@ This repo can be embedded into another project via `git subtree`, letting the pr
 
 ```bash
 git subtree add --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 Example directory structure after adding:
@@ -259,7 +259,7 @@ my_project/
 
 ```bash
 cd docker/ai_agent
-./build.sh && ./run.sh
+just docker build && just docker run
 ```
 
 `build.sh` uses `--base-path` internally, so path detection works correctly regardless of where you run it from.
@@ -282,7 +282,7 @@ When the subtree sits at `my_project/docker/ai_agent/`:
 
 ```bash
 git subtree pull --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 > **Notes**:

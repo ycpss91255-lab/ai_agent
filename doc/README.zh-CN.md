@@ -2,7 +2,7 @@
 
 # AI Agent 开发环境
 
-[![CI](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-docker/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
+[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
 
 Docker-in-Docker (DinD) AI 代理开发容器，预装 Claude Code、Gemini CLI 与 OpenAI Codex CLI。提供 CPU 与 NVIDIA GPU 两种版本，以非 root 用户运行，并自动对应主机的 UID/GID。
 
@@ -30,14 +30,14 @@ Docker-in-Docker (DinD) AI 代理开发容器，预装 Claude Code、Gemini CLI 
 ## TL;DR
 
 ```bash
-./build.sh && ./run.sh    # 构建并启动（CPU，默认）
+just docker build && just docker run    # 构建并启动（CPU，默认）
 ```
 
 - 隔离的 Docker-in-Docker 容器，含 Claude Code + Gemini CLI + OpenAI Codex CLI
 - 非 root 用户，自动从主机检测 UID/GID
 - 首次运行时自动复制 OAuth 凭证，对话记录持久化保存于本地
 - 可选择以 GPG AES-256 加密 API 密钥
-- 默认为 CPU 版本，GPU 版本请使用 `./run.sh devel-gpu`
+- 默认为 CPU 版本，GPU 版本请使用 `just docker run devel-gpu`
 
 ## 概览
 
@@ -120,18 +120,18 @@ flowchart LR
 
 ```bash
 # 构建（每次执行时自动生成 .env）
-./build.sh              # CPU 版本（默认）
-./build.sh devel-gpu    # GPU 版本
-./build.sh --no-env test  # 构建但不更新 .env
+just docker build              # CPU 版本（默认）
+just docker build devel-gpu    # GPU 版本
+just docker build --no-env test  # 构建但不更新 .env
 
 # 启动
-./run.sh                          # CPU 版本（默认）
-./run.sh devel-gpu                # GPU 版本
-./run.sh --data-dir ../agent_foo  # 指定数据目录
-./run.sh --no-env -d              # 后台启动，跳过 .env 更新
+just docker run                          # CPU 版本（默认）
+just docker run devel-gpu                # GPU 版本
+just docker run --data-dir ../agent_foo  # 指定数据目录
+just docker run --no-env -d              # 后台启动，跳过 .env 更新
 
 # 进入运行中的容器
-./exec.sh
+just docker exec
 ```
 
 ## 对话持久化
@@ -157,7 +157,7 @@ flowchart LR
 - 首次启动：OAuth 凭证从主机复制到数据目录
 - 后续启动：数据目录已有数据，直接使用（不覆写）
 - 可自由复制、备份或移动数据目录
-- 手动覆盖：`./run.sh --data-dir /path/to/dir`
+- 手动覆盖：`just docker run --data-dir /path/to/dir`
 
 ## 多实例运行
 
@@ -179,8 +179,8 @@ docker compose -p ai3 --env-file .env run --rm devel
 ```bash
 mkdir ../agent_proj1 ../agent_proj2
 
-./run.sh --data-dir ../agent_proj1
-./run.sh --data-dir ../agent_proj2
+just docker run --data-dir ../agent_proj1
+just docker run --data-dir ../agent_proj2
 ```
 
 凭证、对话记录与 Session 数据完全隔离。清理时只需删除对应目录：
@@ -236,7 +236,7 @@ rm .env.keys
 
 ```bash
 git subtree add --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 添加后的目录结构示例：
@@ -257,7 +257,7 @@ my_project/
 
 ```bash
 cd docker/ai_agent
-./build.sh && ./run.sh
+just docker build && just docker run
 ```
 
 `build.sh` 内部使用 `--base-path`，因此无论从何处执行，路径检测都能正确工作。
@@ -280,7 +280,7 @@ cd docker/ai_agent
 
 ```bash
 git subtree pull --prefix=docker/ai_agent \
-    https://github.com/ycpss91255-docker/ai_agent.git main --squash
+    https://github.com/ycpss91255-lab/ai_agent.git main --squash
 ```
 
 > **注意事项**：
