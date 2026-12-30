@@ -1,6 +1,6 @@
 # TEST.md
 
-**37 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**39 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -63,5 +63,7 @@
 | `as-host-user does not enter the namespace twice` | Nested calls run directly |
 | `agent CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
 | `an interactive shell moves to the host user under rootless Docker` | bashrc drop-in |
+| `an interactive shell keeps its command, arguments and status under rootless Docker` | `bash -ic` |
+| `a login shell finds the agent CLI wrappers` | `/etc/profile` resets PATH |
 | `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
