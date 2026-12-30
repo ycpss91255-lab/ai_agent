@@ -41,3 +41,4 @@ _start_dockerd
 _copy_credential /tmp/.claude-credentials.json "${HOME}/.claude/.credentials.json" Claude
 _copy_credential /tmp/.gemini-credentials.json "${HOME}/.gemini/oauth_creds.json" Gemini
 _load_encrypted_env
+set -- as-host-user "$@"

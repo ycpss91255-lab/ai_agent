@@ -382,6 +382,11 @@ RUN npm install -g \
         && \
     usermod -aG docker "${USER}"
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
+COPY --chmod=0755 script/docker/as-host-user.sh /usr/local/bin/as-host-user
+COPY --chmod=0755 script/docker/agent-cli.sh /opt/agent-cli/bin/claude
+RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/gemini
+ENV PATH="/opt/agent-cli/bin:${PATH}"
+RUN echo "PATH=\"/opt/agent-cli/bin:\${PATH}\"" > /etc/profile.d/agent-cli.sh
 
 # The repo's BRINGUP -- not the container ENTRYPOINT. base's orchestrator
 # (below) is, and it SOURCES this file, so it holds only the repo's own
@@ -589,6 +594,7 @@ COPY Dockerfile /lint/Dockerfile
 # pull them in via that directory (BuildKit follows the ../.base/...
 # symlinks since the target sits inside the build context).
 COPY script/*.sh /lint/
+COPY script/docker/*.sh /lint/repo/
 # Helpers sourced by the wrappers. Must sit next to them so
 # build.sh / run.sh / exec.sh / stop.sh / setup.sh can source _lib.sh
 # (which in turn sources i18n.sh); setup.sh also sources _tui_conf.sh.
@@ -599,7 +605,7 @@ COPY script/*.sh /lint/
 # under lib/. Single COPY preserves the directory structure.
 COPY .base/dist/script/docker/lib /lint/lib
 COPY .base/dist/script/docker/wrapper /lint/wrapper
-RUN shellcheck -S warning /lint/entrypoint.sh /lint/wrapper/*.sh /lint/lib/*.sh
+RUN shellcheck -S warning /lint/entrypoint.sh /lint/repo/*.sh /lint/wrapper/*.sh /lint/lib/*.sh
 WORKDIR /lint
 RUN hadolint Dockerfile
 

@@ -1,0 +1,122 @@
+#!/usr/bin/env bats
+
+setup() {
+  load "${BATS_TEST_DIRNAME}/test_helper"
+  unset AS_HOST_USER
+  stubs="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "${stubs}"
+  export AS_HOST_USER_UID_MAP="${BATS_TEST_TMPDIR}/uid_map"
+}
+
+stub() {
+  printf '#!/bin/sh\n%s\n' "$2" >"${stubs}/$1"
+  chmod +x "${stubs}/$1"
+  PATH="${stubs}:${PATH}"
+}
+
+rootful()  { echo "0 0 4294967295" >"${AS_HOST_USER_UID_MAP}"; }
+rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
+
+@test "as-host-user runs the command unchanged under rootful Docker" {
+  rootful
+  stub sudo 'echo "sudo was called"; exit 99'
+  run as-host-user id -u
+  assert_success
+  assert_output "$(id -u)"
+}
+
+@test "as-host-user maps the user onto the host user under rootless Docker" {
+  rootless
+  stub sudo 'echo "sudo $*"'
+  run as-host-user touch probe
+  assert_success
+  assert_output --partial "unshare --user --map-user=$(id -u) --map-group=$(id -g) --"
+  assert_output --regexp 'touch probe$'
+}
+
+@test "as-host-user hands the home directory to the mapped user" {
+  rootless
+  stub sudo 'echo "sudo $*"'
+  run as-host-user true
+  assert_success
+  assert_line --partial "sudo find ${HOME} -xdev -user $(id -u) -exec chown -h 0:0"
+}
+
+@test "as-host-user does not enter the namespace twice" {
+  rootless
+  stub sudo 'echo "sudo was called"; exit 99'
+  AS_HOST_USER=1 run as-host-user echo inside
+  assert_success
+  assert_output "inside"
+}
+
+@test "agent CLIs start through as-host-user" {
+  stub as-host-user 'echo "as-host-user $*"'
+  for cli in claude codex gemini; do
+    run "${cli}" --version
+    assert_success
+    assert_output "as-host-user /usr/local/bin/${cli} --version"
+  done
+}
+
+@test "an interactive shell moves to the host user under rootless Docker" {
+  rootless
+  stub as-host-user 'echo "as-host-user $*"'
+  run bash -i </dev/null
+  assert_output --partial "as-host-user bash"
+}
+
+@test "an interactive shell keeps its command, arguments and status under rootless Docker" {
+  rootless
+  stub as-host-user 'echo mapped; AS_HOST_USER=1 exec "$@"'
+  run bash -ic 'echo "ran $0 [$1] $#"; exit 5' name "a b"
+  assert_failure 5
+  assert_line "mapped"
+  assert_line "ran name [a b] 1"
+}
+
+@test "a root shell stays root under rootless Docker" {
+  rootless
+  stub as-host-user 'echo "as-host-user $*"'
+  run sudo env HOME="${HOME}" PATH="${PATH}" AS_HOST_USER_UID_MAP="${AS_HOST_USER_UID_MAP}" bash -ic 'echo "uid $(id -u)"'
+  assert_line "uid 0"
+}
+
+@test "as-host-user runs the command unchanged for root" {
+  rootless
+  run sudo env HOME="${HOME}" AS_HOST_USER_UID_MAP="${AS_HOST_USER_UID_MAP}" /usr/local/bin/as-host-user id -u
+  assert_success
+  assert_output "0"
+}
+
+@test "an interactive shell keeps its script and arguments under rootless Docker" {
+  rootless
+  stub as-host-user 'echo mapped; AS_HOST_USER=1 exec "$@"'
+  echo 'echo "script [$1]"; exit 6' >"${BATS_TEST_TMPDIR}/s.sh"
+  run bash -i "${BATS_TEST_TMPDIR}/s.sh" "q w"
+  assert_failure 6
+  assert_line "mapped"
+  assert_line "script [q w]"
+}
+
+@test "a login shell finds the agent CLI wrappers" {
+  run bash -lc 'command -v claude'
+  assert_success
+  assert_output "/opt/agent-cli/bin/claude"
+}
+
+@test "an interactive shell stays as it is under rootful Docker" {
+  rootful
+  stub as-host-user 'echo "as-host-user $*"'
+  run bash -ic 'echo unmapped'
+  assert_output --partial "unmapped"
+  refute_output --partial "as-host-user bash"
+}
+
+@test "the entrypoint runs its command through as-host-user" {
+  stub sudo 'exit 0'
+  stub docker 'exit 0'
+  run bash -c '. /entrypoint.sh; echo "argv: $*"' bash claude --resume
+  assert_success
+  assert_line "argv: as-host-user claude --resume"
+}
