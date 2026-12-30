@@ -132,7 +132,8 @@ mode = "off"
 # pid: "private" (docker's own default, emitted as no key at all),
 # "host", or "container:<name>". ipc takes those three plus "shareable".
 [network]
-mode = "host"
+# Not host: under rootless Docker the inner dockerd may not touch its iptables.
+mode = "bridge"
 ipc = "private"
 pid = "private"
 # Joined only under mode = "bridge" (see PRECEDENCE above).
