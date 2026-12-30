@@ -74,3 +74,37 @@ STUB
   refute [ "${lines[0]}" = "${lines[3]}" ]
   refute [ "${lines[1]}" = "${lines[4]}" ]
 }
+
+@test "just setup workspace points the first mount at the directory and keeps the others" {
+  mkdir -p "${BATS_TEST_TMPDIR}/projects"
+  cat >"${repo}/script/setup.sh" <<'STUB'
+#!/bin/bash
+if [[ "$1" == show ]]; then
+  printf '%s\n' 'mount_1 = ${WS_PATH}:/home/${USER_NAME}/work' 'mount_2 = ${WS_PATH}:${WS_PATH}' 'mount_3 = /data:/data:ro'
+  exit 0
+fi
+printf "[%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"
+STUB
+  cd "${BATS_TEST_TMPDIR}"
+  run bash "${repo}/script/local/setup/workspace.sh" projects
+  assert_success
+  assert_equal "$(cat "${CALLS}")" "[set][--local][volumes.mount_1][${BATS_TEST_TMPDIR}/projects:/home/\${USER_NAME}/work]
+[set][--local][volumes.mount_2][\${WS_PATH}:\${WS_PATH}]
+[set][--local][volumes.mount_3][/data:/data:ro]"
+  assert_output --partial "just docker stop"
+}
+
+@test "just setup workspace leaves the settings alone when the directory is missing" {
+  run bash "${repo}/script/local/setup/workspace.sh" "${BATS_TEST_TMPDIR}/missing"
+  assert_failure
+  assert_output --partial "missing"
+  assert [ ! -e "${CALLS}" ]
+}
+
+@test "just setup workspace rejects a path base cannot mount" {
+  mkdir -p "${BATS_TEST_TMPDIR}/my projects"
+  run bash "${repo}/script/local/setup/workspace.sh" "${BATS_TEST_TMPDIR}/my projects"
+  assert_failure
+  assert_output --partial "spaces or colons"
+  assert [ ! -e "${CALLS}" ]
+}
