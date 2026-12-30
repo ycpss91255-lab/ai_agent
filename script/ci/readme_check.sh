@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+repo="${PWD}"
+readmes=(README.md doc/README.zh-TW.md doc/README.zh-CN.md doc/README.ja.md)
+fail() { printf 'readme_check: %s\n' "$*" >&2; exit 1; }
+
+blocks() { awk '/^```bash$/ { inside = 1; next } /^```$/ { if (inside) print "--"; inside = 0; next } inside' "$1"; }
+shape() { sed -nE 's/^(#+|\||- ).*/\1/p' "$1"; }
+inline() { awk '/^```/ { inside = !inside; next } !inside' "$1" | grep -oE '`[^`]+`' | sort; }
+
+for readme in "${readmes[@]}"; do
+  diff <(blocks README.md) <(blocks "${readme}") || fail "${readme}: commands differ from README.md"
+  diff <(shape README.md) <(shape "${readme}") || fail "${readme}: sections, lists or tables differ from README.md"
+  diff <(inline README.md) <(inline "${readme}") || fail "${readme}: inline code differs from README.md"
+  while read -r link; do
+    [[ -e "$(dirname "${readme}")/${link%%#*}" ]] || fail "${readme}: broken link ${link}"
+  done < <(grep -oE '\]\([^)#][^)]*\)' "${readme}" | sed -E 's/^\]\((.*)\)$/\1/' | grep -v '^https\?:')
+done
+
+while read -r command; do
+  grep -Fq "| \`${command//|/\\|}\` |" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
+done < <(blocks README.md | grep -E '^(just|docker|git|curl) ')
+while read -r command; do
+  grep -Eq "^\| \`${command}[ \`]" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
+done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
+
+mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
+[[ "${#block[@]}" == 7 ]] || fail "README.md: expected 7 bash blocks, found ${#block[@]}"
+
+export DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
+HOME="$(mktemp -d)"
+export HOME
+cleanup() {
+  if [[ -f "${HOME}/ai_agent/.env.generated" ]]; then
+    (
+      cd "${HOME}/ai_agent"
+      just docker stop
+      image="$(sed -n 's/^IMAGE_NAME=//p' .env.generated)"
+      [[ "${image}" != ai_agent-* ]] || docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${image}:devel"
+    ) || true
+  fi
+  rm -rf -- "${HOME:?}"
+}
+trap cleanup EXIT
+git config --global url."${repo}".insteadOf https://github.com/ycpss91255-lab/ai_agent.git
+git config --global --add safe.directory "${repo}/.git"
+mkdir "${HOME}/projects"
+echo 'print("script.py ran")' >"${HOME}/projects/script.py"
+
+run_block() {
+  printf '== block %s\n' "$1"
+  local line
+  while IFS= read -r line <&3; do
+    printf '$ %s\n' "${line}"
+    case "${line}" in
+      'just run '*' '*) ;;
+      'just run '*) line+=" --version" ;;
+      'just docker exec bash') line="{ sleep 5; echo exit; sleep 5; } | timeout 60 script -qec '${line}' /dev/null" ;;
+    esac
+    eval "${line}" </dev/null 3<&-
+  done 3< <(printf '%s' "${block[$1]}")
+}
+
+cd "${HOME}"
+run_block 0
+run_block 1
+[[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
+run_block 2
+run_block 3
+run_block 5
+[[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
+[[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
+[[ "$(just run agy --version 2>/dev/null)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "just run agy does not start agy"
+just docker exec as-host-user sh -c 'echo made >"${HOME}/work/made" && echo made >"${HOME}/.claude/made"'
+for file in projects/made .claude/made; do
+  [[ "$(stat -c %u "${HOME}/${file}")" == "$(id -u)" ]] || fail "${file} is not owned by the host user"
+done
+[[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
+run_block 4
+[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")" ]] ||
+  fail "just docker stop left a container"
+echo "readme_check: ok"

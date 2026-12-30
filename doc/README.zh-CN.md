@@ -1,55 +1,146 @@
-**[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **简体中文** | **[日本語](README.ja.md)**
+# ai_agent
 
-# AI Agent 开发环境
+[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml)
 
-[![CI](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml/badge.svg)](https://github.com/ycpss91255-lab/ai_agent/actions/workflows/main.yaml) [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
+![Language](https://img.shields.io/badge/Language-Bash-blue?style=flat-square)
+![Testing](https://img.shields.io/badge/Testing-Bats-orange?style=flat-square)
+![ShellCheck](https://img.shields.io/badge/ShellCheck-Compliant-brightgreen?style=flat-square)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](../LICENSE)
 
-一个同时装有 **Claude Code**、**OpenAI Codex**、**Antigravity（agy）** 的开发容器。三者共用主机的 memory、设置、skills、hooks 与登录，容器内另有独立的 Docker daemon。
+**[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
+
+在同一个容器中使用 Claude Code、OpenAI Codex 与 Antigravity CLI（`agy`），并共用主机的记忆、设置与登录。
+
+> [!WARNING]
+> 这不是沙箱。容器内的 agent 可以读写你的工作区，以及主机的 agent 设置与 hooks，而主机会执行这些 hooks。容器内有自己的 Docker daemon，所以以 privileged 模式运行。
+
+## 目录
+
+- [快速开始](#快速开始)
+- [日常使用](#日常使用)
+- [与主机共用的内容](#与主机共用的内容)
+- [设置](#设置)
+- [Rootless Docker](#rootless-docker)
+- [更新 CLI](#更新-cli)
+- [开发与测试](#开发与测试)
+- [限制](#限制)
+- [相关 repo](#相关-repo)
 
 ## 快速开始
 
-需要 Docker（含 Compose v2）、[`just`](https://github.com/casey/just) 与 x86_64 主机。请先在主机登录各家 CLI。
+**前置条件**
+
+- Linux x86_64 主机，或 WSL 2。
+- Docker Engine 与 Compose v2，rootful 或 rootless 都可以。你的账号要有使用 Docker 的权限。
+- `git`、`curl` 与 `bash`。
+- 先在主机上登录要使用的 CLI。容器使用同一份登录。
+
+下载 repo。之后的命令都在 checkout 的根目录执行。
 
 ```bash
+git clone https://github.com/ycpss91255-lab/ai_agent.git
+cd ai_agent
+```
+
+安装本项目固定版本的 [`just`](https://just.systems)，并把 `export` 那一行加入 shell 的启动文件。如果 `~/.local/bin/just` 已存在，安装程序会显示 `already exists` 并停止；在 `bash -s --` 后面加上 `--force` 可以替换它。
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+为这个 checkout 设置一次，再构建 image。`just setup slug` 让这个 checkout 有自己的 image 与容器名称。`just setup workspace` 指定存放项目的目录；目录必须存在，路径不能有空格或冒号。
+
+```bash
+just setup slug
+just setup workspace ~/projects
 just docker build
-just docker run            # 进入容器的 shell
-just docker run claude     # 或 codex、agy
-just docker exec           # 在运行中的容器再开一个 shell
+```
+
+启动 agent。第一个命令会同时启动容器。
+
+```bash
+just run claude
+just run codex
+just run agy
+```
+
+## 日常使用
+
+参数会传给 CLI，并返回它的退出码。agent 从工作区目录开始运行。可以同时打开多个终端，它们共用一个容器；容器会持续运行，直到你停止它。主机或 Docker 重新启动后，再执行 `just run` 就会重新创建容器。
+
+```bash
+just run claude --version
+just docker exec bash
 just docker stop
 ```
+
+| 命令 | 结果 |
+| --- | --- |
+| `just run claude`、`just run codex`、`just run agy` | 启动 CLI；容器没有运行时一并启动 |
+| `just docker exec bash` | 在运行中的容器打开 shell |
+| `just docker stop` | 停止并移除容器；共用目录以外的文件会丢失 |
+| `just docker build` | 更新后重新构建 image；运行中的容器在 `just docker stop` 之前仍使用旧的 |
+| `just docker setup apply` | 应用设置文件的修改；运行中的容器在 `just docker stop` 之前仍使用旧的 |
 
 ## 与主机共用的内容
 
 | 主机 | 容器 | 模式 |
-|---|---|---|
-| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents` | 主目录下相同路径 | 可读写 |
-| workspace | 相同的绝对路径，以及 `~/work` | 可读写 |
+| --- | --- | --- |
+| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents` | 主目录下的相同路径 | 可读写；不存在时会创建 |
+| 工作区 | 相同的绝对路径，以及 `~/work` | 可读写 |
 | `~/.claude.json` | `~/.claude.json` | 创建容器时复制 |
 
-- 三家都以绝对路径对应 memory、信任与历史，所以 workspace 保留主机的路径。在 `~/work` 启动的 CLI 会自动切换过去；rootless Docker 下，shell 也会。
-- 登录是共用的，容器内刷新的 token，主机也同步更新。
+- agent 以绝对路径查找记忆、信任设置与历史，所以工作区保留主机的路径。在 `~/work` 启动的 CLI 会切换过去；rootless Docker 下，shell 也会。
+- 在容器内更新的 token，主机也会同步更新。
 - 容器内的 Claude 对 `~/.claude.json` 的修改不会写回主机。
-- **这不是沙箱。** 容器内的 agent 能修改主机的 agent 设置与 hooks，而主机会执行它们。因为有内层 Docker，容器以 privileged 运行。
-
-## Rootless Docker
-
-Rootless Docker 下，主机用户对应到容器的 uid 0，所以镜像的 uid 1000 不能使用主机的文件。`as-host-user` 会在一层 user namespace 内执行命令，把 uid 1000 对应到主机用户：仍是非 root，也没有任何 capability。shell 与三家 CLI 会自动使用；其他单次命令要自己加上：
-
-```bash
-just docker run as-host-user python3 script.py
-```
-
-其中不能使用 `sudo`。需要 root 时用 `docker exec -u root <container> bash`。
-
-## 更新 CLI
-
-版本固定在 `Dockerfile`，并已关闭自动更新。修改 npm 版本，或依 [manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 更新 `AGY_URL` 与 `AGY_SHA512`，再重新构建。
 
 ## 设置
 
-`setup.toml` 管理挂载、网络与权限；`setup.local.toml` 是各机器的覆盖设置。详见 [`.base/README.md`](../.base/README.md)。测试清单见 [TEST.md](test/TEST.md)。
+`setup.toml` 是默认值。把你的修改放在 Git 忽略的 `setup.local.toml`，再执行 `just docker setup apply` 与 `just docker stop`。下一次 `just run` 就会使用新的设置。`setup.local.toml` 中的列表会取代 `setup.toml` 的整份列表。
 
-## 已知缺口
+| 设置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `[[image.rules]]`、`[project] name` | `ai_agent` | image 与 Compose project 名称；由 `just setup slug` 写入 |
+| `[[volumes]]` | 工作区与 agent 目录 | 挂载；第一项是工作区，由 `just setup workspace` 写入 |
+| `[[build.args]]` | 台湾的镜像站、`Asia/Taipei` | APT 镜像站与时区 |
+| `[network] mode` | `bridge` | rootless Docker 下，内层 Docker 需要这个设置 |
+| `[security] privileged` | `true` | 内层 Docker 需要这个设置 |
 
-- GPU 版尚未移植到目前的 base。
-- `.env.gpg`（加密 API key）搭配 `just docker run` 尚未测试，因为该命令不经过 entrypoint。
+没有执行 `just setup workspace` 时，工作区是名称以 `_ws` 结尾的最近一层上层目录；没有的话，就是 checkout 本身。所有设置见 [`.base/README.md`](../.base/README.md)。
+
+## Rootless Docker
+
+在 rootless Docker 下，主机用户在容器内是 uid 0，所以 image 的 uid 1000 不能使用主机的文件。`as-host-user` 在 user namespace 中执行命令，把 uid 1000 映射到主机用户，不是 root，也没有 capability。CLI 与交互式 shell 会自动使用它；其他命令要自己加上：
+
+```bash
+just docker exec as-host-user python3 script.py
+```
+
+其中不能使用 `sudo`。需要 root 时，使用 `docker exec -it -u root <container> bash`。
+
+## 更新 CLI
+
+版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不会自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 与 `AGY_SHA512`，再执行 `just docker build` 与 `just docker stop`。下一次 `just run` 就会启动新版本。
+
+## 开发与测试
+
+构建 `test` image 时会执行测试。
+
+```bash
+just docker build test
+```
+
+[测试列表](test/TEST.md) · [用户命令与 CI 覆盖](test/COMMANDS.md) · [Changelog](changelog/CHANGELOG.md)
+
+## 限制
+
+- 不支持 GPU：GPU 版没有移植（[#74](https://github.com/ycpss91255-lab/ai_agent/issues/74)）。
+- 只支持 x86_64，因为 `agy` 固定使用该平台的版本。
+- 以 `encrypt_env.sh` 加密的 API key 不会传给 CLI。请改在主机上登录。
+
+## 相关 repo
+
+| Repo | 用途 |
+| --- | --- |
+| [base](https://github.com/ycpss91255-lab/base) | 组织内容器共用的脚本、测试与 CI |
