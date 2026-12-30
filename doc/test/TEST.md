@@ -1,15 +1,16 @@
 # TEST.md
 
-**48 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**50 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
-### AI tools (5)
+### AI tools (6)
 
 | Test | Description |
 |------|-------------|
 | `claude command is available` | Claude CLI installed |
-| `gemini command is available` | Gemini CLI installed |
+| `agy command is available` | Antigravity CLI installed at the pinned version |
+| `agy does not update itself` | The pinned version stays |
 | `codex command is available` | Codex CLI installed |
 | `node is available` | Node.js runtime |
 | `npm is available` | npm package manager |
@@ -44,7 +45,7 @@
 | `entrypoint.sh exists` | Entrypoint script present |
 | `encrypt_env.sh is in PATH` | Encryption helper in PATH |
 
-### Excluded tools (4)
+### Excluded tools (5)
 
 | Test | Description |
 |------|-------------|
@@ -52,6 +53,7 @@
 | `vim is NOT installed` | Agent containers exclude vim |
 | `fzf is NOT installed` | Agent containers exclude fzf |
 | `terminator is NOT installed` | Agent containers exclude terminator |
+| `gemini is NOT installed` | Replaced by agy |
 
 ## test/bats/smoke/devel-test/as_host_user.bats
 

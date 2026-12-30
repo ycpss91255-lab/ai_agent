@@ -52,7 +52,7 @@ rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
 
 @test "agent CLIs start through as-host-user" {
   stub as-host-user 'echo "as-host-user $*"'
-  for cli in claude codex gemini; do
+  for cli in claude codex agy; do
     run "${cli}" --version
     assert_success
     assert_output "as-host-user /usr/local/bin/${cli} --version"

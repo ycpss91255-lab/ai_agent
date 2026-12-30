@@ -374,18 +374,26 @@ ARG CONFIG_SRC="config"
 #     rm -rf /var/lib/apt/lists/* && \
 #     dpkg-query -W > /usr/local/share/base/packages.txt
 
-# Claude Code, Gemini CLI & OpenAI Codex CLI
+# Claude Code & OpenAI Codex CLI
 RUN npm install -g \
         @anthropic-ai/claude-code@2.1.355 \
-        @google/gemini-cli@0.74.1 \
         @openai/codex@0.179.0 \
         && \
     usermod -aG docker "${USER}"
+ARG AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/linux-x64/cli_linux_x64.tar.gz"
+ARG AGY_SHA512="97ce6d696c04f8cc871a92097c043e0f9d092298963a7ec2af8d9b5f72d83dc2b62ebb067fbf2ab8d4d06bbabb91408504dbfd24f93f557fd39d40088cdae971"
+RUN curl -fsSL --retry 3 -o /tmp/agy.tgz "${AGY_URL}" && \
+    echo "${AGY_SHA512}  /tmp/agy.tgz" > /tmp/agy.sha512 && \
+    sha512sum -c /tmp/agy.sha512 && \
+    tar -xzf /tmp/agy.tgz --no-same-owner -C /tmp antigravity && \
+    install -m 0755 /tmp/antigravity /usr/local/bin/agy && \
+    rm -f /tmp/agy.tgz /tmp/agy.sha512 /tmp/antigravity
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=1
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
 COPY --chmod=0755 script/docker/as-host-user.sh /usr/local/bin/as-host-user
 COPY --chmod=0755 script/docker/runc-rootless.sh /usr/local/bin/runc-rootless
 COPY --chmod=0755 script/docker/agent-cli.sh /opt/agent-cli/bin/claude
-RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/gemini
+RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/agy
 ENV PATH="/opt/agent-cli/bin:${PATH}"
 RUN echo "PATH=\"/opt/agent-cli/bin:\${PATH}\"" > /etc/profile.d/agent-cli.sh
 
