@@ -17,7 +17,11 @@ for version in v9.9.9 v1.0.0 v1.2; do
   if script/ci/release_notes.sh "${version}" "${changelog}" >/dev/null 2>&1; then fail "accepted ${version}"; fi
 done
 
-grep -Fq 'script/ci/release_notes.sh "${VERSION}"' .github/workflows/main.yaml || fail "the release does not use release_notes.sh"
+grep -Fq 'script/ci/release_notes.sh "${VERSION}" > notes.md' .github/workflows/main.yaml &&
+  grep -Fq -- '--notes-file notes.md' .github/workflows/main.yaml || fail "the release does not use release_notes.sh"
+if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
+  script/ci/release_notes.sh "${GITHUB_REF_NAME}" >/dev/null
+fi
 while read -r link; do
   [[ -e "doc/changelog/${link%%#*}" ]] || fail "broken link in the changelog: ${link}"
 done < <(grep -oE '\]\([^)#][^)]*\)' doc/changelog/CHANGELOG.md | sed -E 's/^\]\((.*)\)$/\1/' | grep -v '^https\?:')

@@ -12,10 +12,13 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 ### Breaking changes
 
 - **Not a sandbox any more.** The host's `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
-- **Data directories are gone.** `./data/`, `agent_*` and `--data-dir` are no longer used. Conversations in them are not imported, and nothing deletes them.
+- **The agents no longer use a data directory.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds only a copy of `~/.claude.json`.
 - **Gemini CLI is replaced by Antigravity CLI (`agy`)** (#71).
 - **Commands run through `just`.** `build.sh`, `run.sh`, `exec.sh` and `stop.sh` are no longer in the repository root.
 - **Settings moved** from `.env` to `setup.toml` and `setup.local.toml`. `WS_PATH`, `DATA_DIR` and `*_HOST_DIR` in `.env` are ignored.
+- **The container is renamed** from `ai_agent` to `<project>-devel-1`. Use `just docker exec`, not `docker exec ai_agent`.
+- **Several instances** need one checkout each, with `just setup slug`, instead of `docker compose -p`.
+- **Embedding with `git subtree`** is no longer documented or tested.
 - **The GPU variant `devel-gpu` is gone** (#74).
 - **x86_64 only**, because `agy` is pinned to that build.
 - **API keys in `.env.gpg` do not reach the CLIs.** Log in on the host instead.
@@ -30,7 +33,8 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 | v2.0.0 | v3.0.0 |
 | --- | --- |
 | `./build.sh` | `just docker build` |
-| `./run.sh` | `just run claude`, `just run codex` or `just run agy` |
+| `./run.sh`, then a CLI in the shell | `just run claude`, `just run codex` or `just run agy`; the container keeps running |
+| `./run.sh` for a shell that removes the container on exit | `just docker run` |
 | `./exec.sh` | `just docker exec bash` |
 | `./stop.sh` | `just docker stop` |
 
@@ -48,7 +52,8 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 ### Fixed
 
-- The inner Docker did not come back after the container restarted, because of a stale pid file (#80).
+- The inner `dockerd` could not start, because the unprivileged user cannot write its log to `/var/log`.
+- The inner Docker did not come back after the container restarted, because of stale pid files (#80).
 - The release archives hold everything needed to build. CI unpacks and builds both before a release (#81).
 
 ## [v2.0.0] - 2026-03-28
