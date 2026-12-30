@@ -10,6 +10,7 @@ _start_dockerd() {
   if [[ "${host_uid}" != 0 ]]; then
     args="--add-runtime=rootless=/usr/local/bin/runc-rootless --default-runtime=rootless"
   fi
+  pgrep -x dockerd >/dev/null || sudo rm -f /var/run/docker.pid
   sudo sh -c "nohup dockerd ${args} >/var/log/dockerd.log 2>&1 &"
   echo "Waiting for Docker daemon..."
   if timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'; then
