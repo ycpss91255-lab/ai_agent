@@ -1,6 +1,6 @@
 # TEST.md
 
-**42 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**48 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -70,3 +70,14 @@
 | `a login shell finds the agent CLI wrappers` | `/etc/profile` resets PATH |
 | `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
+
+## test/bats/smoke/devel-test/runc_rootless.bats
+
+| Test | Description |
+|------|-------------|
+| `runc-rootless raises a score below its own` | `oomScoreAdj` in the bundle |
+| `runc-rootless keeps a score above its own` | `oomScoreAdj` in the bundle |
+| `runc-rootless keeps 64-bit integers intact` | Unlimited rlimits |
+| `runc-rootless passes other calls to runc` | No bundle, no change |
+| `the inner dockerd uses runc-rootless under rootless Docker` | Entrypoint |
+| `the inner dockerd keeps its default runtime under rootful Docker` | Entrypoint |
