@@ -4,10 +4,16 @@ set -euo pipefail
 prev=""
 for arg in "$@"; do
   if [[ "${prev}" == --bundle && -f "${arg}/config.json" ]]; then
-    floor="$(cat /proc/self/oom_score_adj)"
-    spec="$(jq --argjson floor "${floor}" \
-      '.process.oomScoreAdj = ([.process.oomScoreAdj // 0, $floor] | max)' "${arg}/config.json")"
-    printf '%s\n' "${spec}" >"${arg}/config.json"
+    python3 -I - "${arg}/config.json" "$(cat /proc/self/oom_score_adj)" <<'PY'
+import json, sys
+path, floor = sys.argv[1], int(sys.argv[2])
+with open(path, encoding="utf-8") as f:
+    spec = json.load(f)
+process = spec["process"]
+process["oomScoreAdj"] = max(process.get("oomScoreAdj") or 0, floor)
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(spec, f)
+PY
   fi
   prev="${arg}"
 done

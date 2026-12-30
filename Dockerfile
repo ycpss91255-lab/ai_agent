@@ -389,12 +389,14 @@ RUN curl -fsSL --retry 3 -o /tmp/agy.tgz "${AGY_URL}" && \
     tar -xzf /tmp/agy.tgz --no-same-owner -C /tmp antigravity && \
     install -m 0755 /tmp/antigravity /usr/local/bin/agy && \
     rm -f /tmp/agy.tgz /tmp/agy.sha512 /tmp/antigravity
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=1
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
 COPY --chmod=0755 script/docker/as-host-user.sh /usr/local/bin/as-host-user
 COPY --chmod=0755 script/docker/runc-rootless.sh /usr/local/bin/runc-rootless
 COPY --chmod=0755 script/docker/agent-cli.sh /opt/agent-cli/bin/claude
 RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/agy
 ENV PATH="/opt/agent-cli/bin:${PATH}"
+RUN echo "PATH=\"/opt/agent-cli/bin:\${PATH}\"" > /etc/profile.d/agent-cli.sh
 
 # The repo's BRINGUP -- not the container ENTRYPOINT. base's orchestrator
 # (below) is, and it SOURCES this file, so it holds only the repo's own

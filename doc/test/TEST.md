@@ -1,15 +1,16 @@
 # TEST.md
 
-**49 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**54 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
-### AI tools (5)
+### AI tools (6)
 
 | Test | Description |
 |------|-------------|
 | `claude command is available` | Claude CLI installed |
 | `agy command is available` | Antigravity CLI installed at the pinned version |
+| `agy does not update itself` | The pinned version stays |
 | `codex command is available` | Codex CLI installed |
 | `node is available` | Node.js runtime |
 | `npm is available` | npm package manager |
@@ -64,6 +65,9 @@
 | `as-host-user does not enter the namespace twice` | Nested calls run directly |
 | `agent CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
 | `an interactive shell moves to the host user under rootless Docker` | bashrc drop-in |
+| `an interactive shell keeps its command, arguments and status under rootless Docker` | `bash -ic` |
+| `a root shell stays root under rootless Docker` | `docker exec -u root` |
+| `a login shell finds the agent CLI wrappers` | `/etc/profile` resets PATH |
 | `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 
@@ -73,6 +77,7 @@
 |------|-------------|
 | `runc-rootless raises a score below its own` | `oomScoreAdj` in the bundle |
 | `runc-rootless keeps a score above its own` | `oomScoreAdj` in the bundle |
+| `runc-rootless keeps 64-bit integers intact` | Unlimited rlimits |
 | `runc-rootless passes other calls to runc` | No bundle, no change |
 | `the inner dockerd uses runc-rootless under rootless Docker` | Entrypoint |
 | `the inner dockerd keeps its default runtime under rootful Docker` | Entrypoint |

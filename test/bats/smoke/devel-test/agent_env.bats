@@ -5,6 +5,7 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
 # -------------------- AI tools --------------------
 @test "claude command is available"    { run which claude;   assert_success; }
 @test "agy command is available"       { run /usr/local/bin/agy --version; assert_success; assert_output --partial "1.6.2"; }
+@test "agy does not update itself"      { assert_equal "${AGY_CLI_DISABLE_AUTO_UPDATE:-}" "1"; }
 @test "codex command is available"     { run which codex;    assert_success; }
 @test "node is available"             { run node --version;  assert_success; }
 @test "npm is available"              { run npm --version;   assert_success; }
