@@ -69,3 +69,30 @@ install_pre_hook() {
   assert [ -d "${repo}/data/host-claude" ]
   assert [ ! -e "${repo}/data/host-claude/claude.json" ]
 }
+
+@test "the pre-run hook drops a snapshot the host no longer has" {
+  install_pre_hook
+  mkdir -p "${repo}/data/host-claude"
+  echo '{"from":"old host"}' >"${repo}/data/host-claude/claude.json"
+  run bash "${repo}/script/hooks/pre/run.sh"
+  assert_success
+  assert [ ! -e "${repo}/data/host-claude/claude.json" ]
+}
+
+@test "the host's claude.json is copied in under rootless Docker" {
+  echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  cat >"${BATS_TEST_TMPDIR}/bin/sudo" <<'STUB'
+#!/bin/bash
+[[ "$1" == -E ]] || exit 0
+while [[ "$1" != -- ]]; do shift; done
+shift
+exec "$@"
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}/bin/sudo"
+  echo '{"from":"host"}' >"${HOST_CLAUDE_JSON}"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user echo done
+  assert_success
+  assert_output "done"
+  assert_equal "$(cat "${HOME}/.claude.json")" '{"from":"host"}'
+}
