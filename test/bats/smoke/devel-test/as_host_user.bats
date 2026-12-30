@@ -62,9 +62,30 @@ rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
 @test "an interactive shell moves to the host user under rootless Docker" {
   rootless
   stub as-host-user 'echo "as-host-user $*"'
-  run bash -ic 'echo unmapped'
+  run bash -i </dev/null
   assert_output --partial "as-host-user bash"
-  refute_output --partial "unmapped"
+}
+
+@test "an interactive shell keeps its command, arguments and status under rootless Docker" {
+  rootless
+  stub as-host-user 'echo mapped; AS_HOST_USER=1 exec "$@"'
+  run bash -ic 'echo "ran $0 [$1] $#"; exit 5' name "a b"
+  assert_failure 5
+  assert_line "mapped"
+  assert_line "ran name [a b] 1"
+}
+
+@test "a root shell stays root under rootless Docker" {
+  rootless
+  stub as-host-user 'echo "as-host-user $*"'
+  run sudo env HOME="${HOME}" PATH="${PATH}" AS_HOST_USER_UID_MAP="${AS_HOST_USER_UID_MAP}" bash -ic 'echo "uid $(id -u)"'
+  assert_line "uid 0"
+}
+
+@test "a login shell finds the agent CLI wrappers" {
+  run bash -lc 'command -v claude'
+  assert_success
+  assert_output "/opt/agent-cli/bin/claude"
 }
 
 @test "an interactive shell stays as it is under rootful Docker" {

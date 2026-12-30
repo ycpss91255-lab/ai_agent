@@ -387,6 +387,7 @@ COPY --chmod=0755 script/docker/runc-rootless.sh /usr/local/bin/runc-rootless
 COPY --chmod=0755 script/docker/agent-cli.sh /opt/agent-cli/bin/claude
 RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/gemini
 ENV PATH="/opt/agent-cli/bin:${PATH}"
+RUN echo "PATH=\"/opt/agent-cli/bin:\${PATH}\"" > /etc/profile.d/agent-cli.sh
 
 # The repo's BRINGUP -- not the container ENTRYPOINT. base's orchestrator
 # (below) is, and it SOURCES this file, so it holds only the repo's own
