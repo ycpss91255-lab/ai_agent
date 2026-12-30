@@ -16,6 +16,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `merge_group` trigger and a `ci-rollup` check in the main workflow, so the merge queue can be enabled (#66).
 
 ### Changed
+- Replace Gemini CLI with Antigravity CLI (`agy`), pinned and verified by sha512, linux/amd64 only (#71).
 - Re-establish `.base/` at base v0.43.0-rc9 (was v0.41.0) instead of upgrading (#63): `setup.toml` replaces `setup.conf`, commands run through `just docker <verb>`, `script/entrypoint.sh` is now a bringup sourced by base's orchestrator (#62), and smoke tests live under `test/bats/smoke/`.
 - Pin the npm agent CLIs to exact versions. Turn GUI forwarding off: it mounted the host's `XDG_RUNTIME_DIR`, which holds the rootless Docker socket.
 - Remove `post_setup.sh`, which no wrapper called, and the `config/` snapshots that shadowed base's defaults.
