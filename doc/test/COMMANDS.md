@@ -1,0 +1,21 @@
+# 使用者指令與 CI 覆蓋
+
+README 新增或修改指令時，在這裡加上對應的一列；`readme` job 會檢查 README 的每個指令都已列出。
+
+| 指令 | 提供者 | 執行的 CI job | 說明 |
+| --- | --- | --- | --- |
+| `git clone https://github.com/ycpss91255-lab/ai_agent.git` | ai_agent | `readme` | 改為取得這次 CI 的 commit |
+| `curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh \| bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"` | ai_agent | `readme` | 安裝到空的家目錄 |
+| `just setup slug` | ai_agent | `readme` | |
+| `just setup workspace ~/projects` | ai_agent | `readme` | 檢查容器寫入的檔案屬於主機使用者 |
+| `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
+| `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
+| `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
+| `just run claude --version` | ai_agent | `readme` | |
+| `just docker build` | base | `readme`、`release-archive` | |
+| `just docker build test` | base | `docker-build` | build worker 直接建置同一個 target |
+| `just docker setup apply` | base | `release-archive` | |
+| `just docker exec bash` | base | `readme` | |
+| `just docker exec as-host-user python3 script.py` | ai_agent | `readme` | |
+| `just docker stop` | base | `readme` | 檢查沒有留下容器 |
+| `docker exec -it -u root <container> bash` | Docker | 無 | 只有手動驗證 |

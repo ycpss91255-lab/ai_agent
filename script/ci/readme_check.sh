@@ -18,8 +18,11 @@ for readme in "${readmes[@]}"; do
 done
 
 while read -r command; do
-  grep -Fq "| \`${command}\` |" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
-done < <({ blocks README.md; grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`'; } | grep -E '^(just|docker|git|curl) ' | sort -u)
+  grep -Fq "| \`${command//|/\\|}\` |" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
+done < <(blocks README.md | grep -E '^(just|docker|git|curl) ')
+while read -r command; do
+  grep -Fq "| \`${command}" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
+done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
 
 mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
 [[ "${#block[@]}" == 7 ]] || fail "README.md: expected 7 bash blocks, found ${#block[@]}"
@@ -42,15 +45,15 @@ echo 'print("script.py ran")' >"${HOME}/projects/script.py"
 run_block() {
   printf '== block %s\n' "$1"
   local line
-  while IFS= read -r line; do
+  while IFS= read -r line <&3; do
     printf '$ %s\n' "${line}"
     case "${line}" in
       'just run '*' '*) ;;
       'just run '*) line+=" --version" ;;
-      'just docker exec bash') line="script -qec '${line}' /dev/null </dev/null" ;;
+      'just docker exec bash') line="{ sleep 5; echo exit; sleep 5; } | timeout 60 script -qec '${line}' /dev/null" ;;
     esac
-    eval "${line}"
-  done < <(printf '%s' "${block[$1]}")
+    eval "${line}" </dev/null 3<&-
+  done 3< <(printf '%s' "${block[$1]}")
 }
 
 cd "${HOME}"
