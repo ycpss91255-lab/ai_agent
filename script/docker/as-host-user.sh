@@ -9,7 +9,7 @@ read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
 seed='src="${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}"; dest="${HOME}/.claude.json"
   [ -e "${dest}" ] || [ ! -s "${src}" ] || install -m 0600 "${src}" "${dest}"
   exec "$@"'
-if [[ -n "${AS_HOST_USER:-}" ]]; then
+if [[ "${EUID}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
   exec "$@"
 fi
 if [[ "${host_uid}" == 0 ]]; then
