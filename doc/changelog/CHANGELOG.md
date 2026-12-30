@@ -13,6 +13,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   -- repo previously had no LICENSE and no badges. Aligns with
   the org-wide Apache 2.0 migration tracked across 17 sister
   repos.
+- `merge_group` trigger and a `ci-rollup` check in the main workflow, so the merge queue can be enabled (#66).
 
 ### Changed
 - Re-establish `.base/` at base v0.43.0-rc9 (was v0.41.0) instead of upgrading (#63): `setup.toml` replaces `setup.conf`, commands run through `just docker <verb>`, `script/entrypoint.sh` is now a bringup sourced by base's orchestrator (#62), and smoke tests live under `test/bats/smoke/`.
