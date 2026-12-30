@@ -1,6 +1,6 @@
 # TEST.md
 
-**29 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**37 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -52,3 +52,16 @@
 | `vim is NOT installed` | Agent containers exclude vim |
 | `fzf is NOT installed` | Agent containers exclude fzf |
 | `terminator is NOT installed` | Agent containers exclude terminator |
+
+## test/bats/smoke/devel-test/as_host_user.bats
+
+| Test | Description |
+|------|-------------|
+| `as-host-user runs the command unchanged under rootful Docker` | No sudo, same uid |
+| `as-host-user maps the user onto the host user under rootless Docker` | Enters a user namespace with the user's own uid |
+| `as-host-user hands the home directory to the mapped user` | Home stays writable, bind mounts are skipped |
+| `as-host-user does not enter the namespace twice` | Nested calls run directly |
+| `agent CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
+| `an interactive shell moves to the host user under rootless Docker` | bashrc drop-in |
+| `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
+| `the entrypoint runs its command through as-host-user` | Entrypoint workload |
