@@ -70,7 +70,8 @@ run_block 1
 [[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
 run_block 2
 run_block 3
-run_block 4
+run_block 4 | tee "${HOME}/login.log"
+grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
 run_block 7
 [[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
 [[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
