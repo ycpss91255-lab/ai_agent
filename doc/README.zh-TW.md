@@ -17,11 +17,14 @@
 ## 目錄
 
 - [快速開始](#快速開始)
+- [登入](#登入)
 - [日常使用](#日常使用)
 - [與主機共用的內容](#與主機共用的內容)
+- [分開記憶與登入](#分開記憶與登入)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [更新 CLI](#更新-cli)
+- [清理](#清理)
 - [開發與測試](#開發與測試)
 - [限制](#限制)
 - [相關 repo](#相關-repo)
@@ -33,7 +36,7 @@
 - Linux x86_64 主機，或 WSL 2。
 - Docker Engine 與 Compose v2，rootful 或 rootless 都可以。你的帳號要有使用 Docker 的權限。
 - `git`、`curl` 與 `bash`。
-- 先在主機上登入要使用的 CLI。容器使用同一份登入。
+- 要使用的 CLI 的帳號。見[登入](#登入)。
 
 下載 repo。之後的指令都在 checkout 的根目錄執行。
 
@@ -65,6 +68,24 @@ just run codex
 just run agy
 ```
 
+## 登入
+
+已在主機登入的 CLI，容器會使用同一份登入。還沒登入時，可以在主機登入，或從容器登入。每個指令都會顯示網址；用任何瀏覽器開啟，再依指示操作。
+
+```bash
+just run claude auth login
+just run codex login --device-auth
+just run agy login --no-browser
+```
+
+登入存在容器之外，所以 `just docker stop` 之後仍保留：
+
+| CLI | 儲存位置 |
+| --- | --- |
+| Claude Code | `~/.claude/.credentials.json` |
+| Codex | `~/.codex/auth.json` |
+| `agy` | `~/.gemini/antigravity-cli/` |
+
 ## 日常使用
 
 參數會傳給 CLI，並傳回它的退出碼。agent 從工作區目錄開始執行。可以同時開多個終端機，它們共用一個容器；容器會持續執行，直到你停止它。主機或 Docker 重新啟動後，再執行 `just run` 就會重新建立容器。
@@ -83,6 +104,9 @@ just docker stop
 | `just docker build` | 更新後重新建置 image；執行中的容器在 `just docker stop` 之前仍使用舊的 |
 | `just docker setup apply` | 套用設定檔的修改；執行中的容器在 `just docker stop` 之前仍使用舊的 |
 
+- 要在某個專案中啟動，先用 `just docker exec bash` 開啟 shell，再執行 `cd my-project` 與 `claude`。
+- 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
+
 ## 與主機共用的內容
 
 | 主機 | 容器 | 模式 |
@@ -95,6 +119,19 @@ just docker stop
 - 在容器內更新的 token，主機也會同步更新。
 - 容器內的 Claude 對 `~/.claude.json` 的修改不會寫回主機。
 
+## 分開記憶與登入
+
+容器預設與主機共用記憶、設定與登入。要讓這個 checkout 與主機分開：
+
+```bash
+just setup memory separate
+just docker stop
+```
+
+- 之後 agent 使用 checkout 中 Git 忽略的 `data/memory/`。請從容器重新登入。
+- 不會複製主機的記憶、設定或登入。這不是沙箱：agent 仍可使用工作區的所有檔案。
+- 執行 `just setup memory shared`，再執行 `just docker stop`，就會切回共用。兩個指令都不會刪除檔案。
+
 ## 設定
 
 `setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
@@ -102,7 +139,7 @@ just docker stop
 | 設定 | 預設值 | 說明 |
 | --- | --- | --- |
 | `[[image.rules]]`、`[project] name` | `ai_agent` | image 與 Compose project 名稱；由 `just setup slug` 寫入 |
-| `[[volumes]]` | 工作區與 agent 目錄 | 掛載；第一項是工作區，由 `just setup workspace` 寫入 |
+| `[[volumes]]` | 工作區與 agent 目錄 | 掛載；第一項是工作區，由 `just setup workspace` 寫入；agent 目錄由 `just setup memory` 寫入 |
 | `[[build.args]]` | 台灣的鏡像站、`Asia/Taipei` | APT 鏡像站與時區 |
 | `[network] mode` | `bridge` | rootless Docker 下，內層 Docker 需要這個設定 |
 | `[security] privileged` | `true` | 內層 Docker 需要這個設定 |
@@ -123,6 +160,18 @@ just docker exec as-host-user python3 script.py
 
 版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不會自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 與 `AGY_SHA512`，再執行 `just docker build` 與 `just docker stop`。下一次 `just run` 就會啟動新版本。
 
+## 清理
+
+移除容器、image 與 checkout。`data/memory/` 中分開的登入與記憶也會一併刪除。
+
+```bash
+just docker stop
+docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+cd .. && rm -rf ai_agent
+```
+
+這些會留在主機上：含有共用登入與記憶的 `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`，你的專案，`just`，以及 Docker 的建置快取與 `test-tools`、`config-gen` image；這個組織的其他 repo 也會使用它們。
+
 ## 開發與測試
 
 建置 `test` image 時會執行測試。
@@ -137,7 +186,7 @@ just docker build test
 
 - 不支援 GPU：GPU 版沒有移植（[#74](https://github.com/ycpss91255-lab/ai_agent/issues/74)）。
 - 只支援 x86_64，因為 `agy` 固定使用該平台的版本。
-- 以 `encrypt_env.sh` 加密的 API key 不會傳給 CLI。請改在主機上登入。
+- 以 `encrypt_env.sh` 加密的 API key 不會傳給 CLI。請改用[登入](#登入)。
 
 ## 相關 repo
 

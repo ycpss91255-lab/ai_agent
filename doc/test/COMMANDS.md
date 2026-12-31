@@ -13,11 +13,15 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
+| `just run claude auth login` | ai_agent | `readme` | 加上 `--help`，確認指令與參數存在；登入需要使用者授權 |
+| `just run codex login --device-auth` | ai_agent | `readme` | 同上 |
+| `just run agy login --no-browser` | ai_agent | `readme` | 同上 |
 | `just run claude --version` | ai_agent | `readme` | |
 | `just docker build` | base | `readme`、`release-archive` | |
 | `just docker build test` | base | `docker-build` | build worker 直接建置同一個 target |
 | `just docker setup apply` | base | `release-archive` | |
-| `just docker exec bash` | base | `readme` | |
+| `just docker exec bash` | base | `readme` | 在 shell 中切換到專案目錄並啟動 CLI |
 | `just docker exec as-host-user python3 script.py` | ai_agent | `readme` | |
 | `just docker stop` | base | `readme` | 檢查沒有留下容器 |
+| `docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"` | Docker | `readme` | 檢查 image 已移除 |
 | `docker exec -it -u root <container> bash` | Docker | 無 | 只有手動驗證 |
