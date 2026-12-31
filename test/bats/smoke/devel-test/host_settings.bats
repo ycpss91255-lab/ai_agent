@@ -79,6 +79,16 @@ install_pre_hook() {
   assert [ ! -e "${repo}/data/host-claude/claude.json" ]
 }
 
+@test "the pre-run hook keeps no snapshot when the memory is separate" {
+  install_pre_hook
+  mkdir -p "${repo}/data/host-claude"
+  echo '{"from":"host"}' | tee "${HOME}/.claude.json" >"${repo}/data/host-claude/claude.json"
+  printf '[[volumes]]\nsource = "./data/memory/host-claude"\n' >"${repo}/setup.local.toml"
+  run bash "${repo}/script/hooks/pre/run.sh"
+  assert_success
+  assert [ ! -e "${repo}/data/host-claude/claude.json" ]
+}
+
 @test "the host's claude.json is copied in under rootless Docker" {
   echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"
   mkdir -p "${BATS_TEST_TMPDIR}/bin"

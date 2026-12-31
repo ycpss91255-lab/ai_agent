@@ -1,6 +1,6 @@
 # TEST.md
 
-**71 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**72 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -97,6 +97,7 @@
 | `the pre-run hook creates the shared directories and the snapshot` | Host side |
 | `the pre-run hook succeeds when the host has no claude.json` | Host side |
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
+| `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
