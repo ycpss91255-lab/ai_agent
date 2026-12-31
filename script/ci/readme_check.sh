@@ -58,7 +58,7 @@ run_block() {
       'just run '*' login'*) line+=" --help" ;;
       'just run '*' '*) ;;
       'just run '*) line+=" --version" ;;
-      'just docker exec bash') line="{ sleep 5; echo 'cd my-project && claude --version && pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
+      'just docker exec bash') line="{ sleep 5; echo 'cd my-project && claude --version && as-host-user pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
     esac
     eval "${line}" </dev/null 3<&-
   done 3< <(printf '%s' "${block[$1]}")
