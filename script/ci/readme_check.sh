@@ -17,6 +17,9 @@ for readme in "${readmes[@]}"; do
   while read -r link; do
     [[ -e "$(dirname "${readme}")/${link%%#*}" ]] || fail "${readme}: broken link ${link}"
   done < <(grep -oE '\]\([^)#][^)]*\)' "${readme}" | sed -E 's/^\]\((.*)\)$/\1/' | grep -v '^https\?:')
+  while read -r anchor; do
+    grep -Fxq -- "${anchor}" <<<"$(sed -nE 's/^#+ //p' "${readme}" | tr 'A-Z ' 'a-z-')" || fail "${readme}: broken anchor #${anchor}"
+  done < <(grep -oE '\]\(#[^)]*\)' "${readme}" | sed -E 's/^\]\(#(.*)\)$/\1/')
 done
 
 while read -r command; do
@@ -27,7 +30,7 @@ while read -r command; do
 done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
 
 mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
-[[ "${#block[@]}" == 10 ]] || fail "README.md: expected 10 bash blocks, found ${#block[@]}"
+[[ "${#block[@]}" == 11 ]] || fail "README.md: expected 11 bash blocks, found ${#block[@]}"
 
 export DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
 HOME="$(mktemp -d)"
@@ -70,8 +73,9 @@ run_block 1
 [[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
 run_block 2
 run_block 3
-run_block 4 | tee "${HOME}/login.log"
+run_block 4 2>&1 | tee "${HOME}/login.log"
 grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
+grep -Fq 'Usage: agy login' "${HOME}/login.log" || fail "agy has no login command"
 run_block 7
 [[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
 [[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
@@ -98,6 +102,7 @@ run_block 5
 project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
 image="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${project}:devel"
 run_block 8
+run_block 9
 [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${project}")" ]] || fail "the cleanup left a container"
 if docker image inspect "${image}" >/dev/null 2>&1; then fail "the cleanup left the image"; fi
 [[ ! -e "${HOME}/ai_agent" && -e "${HOME}/.claude/made" ]] || fail "the cleanup did not remove only the checkout"

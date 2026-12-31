@@ -86,6 +86,8 @@ The login is saved outside the container, so it remains after `just docker stop`
 | Codex | `~/.codex/auth.json` |
 | `agy` | `~/.gemini/antigravity-cli/` |
 
+With [separate memory](#separate-memory-and-logins), the same files are in `data/memory/` of the checkout.
+
 ## Daily use
 
 Arguments go to the CLI, and its exit code comes back. The agents start in the workspace directory. Open as many terminals as you like; they share one container, which keeps running until you stop it. After the host or Docker restarts, `just run` creates the container again.
@@ -162,15 +164,20 @@ The versions are pinned in the [`Dockerfile`](Dockerfile) and the CLIs do not up
 
 ## Clean up
 
-Remove the container, the image and the checkout. This also deletes separate logins and memory in `data/memory/`.
+Remove the container and the image.
 
 ```bash
 just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+```
+
+Then delete the checkout. **If the workspace is the checkout or inside it, move your projects out first; they are deleted too.** So are separate logins and memory in `data/memory/`. `grep ^WS_PATH= .env.generated` shows the workspace.
+
+```bash
 cd .. && rm -rf ai_agent
 ```
 
-These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` with shared logins and memory, your projects, `just`, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
+These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` with shared logins and memory, projects outside the checkout, `just`, the `:test` image if you built it, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
 
 ## Development and tests
 

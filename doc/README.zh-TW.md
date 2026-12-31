@@ -86,6 +86,8 @@ just run agy login --no-browser
 | Codex | `~/.codex/auth.json` |
 | `agy` | `~/.gemini/antigravity-cli/` |
 
+使用[分開的記憶](#分開記憶與登入)時，相同的檔案在 checkout 的 `data/memory/`。
+
 ## 日常使用
 
 參數會傳給 CLI，並傳回它的退出碼。agent 從工作區目錄開始執行。可以同時開多個終端機，它們共用一個容器；容器會持續執行，直到你停止它。主機或 Docker 重新啟動後，再執行 `just run` 就會重新建立容器。
@@ -162,15 +164,20 @@ just docker exec as-host-user python3 script.py
 
 ## 清理
 
-移除容器、image 與 checkout。`data/memory/` 中分開的登入與記憶也會一併刪除。
+移除容器與 image。
 
 ```bash
 just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+```
+
+接著刪除 checkout。**如果工作區就是 checkout 或在其中，先把專案移出，否則會一起刪除。** `data/memory/` 中分開的登入與記憶也會刪除。`grep ^WS_PATH= .env.generated` 會顯示工作區。
+
+```bash
 cd .. && rm -rf ai_agent
 ```
 
-這些會留在主機上：含有共用登入與記憶的 `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`，你的專案，`just`，以及 Docker 的建置快取與 `test-tools`、`config-gen` image；這個組織的其他 repo 也會使用它們。
+這些會留在主機上：含有共用登入與記憶的 `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`，checkout 以外的專案，`just`，建置過的 `:test` image，以及 Docker 的建置快取與 `test-tools`、`config-gen` image；這個組織的其他 repo 也會使用它們。
 
 ## 開發與測試
 

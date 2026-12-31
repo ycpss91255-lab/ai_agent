@@ -86,6 +86,8 @@ just run agy login --no-browser
 | Codex | `~/.codex/auth.json` |
 | `agy` | `~/.gemini/antigravity-cli/` |
 
+[分けたメモリ](#メモリとログインを分ける)を使う場合、同じファイルは checkout の `data/memory/` にあります。
+
 ## 日常の使い方
 
 引数は CLI に渡され、CLI の終了コードが返ります。agent はワークスペースのディレクトリで起動します。複数のターミナルを同時に開けます。すべて同じコンテナを共有し、停止するまで動き続けます。ホストまたは Docker の再起動後は、`just run` を実行するとコンテナを作り直します。
@@ -162,15 +164,20 @@ just docker exec as-host-user python3 script.py
 
 ## 削除
 
-コンテナ、image、checkout を削除します。`data/memory/` に分けて保存したログインとメモリも削除されます。
+コンテナと image を削除します。
 
 ```bash
 just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+```
+
+次に checkout を削除します。**ワークスペースが checkout 自体またはその中にある場合は、先にプロジェクトを移動してください。一緒に削除されます。** `data/memory/` に分けて保存したログインとメモリも削除されます。`grep ^WS_PATH= .env.generated` でワークスペースを確認できます。
+
+```bash
 cd .. && rm -rf ai_agent
 ```
 
-次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、あなたのプロジェクト、`just`、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
+次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、checkout の外にあるプロジェクト、`just`、ビルドした場合は `:test` image、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
 
 ## 開発とテスト
 
