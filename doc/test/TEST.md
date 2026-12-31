@@ -1,6 +1,6 @@
 # TEST.md
 
-**72 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**73 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -114,6 +114,7 @@
 | `just setup workspace rejects a path base cannot mount` | Spaces and colons |
 | `just setup memory separate keeps logins and memory in the checkout` | Other mounts stay |
 | `just setup memory shared goes back to the host's logins and memory` | Nothing is deleted |
+| `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
 
 ## script/ci/release_archive_check.sh

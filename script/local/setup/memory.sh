@@ -38,6 +38,13 @@ for target in "${!source[@]}"; do
   fi
 done
 
+config_dir="CLAUDE_CONFIG_DIR=${home}/.claude"
+env_90="$(./script/setup.sh show environment | sed -n 's/^env_90 = //p')"
+if [[ "${mode}" == separate && -n "${env_90}" && "${env_90}" != "${config_dir}" ]]; then
+  echo "setup memory: environment.env_90 is already used (${env_90%%=*}); move it to another number in setup.local.toml first" >&2
+  exit 1
+fi
+
 if [[ "${mode}" == separate ]]; then
   mkdir -p data/memory/{claude,codex,gemini,agents,host-claude}
   chmod 0700 data/memory
@@ -46,8 +53,9 @@ for i in "${!mounts[@]}"; do
   ./script/setup.sh set --local "volumes.mount_$((i + 1))" "${mounts[i]}"
 done
 if [[ "${mode}" == separate ]]; then
-  ./script/setup.sh set --local environment.env_90 "CLAUDE_CONFIG_DIR=${home}/.claude"
-elif [[ "$(./script/setup.sh show environment)" == *'env_90 = CLAUDE_CONFIG_DIR='* ]]; then
+  ./script/setup.sh set --local environment.env_90 "${config_dir}"
+  rm -f data/host-claude/claude.json
+elif [[ "${env_90}" == "${config_dir}" ]]; then
   ./script/setup.sh remove --local environment.env_90
 fi
 ./script/setup.sh apply
