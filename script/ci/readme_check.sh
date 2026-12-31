@@ -84,6 +84,10 @@ just docker exec as-host-user sh -c 'echo made >"${HOME}/work/made" && echo made
 for file in projects/made .claude/made; do
   [[ "$(stat -c %u "${HOME}/${file}")" == "$(id -u)" ]] || fail "${file} is not owned by the host user"
 done
+for command in 'just docker exec as-host-user sh -c "echo lost >&2; exit 3"' 'just run codex --no-such-flag'; do
+  if output="$(eval "${command}" 2>&1 </dev/null)"; then fail "${command} succeeded"; fi
+  grep -Eq '^lost$|no-such-flag.*found|unexpected argument' <<<"${output}" || fail "the output of a failing command is lost: ${command}"
+done
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 
 echo '{"fromHost":true}' >"${HOME}/.claude.json"
