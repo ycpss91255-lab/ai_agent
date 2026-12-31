@@ -53,6 +53,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 ### Fixed
 
+- Error messages from commands in the container were lost without a terminal (#96). `just` no longer keeps logs of `build` and `stop` in `log/` until base fixes this.
 - The inner `dockerd` could not start, because the unprivileged user cannot write its log to `/var/log`.
 - The inner Docker did not come back after the container restarted, because of stale pid files (#80).
 - The release archives hold everything needed to build. CI unpacks and builds both before a release (#81).
