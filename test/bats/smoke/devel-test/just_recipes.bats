@@ -116,7 +116,8 @@ if [[ "$1" == show ]]; then
   printf '%s\n' 'mount_1 = /projects:/home/${USER_NAME}/work' 'mount_2 = ${HOME}/.claude:/home/${USER_NAME}/.claude' \
     'mount_3 = /data:/data:ro' 'mount_4 = ${HOME}/.codex:/home/${USER_NAME}/.codex' \
     'mount_5 = ${HOME}/.gemini:/home/${USER_NAME}/.gemini' 'mount_6 = ${HOME}/.agents:/home/${USER_NAME}/.agents'
-  [[ "$2" == environment ]] && echo 'env_90 = CLAUDE_CONFIG_DIR=/home/${USER_NAME}/.claude'
+  ours='CLAUDE_CONFIG_DIR=/home/${USER_NAME}/.claude'
+  [[ "$2" == environment ]] && echo "env_90 = ${ENV_90-${ours}}"
   [[ -n "${NO_SNAPSHOT:-}" ]] || echo 'mount_7 = ./data/host-claude:/run/host-claude:ro'
   exit 0
 fi
@@ -126,10 +127,13 @@ STUB
 
 @test "just setup memory separate keeps logins and memory in the checkout" {
   memory_checkout
+  mkdir -p "${repo}/data/memory/claude" "${repo}/data/host-claude"
+  touch "${repo}/data/memory/claude/keep" "${repo}/data/host-claude/claude.json"
   run bash "${repo}/script/local/setup/memory.sh" separate
   assert_success
   assert_output --partial "just docker stop"
-  assert [ -d "${repo}/data/memory/claude" ]
+  assert [ -e "${repo}/data/memory/claude/keep" ]
+  assert [ ! -e "${repo}/data/host-claude/claude.json" ]
   assert_equal "$(stat -c %a "${repo}/data/memory")" "700"
   run cat "${CALLS}"
   assert_line '[set][--local][volumes.mount_1][/projects:/home/${USER_NAME}/work]'
@@ -156,6 +160,20 @@ STUB
   assert_line '[set][--local][volumes.mount_3][/data:/data:ro]'
   assert_line '[set][--local][volumes.mount_7][./data/host-claude:/run/host-claude:ro]'
   assert_line '[remove][--local][environment.env_90]'
+}
+
+@test "just setup memory leaves the user's own env_90 alone" {
+  memory_checkout
+  ENV_90=MYVAR=keep run bash "${repo}/script/local/setup/memory.sh" separate
+  assert_failure
+  assert_output --partial "env_90"
+  assert [ ! -e "${CALLS}" ]
+  for own in MYVAR=keep CLAUDE_CONFIG_DIR=/opt/mine; do
+    ENV_90="${own}" run bash "${repo}/script/local/setup/memory.sh" shared
+    assert_success
+  done
+  run cat "${CALLS}"
+  refute_output --partial "env_90"
 }
 
 @test "just setup memory changes nothing when it cannot separate everything" {
