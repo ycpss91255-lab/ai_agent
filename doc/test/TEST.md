@@ -1,6 +1,6 @@
 # TEST.md
 
-**68 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**73 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -97,6 +97,7 @@
 | `the pre-run hook creates the shared directories and the snapshot` | Host side |
 | `the pre-run hook succeeds when the host has no claude.json` | Host side |
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
+| `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
@@ -111,6 +112,10 @@
 | `just setup workspace points the first mount at the directory and keeps the others` | Relative path |
 | `just setup workspace leaves the settings alone when the directory is missing` | |
 | `just setup workspace rejects a path base cannot mount` | Spaces and colons |
+| `just setup memory separate keeps logins and memory in the checkout` | Other mounts stay |
+| `just setup memory shared goes back to the host's logins and memory` | Nothing is deleted |
+| `just setup memory leaves the user's own env_90 alone` | Both directions |
+| `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
 
 ## script/ci/release_archive_check.sh
 
@@ -118,7 +123,7 @@ Runs in the `release-archive` CI job, before any release. It packs the release a
 
 ## script/ci/readme_check.sh
 
-Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, and that the inner Docker runs a container.
+Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the inner Docker runs a container, and that `just setup memory` switches between the host's files and separate ones.
 
 ## script/ci/release_notes_check.sh
 

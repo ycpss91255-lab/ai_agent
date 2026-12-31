@@ -8,6 +8,8 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh \| bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"` | ai_agent | `readme` | 安裝到空的家目錄 |
 | `just setup slug` | ai_agent | `readme` | |
 | `just setup workspace ~/projects` | ai_agent | `readme` | 檢查容器寫入的檔案屬於主機使用者 |
+| `just setup memory separate` | ai_agent | `readme` | 檢查不使用主機的檔案，停止容器後仍保留 |
+| `just setup memory shared` | ai_agent | `readme` | 檢查切回主機的檔案 |
 | `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |

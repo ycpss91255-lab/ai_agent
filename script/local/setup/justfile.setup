@@ -12,3 +12,8 @@ slug:
 [positional-arguments]
 workspace dir:
     @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/workspace.sh" "$1"
+
+[doc('Share memory and logins with the host, or keep them separate: shared|separate.')]
+[positional-arguments]
+memory mode:
+    @./script/local/setup/memory.sh "$1"
