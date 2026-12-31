@@ -17,6 +17,9 @@ for readme in "${readmes[@]}"; do
   while read -r link; do
     [[ -e "$(dirname "${readme}")/${link%%#*}" ]] || fail "${readme}: broken link ${link}"
   done < <(grep -oE '\]\([^)#][^)]*\)' "${readme}" | sed -E 's/^\]\((.*)\)$/\1/' | grep -v '^https\?:')
+  while read -r anchor; do
+    grep -Fxq -- "${anchor}" <<<"$(sed -nE 's/^#+ //p' "${readme}" | tr 'A-Z ' 'a-z-')" || fail "${readme}: broken anchor #${anchor}"
+  done < <(grep -oE '\]\(#[^)]*\)' "${readme}" | sed -E 's/^\]\(#(.*)\)$/\1/')
 done
 
 while read -r command; do
@@ -27,7 +30,7 @@ while read -r command; do
 done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
 
 mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
-[[ "${#block[@]}" == 7 ]] || fail "README.md: expected 7 bash blocks, found ${#block[@]}"
+[[ "${#block[@]}" == 11 ]] || fail "README.md: expected 11 bash blocks, found ${#block[@]}"
 
 export DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
 HOME="$(mktemp -d)"
@@ -46,7 +49,7 @@ cleanup() {
 trap cleanup EXIT
 git config --global url."${repo}".insteadOf https://github.com/ycpss91255-lab/ai_agent.git
 git config --global --add safe.directory "${repo}/.git"
-mkdir "${HOME}/projects"
+mkdir -p "${HOME}/projects/my-project"
 echo 'print("script.py ran")' >"${HOME}/projects/script.py"
 
 run_block() {
@@ -55,9 +58,10 @@ run_block() {
   while IFS= read -r line <&3; do
     printf '$ %s\n' "${line}"
     case "${line}" in
+      'just run '*' login'*) line+=" --help" ;;
       'just run '*' '*) ;;
       'just run '*) line+=" --version" ;;
-      'just docker exec bash') line="{ sleep 5; echo exit; sleep 5; } | timeout 60 script -qec '${line}' /dev/null" ;;
+      'just docker exec bash') line="{ sleep 5; echo 'cd my-project && claude --version && as-host-user pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
     esac
     eval "${line}" </dev/null 3<&-
   done 3< <(printf '%s' "${block[$1]}")
@@ -69,7 +73,10 @@ run_block 1
 [[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
 run_block 2
 run_block 3
-run_block 5
+run_block 4 2>&1 | tee "${HOME}/login.log"
+grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
+grep -Fq 'Usage: agy login' "${HOME}/login.log" || fail "agy has no login command"
+run_block 7
 [[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
 [[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
 [[ "$(just run agy --version 2>/dev/null)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "just run agy does not start agy"
@@ -84,8 +91,7 @@ done
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 
 echo '{"fromHost":true}' >"${HOME}/.claude.json"
-just setup memory separate
-just docker stop
+run_block 6
 just run claude --version
 just docker exec as-host-user sh -c '! grep -qs fromHost "${HOME}/.claude.json" && [ ! -e "${HOME}/.claude/made" ] && echo own >"${HOME}/.claude/own"' ||
   fail "just setup memory separate uses the host's files"
@@ -95,7 +101,13 @@ just run claude --version
 just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/own" ]' ||
   fail "just setup memory shared does not use the host's files"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
-run_block 4
-[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")" ]] ||
-  fail "just docker stop left a container"
+run_block 5
+[[ "$(cat "${HOME}/projects/my-project/where")" == "${HOME}/projects/my-project" ]] || fail "a CLI in a project does not start there"
+project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
+image="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${project}:devel"
+run_block 8
+run_block 9
+[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${project}")" ]] || fail "the cleanup left a container"
+if docker image inspect "${image}" >/dev/null 2>&1; then fail "the cleanup left the image"; fi
+[[ ! -e "${HOME}/ai_agent" && -e "${HOME}/.claude/made" ]] || fail "the cleanup did not remove only the checkout"
 echo "readme_check: ok"

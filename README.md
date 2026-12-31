@@ -17,11 +17,14 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 ## Table of contents
 
 - [Quick start](#quick-start)
+- [Log in](#log-in)
 - [Daily use](#daily-use)
 - [What is shared with the host](#what-is-shared-with-the-host)
+- [Separate memory and logins](#separate-memory-and-logins)
 - [Configuration](#configuration)
 - [Rootless Docker](#rootless-docker)
 - [Update the CLIs](#update-the-clis)
+- [Clean up](#clean-up)
 - [Development and tests](#development-and-tests)
 - [Limitations](#limitations)
 - [Related repositories](#related-repositories)
@@ -33,7 +36,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - A Linux x86_64 host, or WSL 2.
 - Docker Engine with Compose v2, rootful or rootless. Your account needs access to it.
 - `git`, `curl` and `bash`.
-- A login for each CLI you want to use, made on the host. The container uses the same login.
+- An account for each CLI you want to use. See [Log in](#log-in).
 
 Clone the repository. Run all remaining commands from the checkout root.
 
@@ -65,6 +68,26 @@ just run codex
 just run agy
 ```
 
+## Log in
+
+If you are logged in to a CLI on the host, the container uses the same login. Otherwise log in on the host, or from the container. Each command prints a URL; open it in any browser and follow the instructions.
+
+```bash
+just run claude auth login
+just run codex login --device-auth
+just run agy login --no-browser
+```
+
+The login is saved outside the container, so it remains after `just docker stop`:
+
+| CLI | Saved in |
+| --- | --- |
+| Claude Code | `~/.claude/.credentials.json` |
+| Codex | `~/.codex/auth.json` |
+| `agy` | `~/.gemini/antigravity-cli/` |
+
+With [separate memory](#separate-memory-and-logins), the same files are in `data/memory/` of the checkout.
+
 ## Daily use
 
 Arguments go to the CLI, and its exit code comes back. The agents start in the workspace directory. Open as many terminals as you like; they share one container, which keeps running until you stop it. After the host or Docker restarts, `just run` creates the container again.
@@ -83,6 +106,9 @@ just docker stop
 | `just docker build` | Build the image again after an update; a running container keeps the old one until `just docker stop` |
 | `just docker setup apply` | Apply changes to the setup files; a running container keeps the old ones until `just docker stop` |
 
+- To start in one project, open a shell with `just docker exec bash`, then run `cd my-project` and `claude`.
+- In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
+
 ## What is shared with the host
 
 | Host | Container | Mode |
@@ -95,6 +121,19 @@ just docker stop
 - A token refreshed in the container is refreshed for the host.
 - Changes Claude makes to `~/.claude.json` in the container do not reach the host.
 
+## Separate memory and logins
+
+By default the container shares memory, settings and logins with the host. To keep them apart for this checkout:
+
+```bash
+just setup memory separate
+just docker stop
+```
+
+- The agents then use `data/memory/` in the checkout, which Git ignores. Log in again from the container.
+- Nothing of the host's memory, settings or logins is copied. This is not a sandbox: the agents can still use every file in the workspace.
+- `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
+
 ## Configuration
 
 `setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
@@ -102,7 +141,7 @@ just docker stop
 | Setting | Default | Description |
 | --- | --- | --- |
 | `[[image.rules]]`, `[project] name` | `ai_agent` | Image and Compose project names; written by `just setup slug` |
-| `[[volumes]]` | Workspace and agent directories | Mounts; the first is the workspace, written by `just setup workspace` |
+| `[[volumes]]` | Workspace and agent directories | Mounts; the first is the workspace, written by `just setup workspace`; the agent directories by `just setup memory` |
 | `[[build.args]]` | Taiwan mirrors, `Asia/Taipei` | APT mirrors and time zone |
 | `[network] mode` | `bridge` | The inner Docker needs it under rootless Docker |
 | `[security] privileged` | `true` | The inner Docker needs it |
@@ -123,6 +162,23 @@ just docker exec as-host-user python3 script.py
 
 The versions are pinned in the [`Dockerfile`](Dockerfile) and the CLIs do not update themselves. Edit the npm versions, or `AGY_URL` and `AGY_SHA512` from the [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json), then run `just docker build` and `just docker stop`. The next `just run` starts the new versions.
 
+## Clean up
+
+Remove the container and the image.
+
+```bash
+just docker stop
+docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+```
+
+Then delete the checkout. **If the workspace is the checkout or inside it, move your projects out first; they are deleted too.** So are separate logins and memory in `data/memory/`. `grep ^WS_PATH= .env.generated` shows the workspace.
+
+```bash
+cd .. && rm -rf ai_agent
+```
+
+These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` with shared logins and memory, projects outside the checkout, `just`, the `:test` image if you built it, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
+
 ## Development and tests
 
 The tests run while the `test` image is built.
@@ -137,7 +193,7 @@ just docker build test
 
 - No GPU support: the GPU variant was not ported ([#74](https://github.com/ycpss91255-lab/ai_agent/issues/74)).
 - x86_64 only, because `agy` is pinned to that build.
-- API keys encrypted with `encrypt_env.sh` do not reach the CLIs. Log in on the host instead.
+- API keys encrypted with `encrypt_env.sh` do not reach the CLIs. [Log in](#log-in) instead.
 
 ## Related repositories
 

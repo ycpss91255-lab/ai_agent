@@ -17,11 +17,14 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 ## 目次
 
 - [クイックスタート](#クイックスタート)
+- [ログイン](#ログイン)
 - [日常の使い方](#日常の使い方)
 - [ホストと共有する内容](#ホストと共有する内容)
+- [メモリとログインを分ける](#メモリとログインを分ける)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [CLI の更新](#cli-の更新)
+- [削除](#削除)
 - [開発とテスト](#開発とテスト)
 - [制限](#制限)
 - [関連リポジトリ](#関連リポジトリ)
@@ -33,7 +36,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - Linux x86_64 ホスト、または WSL 2。
 - Docker Engine と Compose v2。rootful でも rootless でも使えます。Docker を使う権限が必要です。
 - `git`、`curl`、`bash`。
-- 使う CLI にホストでログインしておきます。コンテナは同じログインを使います。
+- 使う CLI のアカウント。[ログイン](#ログイン)を参照してください。
 
 リポジトリを clone します。以降のコマンドはすべて checkout のルートで実行します。
 
@@ -65,6 +68,26 @@ just run codex
 just run agy
 ```
 
+## ログイン
+
+ホストで CLI にログイン済みなら、コンテナは同じログインを使います。まだの場合は、ホストまたはコンテナからログインします。各コマンドは URL を表示します。任意のブラウザで開き、指示に従ってください。
+
+```bash
+just run claude auth login
+just run codex login --device-auth
+just run agy login --no-browser
+```
+
+ログインはコンテナの外に保存されるため、`just docker stop` の後も残ります：
+
+| CLI | 保存場所 |
+| --- | --- |
+| Claude Code | `~/.claude/.credentials.json` |
+| Codex | `~/.codex/auth.json` |
+| `agy` | `~/.gemini/antigravity-cli/` |
+
+[分けたメモリ](#メモリとログインを分ける)を使う場合、同じファイルは checkout の `data/memory/` にあります。
+
 ## 日常の使い方
 
 引数は CLI に渡され、CLI の終了コードが返ります。agent はワークスペースのディレクトリで起動します。複数のターミナルを同時に開けます。すべて同じコンテナを共有し、停止するまで動き続けます。ホストまたは Docker の再起動後は、`just run` を実行するとコンテナを作り直します。
@@ -83,6 +106,9 @@ just docker stop
 | `just docker build` | 更新後に image を再ビルド。実行中のコンテナは `just docker stop` まで古いまま |
 | `just docker setup apply` | 設定ファイルの変更を適用。実行中のコンテナは `just docker stop` まで古いまま |
 
+- 特定のプロジェクトで起動するには、`just docker exec bash` でシェルを開き、`cd my-project` と `claude` を実行します。
+- [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。herdr は pane を表示しますが、CLI を agent として一覧に出しません。
+
 ## ホストと共有する内容
 
 | ホスト | コンテナ | モード |
@@ -95,6 +121,19 @@ just docker stop
 - コンテナ内で更新された token は、ホストにも反映されます。
 - コンテナ内の Claude が `~/.claude.json` に加えた変更は、ホストに反映されません。
 
+## メモリとログインを分ける
+
+既定では、コンテナはメモリ、設定、ログインをホストと共有します。この checkout だけホストと分けるには：
+
+```bash
+just setup memory separate
+just docker stop
+```
+
+- その後、agent は checkout 内の、Git が無視する `data/memory/` を使います。コンテナからログインし直してください。
+- ホストのメモリ、設定、ログインはコピーされません。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
+- `just setup memory shared` と `just docker stop` を実行すると、共有に戻ります。どちらのコマンドもファイルを削除しません。
+
 ## 設定
 
 `setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
@@ -102,7 +141,7 @@ just docker stop
 | 設定 | 既定値 | 説明 |
 | --- | --- | --- |
 | `[[image.rules]]`、`[project] name` | `ai_agent` | image と Compose project の名前。`just setup slug` が書き込む |
-| `[[volumes]]` | ワークスペースと agent のディレクトリ | マウント。先頭がワークスペースで、`just setup workspace` が書き込む |
+| `[[volumes]]` | ワークスペースと agent のディレクトリ | マウント。先頭がワークスペースで、`just setup workspace` が書き込む。agent のディレクトリは `just setup memory` が書き込む |
 | `[[build.args]]` | 台湾のミラー、`Asia/Taipei` | APT ミラーとタイムゾーン |
 | `[network] mode` | `bridge` | rootless Docker で内側の Docker に必要 |
 | `[security] privileged` | `true` | 内側の Docker に必要 |
@@ -123,6 +162,23 @@ just docker exec as-host-user python3 script.py
 
 バージョンは [`Dockerfile`](../Dockerfile) で固定され、CLI は自動更新しません。npm のバージョン、または [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) に従って `AGY_URL` と `AGY_SHA512` を変更し、`just docker build` と `just docker stop` を実行します。次の `just run` から新しいバージョンが起動します。
 
+## 削除
+
+コンテナと image を削除します。
+
+```bash
+just docker stop
+docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+```
+
+次に checkout を削除します。**ワークスペースが checkout 自体またはその中にある場合は、先にプロジェクトを移動してください。一緒に削除されます。** `data/memory/` に分けて保存したログインとメモリも削除されます。`grep ^WS_PATH= .env.generated` でワークスペースを確認できます。
+
+```bash
+cd .. && rm -rf ai_agent
+```
+
+次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、checkout の外にあるプロジェクト、`just`、ビルドした場合は `:test` image、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
+
 ## 開発とテスト
 
 テストは `test` image のビルド中に実行されます。
@@ -137,7 +193,7 @@ just docker build test
 
 - GPU には対応していません。GPU 版は移植していません（[#74](https://github.com/ycpss91255-lab/ai_agent/issues/74)）。
 - `agy` を x86_64 版に固定しているため、x86_64 のみ対応します。
-- `encrypt_env.sh` で暗号化した API key は、CLI に渡りません。代わりにホストでログインしてください。
+- `encrypt_env.sh` で暗号化した API key は、CLI に渡りません。代わりに[ログイン](#ログイン)してください。
 
 ## 関連リポジトリ
 
