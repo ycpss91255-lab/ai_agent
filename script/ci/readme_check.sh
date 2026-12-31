@@ -78,6 +78,19 @@ for file in projects/made .claude/made; do
   [[ "$(stat -c %u "${HOME}/${file}")" == "$(id -u)" ]] || fail "${file} is not owned by the host user"
 done
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
+
+echo '{"fromHost":true}' >"${HOME}/.claude.json"
+just setup memory separate
+just docker stop
+just run claude --version
+just docker exec as-host-user sh -c '! grep -qs fromHost "${HOME}/.claude.json" && [ ! -e "${HOME}/.claude/made" ] && echo own >"${HOME}/.claude/own"' ||
+  fail "just setup memory separate uses the host's files"
+just docker stop
+just setup memory shared
+just run claude --version
+just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/own" ]' ||
+  fail "just setup memory shared does not use the host's files"
+[[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
 run_block 4
 [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")" ]] ||
   fail "just docker stop left a container"

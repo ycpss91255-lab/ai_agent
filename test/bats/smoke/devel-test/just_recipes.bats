@@ -116,6 +116,7 @@ if [[ "$1" == show ]]; then
   printf '%s\n' 'mount_1 = /projects:/home/${USER_NAME}/work' 'mount_2 = ${HOME}/.claude:/home/${USER_NAME}/.claude' \
     'mount_3 = /data:/data:ro' 'mount_4 = ${HOME}/.codex:/home/${USER_NAME}/.codex' \
     'mount_5 = ${HOME}/.gemini:/home/${USER_NAME}/.gemini' 'mount_6 = ${HOME}/.agents:/home/${USER_NAME}/.agents'
+  [[ "$2" == environment ]] && echo 'env_90 = CLAUDE_CONFIG_DIR=/home/${USER_NAME}/.claude'
   [[ -n "${NO_SNAPSHOT:-}" ]] || echo 'mount_7 = ./data/host-claude:/run/host-claude:ro'
   exit 0
 fi
