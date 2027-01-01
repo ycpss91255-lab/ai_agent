@@ -39,6 +39,7 @@ export DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
 HOME="$(mktemp -d)"
 export HOME
 cleanup() {
+  if [[ -n "${server:-}" ]]; then kill "${server}" 2>/dev/null || true; fi
   if [[ -f "${HOME}/ai_agent/.env.generated" ]]; then
     (
       cd "${HOME}/ai_agent"
@@ -197,7 +198,7 @@ just setup mode container
 diff "/tmp/conf.$$" setup.local.toml || fail "just setup mode container does not restore the settings"
 for before in none codex; do
   rm setup.local.toml
-  if [[ "${before}" == codex ]]; then ./script/setup.sh set --local volumes.mount_4 "${HOME}/extra:/home/\${USER_NAME}/.codex"; cp setup.local.toml "/tmp/own.$$"; fi
+  if [[ "${before}" == codex ]]; then sed "s|\"\\\${HOME}/.codex\"|\"${HOME}/extra\"|" "/tmp/conf.$$" | tee "/tmp/own.$$" >setup.local.toml; fi
   echo >data/login/enabled
   just setup mode host
   just setup mode container
@@ -205,6 +206,7 @@ for before in none codex; do
     [[ ! -e setup.local.toml ]] || fail "just setup mode container leaves settings behind"
     touch setup.local.toml
   else
+    grep -Fq "\"${HOME}/extra\"" setup.local.toml || fail "the test did not set a mount of its own"
     diff "/tmp/own.$$" setup.local.toml || fail "just setup mode container does not restore the user's own mounts"
   fi
 done
@@ -212,7 +214,6 @@ cp "/tmp/conf.$$" setup.local.toml
 ./script/setup.sh apply
 [[ "$(just run shell -c 'docker run --rm hello-world; mountpoint "${HOME}"' 2>/dev/null </dev/null)" == *'Hello from Docker'*'is not a mountpoint'* ]] || fail "just setup mode container does not restore the original mode"
 just docker stop
-kill "${server}"
 rm "/tmp/firewall.$$" "/tmp/mode.$$" "/tmp/conf.$$" "/tmp/own.$$"
 rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
 just setup memory shared
