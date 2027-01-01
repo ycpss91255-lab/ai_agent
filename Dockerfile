@@ -310,12 +310,12 @@ RUN if getent group "${USER_GID}" >/dev/null; then \
     fi && \
     echo "${USER_NAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
-############################## devel-base ##############################
-FROM sys AS devel-base
+############################## runtime-base ##############################
+FROM sys AS runtime-base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# tool-pin: unpinned devel-apt-packages -- same as the sys stage above:
+# tool-pin: unpinned runtime-apt-packages -- same as the sys stage above:
 # unversioned apt packages on a moving base image.
 RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
         -o Dpkg::Options::="--force-confdef" \
@@ -329,13 +329,8 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
         tree \
         jq \
         ripgrep \
+        procps \
         python3 \
-        python3-pip \
-        python3-dev \
-        python3-setuptools \
-        make \
-        g++ \
-        cmake \
         docker.io \
         iptables \
         iproute2 \
@@ -347,8 +342,8 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
     rm -rf /var/lib/apt/lists/* && \
     dpkg-query -W > /usr/local/share/base/packages.txt
 
-############################## devel ##############################
-FROM devel-base AS devel
+############################## runtime ##############################
+FROM runtime-base AS runtime
 
 ARG USER="${USER_NAME}"
 ARG GROUP="${USER_GROUP}"
@@ -384,6 +379,7 @@ RUN npm install -g \
         ccstatusline@2.2.34 \
         @openai/codex@0.179.0 \
         && \
+    rm -rf /root/.npm && \
     usermod -aG docker "${USER}"
 ARG AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/linux-x64/cli_linux_x64.tar.gz"
 ARG AGY_SHA512="97ce6d696c04f8cc871a92097c043e0f9d092298963a7ec2af8d9b5f72d83dc2b62ebb067fbf2ab8d4d06bbabb91408504dbfd24f93f557fd39d40088cdae971"
@@ -412,7 +408,8 @@ RUN curl -fsSL --retry 3 -o /tmp/gh.tgz "https://github.com/cli/cli/releases/dow
 COPY --chmod=0755 config/codex /etc/codex
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
 COPY --chmod=0755 script/docker/as-host-user.sh /usr/local/bin/as-host-user
-COPY --chmod=0755 script/docker/link-host-login.sh /usr/local/bin/link-host-login
+COPY --chmod=0755 script/docker/seed-claude-json.sh /usr/local/bin/seed-claude-json
+COPY --chmod=0755 script/docker/with-host-codex.sh /usr/local/bin/with-host-codex
 COPY --chmod=0755 script/docker/runc-rootless.sh /usr/local/bin/runc-rootless
 COPY --chmod=0755 script/docker/agent-cli.sh /opt/agent-cli/bin/claude
 RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/agy
@@ -591,6 +588,36 @@ EXPOSE 22
 # entry point is base's, visible in `docker inspect`, and it updates with
 # the subtree rather than being frozen in a copy this repo owns.
 ENTRYPOINT ["/usr/local/lib/base/entrypoint.sh"]
+CMD ["sleep", "infinity"]
+
+############################## devel-base ##############################
+FROM runtime AS devel-base
+
+ARG USER="${USER_NAME}"
+ARG DEBIAN_FRONTEND=noninteractive
+
+# hadolint ignore=DL3066
+USER root
+
+# tool-pin: unpinned devel-apt-packages -- same as the sys stage above:
+# unversioned apt packages on a moving base image.
+RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
+        python3-pip \
+        python3-dev \
+        python3-setuptools \
+        make \
+        g++ \
+        cmake \
+        && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* && \
+    dpkg-query -W > /usr/local/share/base/packages.txt
+
+USER "${USER}"
+
+############################## devel ##############################
+FROM devel-base AS devel
+
 CMD ["bash"]
 
 ############################## devel-test ##############################
@@ -978,3 +1005,17 @@ RUN bats /smoke_test/
 # #           && \
 # #       sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
 # RUN bats /smoke_test/
+
+############################## runtime-test ##############################
+FROM runtime AS runtime-test
+
+COPY --from=test-tools-stage /opt/bats /opt/bats
+COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
+RUN sudo ln -sf /opt/bats/bin/bats /usr/local/bin/bats
+ENV BATS_LIB_PATH="/usr/lib/bats"
+
+COPY .base/dist/test/bats/smoke/shared/ /smoke_test/
+COPY test/bats/smoke/shared/            /smoke_test/
+COPY test/bats/smoke/runtime-test/      /smoke_test/
+
+RUN bats /smoke_test/

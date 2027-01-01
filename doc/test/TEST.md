@@ -1,6 +1,6 @@
 # TEST.md
 
-**199 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**207 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -67,6 +67,25 @@
 | `terminator is NOT installed` | Agent containers exclude terminator |
 | `gemini is NOT installed` | Replaced by agy |
 
+## test/bats/smoke/shared/image_content.bats
+
+Runs in both `devel-test` and `runtime-test`.
+
+| Test | Description |
+|------|-------------|
+| `npm's download cache is not in the image` | Image size |
+
+## test/bats/smoke/runtime-test/runtime_env.bats
+
+| Test | Description |
+|------|-------------|
+| `the three CLIs run` | `claude`, `codex`, `agy` |
+| `the agents' tools are installed` | Everything the scripts and agents call |
+| `the build tools are not installed` | They stay in `devel` |
+| `the CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
+| `an interactive shell has the host user drop-in` | bashrc drop-in |
+| `user is not root and can sudo` | Non-root user |
+
 ## test/bats/smoke/devel-test/as_host_user.bats
 
 | Test | Description |
@@ -88,22 +107,21 @@
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
 | `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
 
-## test/bats/smoke/devel-test/link_host_login.bats
+## test/bats/smoke/devel-test/host_login.bats
 
 | Test | Description |
 |------|-------------|
-| `everything but the logins is linked to the host` | Writes reach the host |
+| `the host's directories are mounted at their own path over a directory with the login` | Paths that the CLIs record stay valid on the host |
+| `nothing but the logins is left out` | Organization settings and MCP logins too |
+| `every Codex database is the host's, whatever its name` | `CODEX_SQLITE_HOME` |
 | `settings, memory and history the host does not have yet are created there` | New host |
-| `only the mounted CLIs are linked` | Per-CLI choice |
-| `linking again adds new entries, drops stale ones and keeps the container's files` | Nothing is overwritten |
-| `a directory shared with the host is left alone` | Only the chosen CLIs |
-| `an empty host directory is filled in later` | New CLI on the host |
-| `files that belong to an account stay apart` | Organization settings, MCP logins |
-| `the host's symbolic links work in the container` | Skills, dotfiles |
-| `CLIs that start at the same time link the same entries and leave nothing else` | Race |
-| `a claude.json that cannot be read stops nothing and leaves nothing` | Bad JSON |
-| `the host's claude.json is copied once and without its account` | No mixed accounts |
-| `every command in the container sees the linked entries` | `as-host-user` |
+| `a symbolic link of the host stays the same link` | Skills, dotfiles |
+| `starting again follows the host and keeps the container's files` | Nothing is overwritten |
+| `an entry that both sides have is reported and not hidden` | Message with the directory |
+| `the host's claude.json is copied once and without its account` | No mixed accounts, race, bad JSON |
+| `messages between sessions use the host's session list even if the login has one` | `just setup sessions on` |
+| `codex archive runs where a rename between the host's directories works` | `with-host-codex` |
+| `codex archive sees the host's directory without its login` | `bwrap`, which AppArmor allows |
 
 ## test/bats/smoke/devel-test/runc_rootless.bats
 
@@ -172,6 +190,7 @@
 | `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
 | `nothing in a mounted home is copied, chowned or taken for the workspace` | Rootful and rootless |
+| `a command in ~/work still moves when the workspace is the home` | Agents find the host's memory |
 
 ## test/bats/smoke/devel-test/host_mounts.bats
 
@@ -181,7 +200,6 @@
 | `the host's ssh-agent is mounted at the same path` | `SSH_AUTH_SOCK` |
 | `the host's ccstatusline settings are mounted unless the memory is separate` | Status line |
 | `a profile gets its own list of mounts` | Separate profile |
-| `a separate login gets its own directory over the host's` | `data/login/` |
 | `the chosen directories are mounted, read-only if asked` | `just setup mount` |
 | `a chosen directory that is gone stops the start and is not created` | Host side |
 | `the whole home is mounted under the agent directories and without ~/work` | `just setup home` |
@@ -196,6 +214,14 @@
 | `nothing is created in a mounted directory for a mount inside it` | Default and chosen mounts |
 | `a symlink in a mounted directory is followed as in the container` | Relative, absolute, dangling and looping |
 | `the command that removes a mount is quoted` | Paths with spaces |
+| `a mount that is refused comes with the commands that help` | `mkdir`, and `off` only for chosen mounts |
+| `a separate login works with the home, and a chosen directory wins inside it` | Nested mounts are not refused |
+| `herdr is mounted read-only in a herdr pane once the user turned it on` | Off by default |
+| `a socket directory of somebody else is not mounted` | Claude Code could not use it |
+| `herdr is not mounted when its socket is directly in a directory others use` | Home, its parents, `/tmp`, runtime directory |
+| `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
+| `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
+| `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
 
 ## test/bats/smoke/devel-test/gh_login.bats
 
@@ -238,8 +264,8 @@
 | Test | Description |
 |------|-------------|
 | `just run starts the container first when it is not running` | Arguments are passed on |
-| `just run gives the gh hint when it starts the container and not when it enters` | A failing check does not stop the start |
 | `just run asks for a build when the container does not become ready` | The image is older; the CLI starts after 5 seconds |
+| `just run gives the gh hint when it starts the container and not when it enters` | A failing check does not stop the start |
 | `just run asks for a build when the image is missing` | Docker's own errors stay |
 | `just run asks for a build in a checkout that was never set up` | No `.env.generated` |
 | `just run enters the running container when its image is gone` | No build needed |

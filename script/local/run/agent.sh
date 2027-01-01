@@ -57,12 +57,12 @@ start() {
   ./script/local/run/host_mounts.sh
   ./script/local/run/compose.sh down >&2
   ./script/local/run/compose.sh up -d devel >&2
+  ./script/local/run/gh_login.sh || true
   ./script/local/run/compose.sh exec -T -u root devel \
     timeout 5 sh -c 'until [ -e /var/tmp/ai_agent-ready ]; do sleep 0.05; done' </dev/null >/dev/null 2>&1 || status=$?
   if [[ "${status}" == 124 ]]; then
     echo "just run: the container is not ready after 5 seconds; if the image is older than this checkout, run 'just docker build', then '${stop}'" >&2
   fi
-  ./script/local/run/gh_login.sh || true
 }
 {
   flock 9

@@ -49,6 +49,18 @@ STUB
 [exec][-T][devel][claude][-p][a b]"
 }
 
+@test "just run asks for a build when the container does not become ready" {
+  printf '#!/bin/bash\nprintf "[%%s]" "$1" >>"${CALLS}"\n[[ "$*" != *ai_agent-ready* ]] || exit "${READY_STATUS}"\n' >"${repo}/script/local/run/compose.sh"
+  READY_STATUS=124 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_output ""
+  [[ "${stderr}" == *"just docker build"*"just docker stop"* ]]
+  assert_equal "$(cat "${CALLS}")" "[down][up][exec][exec]"
+  READY_STATUS=0 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_equal "${stderr}" ""
+}
+
 @test "just run gives the gh hint when it starts the container and not when it enters" {
   export HOME="${BATS_TEST_TMPDIR}/host"
   mkdir -p "${HOME}/.config/gh"
@@ -63,18 +75,6 @@ STUB
   printf '#!/bin/bash\nexit 1\n' >"${repo}/script/local/run/gh_login.sh"
   run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
-}
-
-@test "just run asks for a build when the container does not become ready" {
-  printf '#!/bin/bash\nprintf "[%%s]" "$1" >>"${CALLS}"\n[[ "$*" != *ai_agent-ready* ]] || exit "${READY_STATUS}"\n' >"${repo}/script/local/run/compose.sh"
-  READY_STATUS=124 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
-  assert_success
-  assert_output ""
-  [[ "${stderr}" == *"just docker build"*"just docker stop"* ]]
-  assert_equal "$(cat "${CALLS}")" "[down][up][exec][exec]"
-  READY_STATUS=0 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
-  assert_success
-  assert_equal "${stderr}" ""
 }
 
 @test "just run asks for a build when the image is missing" {
