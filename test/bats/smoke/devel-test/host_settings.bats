@@ -158,3 +158,29 @@ STUB
   assert_equal "$(cat "${CALLS}")" "sudo -E"
   assert_equal "$(cd "${HOME}" && find . | LC_ALL=C sort)" $'.\n./work\n./work/project'
 }
+
+@test "a command in ~/work still moves when the workspace is the home" {
+  mkdir -p "${BATS_TEST_TMPDIR}/bin" "${BATS_TEST_TMPDIR}/outer/ws/project"
+  printf '#!/bin/sh\nexit 0\n' >"${BATS_TEST_TMPDIR}/bin/mountpoint"
+  cat >"${BATS_TEST_TMPDIR}/bin/sudo" <<'STUB'
+#!/bin/bash
+chmod 700 "${WS_PATH%/*}"
+while [[ "$1" != -- ]]; do shift; done
+shift
+exec "$@"
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}"/bin/*
+  rm -r "${HOME}/work"
+  ln -s "${BATS_TEST_TMPDIR}/outer/ws" "${HOME}/work"
+  export WS_PATH="${BATS_TEST_TMPDIR}/outer/ws"
+  cd "${HOME}/work/project"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user printenv PWD
+  assert_success
+  assert_output "${WS_PATH}/project"
+  echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"
+  chmod 000 "${WS_PATH%/*}"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user printenv PWD
+  chmod 700 "${WS_PATH%/*}"
+  assert_success
+  assert_output "${WS_PATH}/project"
+}

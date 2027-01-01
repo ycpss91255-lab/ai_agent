@@ -239,3 +239,23 @@ choose() { printf 'rw\t%s\t%s\n' "$@" >"${repo}/data/mounts"; }
   assert_output --partial "'mkdir -p ${ws}/a\\ b'"
   assert_output --partial "'just setup mount /home/me/a\\ b off'"
 }
+
+@test "a separate login works with the home, and a chosen directory wins inside it" {
+  home_checkout
+  mkdir -p "${HOME}/.gemini" "${HOME}/.claude/with space" "${BATS_TEST_TMPDIR}/skills"
+  printf 'agy\nclaude\ncodex\n' >"${repo}/data/login/enabled"
+  choose "${BATS_TEST_TMPDIR}/skills" /home/me/.claude/skills
+  for _ in 1 2; do
+    run bash "${repo}/script/local/run/host_mounts.sh"
+    assert_success
+    refute_output
+  done
+  run host_volumes '.services.devel.volumes[] | objects | [.source, .target]'
+  assert_line "[\"${HOME}\",\"/home/me\"]"
+  for dir in ".claude/projects" ".claude/with space" .codex/sessions .gemini/antigravity-cli/conversations; do
+    assert_line "[\"${HOME}/${dir}\",\"/home/me/${dir}\"]"
+  done
+  assert_line "[\"${repo}/data/login/claude\",\"/home/me/.claude\"]"
+  assert_line "[\"${BATS_TEST_TMPDIR}/skills\",\"/home/me/.claude/skills\"]"
+  refute_line "[\"${HOME}/.claude/skills\",\"/home/me/.claude/skills\"]"
+}

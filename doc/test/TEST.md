@@ -1,6 +1,6 @@
 # TEST.md
 
-**146 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**148 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -130,6 +130,7 @@
 | `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
 | `nothing in a mounted home is copied, chowned or taken for the workspace` | Rootful and rootless |
+| `a command in ~/work still moves when the workspace is the home` | Agents find the host's memory |
 
 ## test/bats/smoke/devel-test/host_mounts.bats
 
@@ -148,6 +149,7 @@
 | `a symlink in a mounted directory is followed as in the container` | Relative, absolute, dangling and looping |
 | `the command that removes a mount is quoted` | Paths with spaces |
 | `a mount that is refused comes with the commands that help` | `mkdir`, and `off` only for chosen mounts |
+| `a separate login works with the home, and a chosen directory wins inside it` | Nested mounts are not refused |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
