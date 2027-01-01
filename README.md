@@ -20,6 +20,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - [Log in](#log-in)
 - [Daily use](#daily-use)
 - [What is shared with the host](#what-is-shared-with-the-host)
+- [Mount more directories](#mount-more-directories)
 - [Separate memory and logins](#separate-memory-and-logins)
 - [Several workspaces](#several-workspaces)
 - [herdr](#herdr)
@@ -132,9 +133,26 @@ These are the commands you need:
 - A token refreshed in the container is refreshed for the host.
 - Changes to `~/.claude.json` and `~/.gitconfig` in the container do not reach the host.
 - `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, the container cannot read it, and `just run` says so when it starts the container. Run `gh auth login --insecure-storage` on the host to share the login. The token is then stored in plain text in `~/.config/gh/hosts.yml`.
-- SSH uses the host's ssh-agent, so the agents can use every key in it. Key files are not shared, and the container has its own `~/.ssh/known_hosts`. To keep the ssh-agent out, start the container with `SSH_AUTH_SOCK= just run shell`. If the host's ssh-agent was restarted or `SSH_AUTH_SOCK` changed, for example after you logged in to the host again over SSH, run `just docker stop` first.
+- SSH uses the host's ssh-agent, so the agents can use every key in it. Key files are not shared unless you [mount them](#mount-more-directories), and the container has its own `~/.ssh/known_hosts`. To keep the ssh-agent out, start the container with `SSH_AUTH_SOCK= just run shell`. If the host's ssh-agent was restarted or `SSH_AUTH_SOCK` changed, for example after you logged in to the host again over SSH, run `just docker stop` first.
 - The first SSH connection to a server asks to accept its key, so it fails without a terminal; make it once in `just run shell`. Git cannot sign if `user.signingkey` is the path of a key file; use `key::<public key>` instead.
 - Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
+
+## Mount more directories
+
+To give the agents another directory of the host, name it, for example `just setup mount ~/.ssh`. To give them your whole home directory, run `just setup home`. Then run `just docker stop`. Both are off by default.
+
+- **With the home directory, the agents can read and change all your keys, passwords and personal files**, and files the host runs, such as `~/.bashrc`.
+- A directory keeps its absolute path and is read-write. For another path, or read-only, use `just setup mount DIR TARGET ro`; `TARGET` is an absolute path. Read-only prevents mistakes, but it is not a security boundary: an agent can use `sudo` in the privileged container to make the mount writable.
+- `just setup mount` lists the mounts. `just setup mount DIR off` and `just setup home off` undo them, and delete no files.
+- For a profile, use `just in NAME mount` and `just in NAME home`. A new profile starts with the directories of the checkout, but without the home directory.
+
+With the home directory:
+
+- `~/.claude.json`, `~/.gitconfig` and `~/.ssh` are the host's files, not copies, so changes reach the host. The workspace is only at its absolute path, not at `~/work`.
+- [Separate memory and logins](#separate-memory-and-logins) still work: their directories cover the host's.
+- Shells read the host's `~/.bashrc` and can use `~/.local/bin`, if its programs run in the container. `claude`, `codex` and `agy` typed in a shell are still the image's. The inner Docker does not use `~/.docker`, whose contexts and credential helpers belong to the host: `DOCKER_CONFIG` points elsewhere. `GIT_CONFIG_*` variables add the image's `gh`, because the path of `gh` in `~/.gitconfig` may not exist in the container.
+- The container cannot see the Wi-Fi name or the VPN, so `Match exec` rules in `~/.ssh/config` that check them do not apply. Add a fixed rule for the container before them, which starts with `Match host NAME exec "test -e /.dockerenv"`.
+- It needs Docker Compose 2.24.4 or newer.
 
 ## Separate memory and logins
 

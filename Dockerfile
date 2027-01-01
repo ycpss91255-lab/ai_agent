@@ -402,7 +402,7 @@ RUN curl -fsSL --retry 3 -o /tmp/gh.tgz "https://github.com/cli/cli/releases/dow
     rm -f /tmp/gh.tgz /tmp/just.tgz /tmp/tools.sha256 && \
     git config --system credential.https://github.com.helper '!/usr/bin/gh auth git-credential' && \
     git config --system credential.https://gist.github.com.helper '!/usr/bin/gh auth git-credential' && \
-    install -d -o "${USER}" -g "${GROUP}" "/home/${USER}/.config" && \
+    install -d -o "${USER}" -g "${GROUP}" "/home/${USER}/.config" "/home/${USER}/.cache" "/home/${USER}/.local" "/home/${USER}/.local/share" && \
     install -d -m 0700 -o "${USER}" -g "${GROUP}" "/home/${USER}/.ssh"
 COPY --chmod=0755 config/codex /etc/codex
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
@@ -414,6 +414,8 @@ COPY --chmod=0755 script/docker/agent-cli.sh /opt/agent-cli/bin/claude
 RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/agy
 ENV PATH="/opt/agent-cli/bin:${PATH}"
 RUN echo "PATH=\"/opt/agent-cli/bin:\${PATH}\"" > /etc/profile.d/agent-cli.sh
+COPY config/shell/bash.bashrc /etc/agent-cli.bashrc
+RUN echo ". /etc/agent-cli.bashrc" >> /etc/bash.bashrc
 
 # The repo's BRINGUP -- not the container ENTRYPOINT. base's orchestrator
 # (below) is, and it SOURCES this file, so it holds only the repo's own

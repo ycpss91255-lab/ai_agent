@@ -132,3 +132,55 @@ STUB
   assert_output "done"
   assert_equal "$(cat "${HOME}/.claude.json")" '{"from":"host"}'
 }
+
+@test "nothing in a mounted home is copied, chowned or taken for the workspace" {
+  mkdir -p "${BATS_TEST_TMPDIR}/bin" "${BATS_TEST_TMPDIR}/ws/project"
+  printf '#!/bin/sh\n[ "$*" = "-q ${HOME}" ]\n' >"${BATS_TEST_TMPDIR}/bin/mountpoint"
+  cat >"${BATS_TEST_TMPDIR}/bin/sudo" <<'STUB'
+#!/bin/bash
+echo "sudo $1" >>"${CALLS}"
+[[ "$1" == -E ]] || exit 0
+while [[ "$1" != -- ]]; do shift; done
+shift
+exec "$@"
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}"/bin/*
+  export CALLS="${BATS_TEST_TMPDIR}/calls" WS_PATH="${BATS_TEST_TMPDIR}/ws" HOST_GITCONFIG="${BATS_TEST_TMPDIR}/gitconfig"
+  echo '{"from":"host"}' >"${HOST_CLAUDE_JSON}"
+  echo '[user] name = host' >"${HOST_GITCONFIG}"
+  cd "${HOME}/work/project"
+  for map in "0 0 4294967295" "0 1000 1"; do
+    echo "${map}" >"${AS_HOST_USER_UID_MAP}"
+    PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user pwd
+    assert_success
+    assert_output "${HOME}/work/project"
+  done
+  assert_equal "$(cat "${CALLS}")" "sudo -E"
+  assert_equal "$(cd "${HOME}" && find . | LC_ALL=C sort)" $'.\n./work\n./work/project'
+}
+
+@test "a command in ~/work still moves when the workspace is the home" {
+  mkdir -p "${BATS_TEST_TMPDIR}/bin" "${BATS_TEST_TMPDIR}/outer/ws/project"
+  printf '#!/bin/sh\nexit 0\n' >"${BATS_TEST_TMPDIR}/bin/mountpoint"
+  cat >"${BATS_TEST_TMPDIR}/bin/sudo" <<'STUB'
+#!/bin/bash
+chmod 700 "${WS_PATH%/*}"
+while [[ "$1" != -- ]]; do shift; done
+shift
+exec "$@"
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}"/bin/*
+  rm -r "${HOME}/work"
+  ln -s "${BATS_TEST_TMPDIR}/outer/ws" "${HOME}/work"
+  export WS_PATH="${BATS_TEST_TMPDIR}/outer/ws"
+  cd "${HOME}/work/project"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user printenv PWD
+  assert_success
+  assert_output "${WS_PATH}/project"
+  echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"
+  chmod 000 "${WS_PATH%/*}"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user printenv PWD
+  chmod 700 "${WS_PATH%/*}"
+  assert_success
+  assert_output "${WS_PATH}/project"
+}

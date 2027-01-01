@@ -23,6 +23,16 @@ memory mode *clis:
 profile name dir mode="" *clis:
     @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/profile.sh" "$@"
 
+[doc('Mount another directory: DIR [TARGET] [ro|rw], or DIR off. Without arguments, list them.')]
+[positional-arguments]
+mount *args:
+    @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/mount.sh" "$@"
+
+[doc('Mount the whole home directory, keys included: on|off.')]
+[positional-arguments]
+home *args:
+    @./script/local/setup/home.sh "$@"
+
 [doc('Let the container control the host herdr it was started from: on|off.')]
 [positional-arguments]
 herdr mode:

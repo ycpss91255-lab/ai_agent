@@ -12,6 +12,14 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup memory shared` | ai_agent | `readme` | 檢查切回主機的檔案 |
 | `just setup memory login` | ai_agent | `readme` | 檢查登入分開、設定寫回主機、主機的登入不變，且主機與容器可以接續彼此的對話 |
 | `just setup memory login codex` | ai_agent | `docker-build` | 檢查只選擇指定的 CLI |
+| `just setup mount ~/.ssh` | ai_agent | `readme` | 在主機的 `~/.ssh/config` 生效時檢查 |
+| `just setup mount DIR TARGET ro` | ai_agent | `readme` | 檢查路徑與唯讀 |
+| `just setup mount` | ai_agent | `readme` | 檢查列出的掛載 |
+| `just setup mount DIR off` | ai_agent | `readme` | 檢查不再掛入 |
+| `just setup home` | ai_agent | `readme` | 檢查 CLI、`git`、`gh`、`ssh` 與分開的登入；主機的檔案內容、擁有者與權限不變 |
+| `just setup home off` | ai_agent | `readme` | |
+| `just in NAME mount` | ai_agent | `docker-build` | 單元測試 |
+| `just in NAME home` | ai_agent | `docker-build` | 單元測試 |
 | `just setup herdr on` | ai_agent | `readme` | CI 沒有 herdr；檢查 CLI 照常啟動並提示，實機以獨立的 herdr session 手動驗證 |
 | `just setup herdr off` | ai_agent | `readme` | 檢查恢復原本的行為 |
 | `just setup sessions on` | ai_agent | `readme` | 檢查共用 socket 目錄與容器的 pid 起點；訊息以假的 API 手動驗證 |

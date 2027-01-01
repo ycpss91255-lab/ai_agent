@@ -74,3 +74,7 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
 @test "fzf is NOT installed"          { run which fzf;         assert_failure; }
 @test "terminator is NOT installed"   { run which terminator;  assert_failure; }
 @test "gemini is NOT installed"       { run which gemini;      assert_failure; }
+
+@test "the directories above common mounts are writable" {
+  for dir in .ssh .cache .local .local/share; do assert [ -w "${HOME}/${dir}" ]; done
+}

@@ -165,6 +165,37 @@ grep -q 'mcp_servers.shared' "${HOME}/.codex/config.toml" || fail "settings chan
 just docker stop
 [[ "$(just run shell -c 'cat "${HOME}/.claude/.credentials.json"' 2>/dev/null </dev/null)" == own-login ]] || fail "the container's login is lost when it stops"
 just docker stop
+mkdir -p "${HOME}/.ssh" "${HOME}/extra" "${HOME}/.local/state/gh"
+chmod 0700 "${HOME}/.ssh"
+printf 'Host target\n  HostName from-host\n' >"${HOME}/.ssh/config"
+echo extra >"${HOME}/extra/file"
+just setup mount "${HOME}/.ssh" "/home/$(id -un)/.ssh"
+just setup mount "${HOME}/extra" /mnt/extra ro
+just setup mount | grep -Fxq "${HOME}/extra -> /mnt/extra (ro)" || fail "just setup mount does not list the mounts"
+just run shell -c 'ssh -G target | grep -Fx "hostname from-host" && cat /mnt/extra/file && ! touch /mnt/extra/new' </dev/null || fail "just setup mount does not mount the directories"
+just docker stop
+just setup mount "${HOME}/.ssh" off
+inventory() {
+  (
+    cd "${HOME}"
+    find . \( -path ./ai_agent -o -path ./.claude -o -path ./.codex -o -path ./.gemini -o -path ./.local/state/gh/device-id \) -prune \
+      -o -type f -printf '%p %U:%G %m ' -exec sha256sum {} \; -o -printf '%p %U:%G %m %l\n'
+    sha256sum .codex/auth.json .claude/.credentials.json
+  ) | sort
+}
+just setup home
+inventory >"/tmp/inventory.$$"
+just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
+for line in "${HOME}/projects" fromHost token-of-host password=token-of-host 'hostname from-host' extra own-login; do
+  grep -Fxq -- "${line}" "/tmp/home.$$" || fail "with the home mounted, there is no: ${line}"
+done
+grep -Fq 'Hello from Docker' "/tmp/home.$$" || fail "the inner Docker does not work with the home mounted"
+just docker stop
+inventory | diff "/tmp/inventory.$$" - || fail "just setup home changes the host's files"
+rm "/tmp/inventory.$$" "/tmp/home.$$"
+just setup home off
+just setup mount "${HOME}/extra" off
+[[ -z "$(just setup mount)" ]] || fail "the mounts are not removed"
 rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
 just setup memory shared
 echo host >"${HOME}/.codex/host-mark"

@@ -10,7 +10,7 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
 }
 
 @test "the agents' tools are installed" {
-  for tool in pgrep gh just git ssh rsync jq curl rg bwrap gpg python3 node ccstatusline docker dockerd iptables as-host-user seed-claude-json with-host-codex findmnt runc-rootless encrypt_env.sh; do
+  for tool in pgrep gh just git ssh rsync jq curl rg bwrap gpg python3 node ccstatusline docker dockerd iptables as-host-user seed-claude-json with-host-codex findmnt mountpoint runc-rootless encrypt_env.sh; do
     PATH="${PATH}:/usr/sbin" run command -v "${tool}"
     assert_success
   done
@@ -31,8 +31,8 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
 }
 
 @test "an interactive shell has the host user drop-in" {
-  assert_file_exists "${HOME}/.bashrc.d/40-as-host-user.sh"
-  run grep -F .bashrc.d "${HOME}/.bashrc"
+  assert_file_exists /etc/agent-cli.bashrc
+  run grep -Fx ". /etc/agent-cli.bashrc" /etc/bash.bashrc
   assert_success
 }
 

@@ -20,6 +20,7 @@
 - [登入](#登入)
 - [日常使用](#日常使用)
 - [與主機共用的內容](#與主機共用的內容)
+- [掛入更多目錄](#掛入更多目錄)
 - [分開記憶與登入](#分開記憶與登入)
 - [多個工作區](#多個工作區)
 - [herdr](#herdr)
@@ -132,9 +133,26 @@ just docker stop
 - 在容器內更新的 token，主機也會同步更新。
 - 容器內對 `~/.claude.json` 與 `~/.gitconfig` 的修改不會寫回主機。
 - `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，容器無法讀取，`just run` 會在啟動容器時提示。要共用登入，請在主機執行 `gh auth login --insecure-storage`。之後 token 會以明文存在 `~/.config/gh/hosts.yml`。
-- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。不共用金鑰檔案，容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動，或 `SSH_AUTH_SOCK` 改變（例如重新以 SSH 登入主機）時，請先執行 `just docker stop`。
+- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。除非你[掛入金鑰檔案](#掛入更多目錄)，否則不共用；容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動，或 `SSH_AUTH_SOCK` 改變（例如重新以 SSH 登入主機）時，請先執行 `just docker stop`。
 - 第一次以 SSH 連線到某台伺服器時，會要求確認它的金鑰，所以沒有終端機時會失敗；請先在 `just run shell` 中連線一次。`user.signingkey` 是金鑰檔案的路徑時，Git 無法簽署；請改用 `key::<public key>`。
 - 容器內的 Codex 不會自動啟動背景 daemon。不要在容器內執行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它們會啟動 daemon，而 daemon 的狀態放在 `~/.codex`，會覆蓋主機 daemon 的狀態。請改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
+
+## 掛入更多目錄
+
+要讓 agent 使用主機的其他目錄，就指定它，例如 `just setup mount ~/.ssh`。要掛入整個家目錄，執行 `just setup home`。接著執行 `just docker stop`。兩者預設都不啟用。
+
+- **掛入家目錄後，agent 可以讀取和修改你所有的金鑰、密碼與個人檔案**，也包含主機會執行的檔案，例如 `~/.bashrc`。
+- 目錄保留相同的絕對路徑，可讀寫。要換路徑或設為唯讀，使用 `just setup mount DIR TARGET ro`；`TARGET` 是絕對路徑。唯讀可以避免誤寫，但不是安全界線：agent 可以在 privileged 容器中用 `sudo` 把掛載改成可寫。
+- `just setup mount` 列出掛載。`just setup mount DIR off` 與 `just setup home off` 取消掛載，不會刪除檔案。
+- profile 使用 `just in NAME mount` 與 `just in NAME home`。新的 profile 一開始沿用 checkout 指定的目錄，但不沿用家目錄。
+
+掛入家目錄時：
+
+- `~/.claude.json`、`~/.gitconfig` 與 `~/.ssh` 是主機的檔案，不是副本，所以修改會寫回主機。工作區只在它的絕對路徑，不在 `~/work`。
+- [分開記憶與登入](#分開記憶與登入)仍然有效：分開的目錄會蓋住主機的目錄。
+- shell 會讀取主機的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器執行的程式。在 shell 中輸入的 `claude`、`codex` 與 `agy` 仍是 image 的版本。內層 Docker 不使用 `~/.docker`，因為其中的 context 與 credential helper 屬於主機；`DOCKER_CONFIG` 會指向別處。`GIT_CONFIG_*` 變數會加上 image 的 `gh`，因為 `~/.gitconfig` 中 `gh` 的路徑在容器內可能不存在。
+- 容器偵測不到 Wi-Fi 名稱或 VPN，所以 `~/.ssh/config` 中檢查它們的 `Match exec` 規則不會生效。請在這些規則之前加上容器用的固定規則，以 `Match host NAME exec "test -e /.dockerenv"` 開頭。
+- 需要 Docker Compose 2.24.4 以上。
 
 ## 分開記憶與登入
 
