@@ -88,6 +88,26 @@ in_profile() { bash "${repo}/script/local/run/in.sh" "$@" </dev/null; }
   assert [ ! -e "${repo}/data/login" ]
   run cat "${CALLS}"
   refute_line --partial 'memory/'
+  run profile
+  assert_success
+  assert_equal "$(cat "${state}/login/enabled")" "codex"
+  run --separate-stderr in_profile abc codex
+  assert_success
+  run jq -r '.services.devel.volumes[] | select(.target == "/home//.codex") | .source' "${state}/compose.host.yaml"
+  assert_output "${repo}/data/profile/abc/login/codex"
+  run profile shared
+  assert [ ! -e "${state}/login/enabled" ]
+  assert [ -d "${state}/login/codex" ]
+}
+
+@test "just docker run refuses a separate login it cannot mount" {
+  run bash "${repo}/script/hooks/pre/run.sh"
+  assert_success
+  mkdir -p "${repo}/data/login"
+  echo codex >"${repo}/data/login/enabled"
+  run bash "${repo}/script/hooks/pre/run.sh" --dry
+  assert_failure
+  assert_output --partial "just run"
 }
 
 @test "just setup profile again keeps the user's settings and logins" {
@@ -115,6 +135,12 @@ in_profile() { bash "${repo}/script/local/run/in.sh" "$@" </dev/null; }
   run profile both
   assert_failure
   assert_output --partial "shared|separate"
+  for options in "login gemini" "shared claude"; do
+    # shellcheck disable=SC2086
+    run profile ${options}
+    assert_failure
+    assert_output --partial "claude|codex|agy"
+  done
   assert [ ! -e "${repo}/data/profile" ]
   assert [ ! -e "${CALLS}" ]
   SETUP_FAILS=1 run profile

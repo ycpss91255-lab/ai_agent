@@ -11,6 +11,7 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup memory separate` | ai_agent | `readme` | 檢查不使用主機的檔案，停止容器後仍保留 |
 | `just setup memory shared` | ai_agent | `readme` | 檢查切回主機的檔案 |
 | `just setup memory login` | ai_agent | `readme` | 檢查登入分開、設定寫回主機，主機的登入不變 |
+| `just setup memory login codex` | ai_agent | `docker-build` | 檢查只選擇指定的 CLI |
 | `just setup mount ~/.ssh` | ai_agent | `readme` | 在主機的 `~/.ssh/config` 生效時檢查 |
 | `just setup mount DIR TARGET ro` | ai_agent | `readme` | 檢查路徑與唯讀 |
 | `just setup mount` | ai_agent | `readme` | 檢查列出的掛載 |

@@ -73,7 +73,7 @@ fi
 if [[ "${mode}" == login ]]; then
   mkdir -p "${root}/login"
   chmod 0700 "${root}/login"
-  printf '%s\n' "${clis[@]}" >"${root}/login/enabled"
+  printf '%s\n' "${clis[@]}" | sort -u >"${root}/login/enabled"
 else
   rm -f "${root}/login/enabled"
 fi

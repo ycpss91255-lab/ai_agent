@@ -40,18 +40,20 @@ while IFS=$'\t' read -r mode source target; do
   if [[ "${mode}" == ro ]]; then add "${source}" "${target}" ro; else add "${source}" "${target}"; fi
 done < <(cat "${root}/mounts" 2>/dev/null || true)
 environment=()
-while read -r cli; do
-  case "${cli}" in
-    claude) name=claude environment+=("\"CLAUDE_CONFIG_DIR\":\"${home}/.claude\"") ;;
-    codex) name=codex ;;
-    agy) name=gemini ;;
-    *) continue ;;
-  esac
-  mkdir -p "${root}/login/${name}"
-  chmod 0700 "${root}/login/${name}"
-  add "${HOME}/.${name}" "/run/host-home/.${name}"
-  add "${PWD}/${root#./}/login/${name}" "${home}/.${name}"
-done < <(cat "${root}/login/enabled" 2>/dev/null || true)
+if [[ -s "${root}/login/enabled" ]]; then
+  for name in .claude .codex .gemini .agents; do add "${HOME}/${name}" "/run/host-home/${name}"; done
+  while read -r cli; do
+    case "${cli}" in
+      claude) name=claude environment+=("\"CLAUDE_CONFIG_DIR\":\"${home}/.claude\"") ;;
+      codex) name=codex ;;
+      agy) name=gemini ;;
+      *) continue ;;
+    esac
+    mkdir -p "${root}/login/${name}"
+    chmod 0700 "${root}/login/${name}"
+    add "${PWD}/${root#./}/login/${name}" "${home}/.${name}"
+  done <"${root}/login/enabled"
+fi
 
 volumes=()
 override=""

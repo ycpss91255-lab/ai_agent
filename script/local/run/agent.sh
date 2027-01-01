@@ -50,7 +50,7 @@ require_image() {
   fi
 }
 start() {
-  ./script/hooks/pre/run.sh
+  ./script/hooks/pre/run.sh just-run
   ./script/local/run/host_mounts.sh
   ./script/local/run/compose.sh down >&2
   ./script/local/run/compose.sh up -d devel >&2

@@ -4,8 +4,11 @@ set -euo pipefail
 name="${1:-}"
 dir="${2:-}"
 mode="${3:-}"
-if [[ ! "${name}" =~ ^[a-z0-9][a-z0-9_-]{0,30}$ || -z "${dir}" || ! "${mode}" =~ ^(shared|separate|login)?$ ]]; then
-  echo "usage: just setup profile NAME DIR [shared|separate|login [CLI ...]]; the name has lowercase letters, digits, - and _" >&2
+valid=1
+[[ "${mode}" == login || $# -le 3 ]] || valid=0
+for cli in "${@:4}"; do [[ "${cli}" =~ ^(claude|codex|agy)$ ]] || valid=0; done
+if [[ ${valid} == 0 || ! "${name}" =~ ^[a-z0-9][a-z0-9_-]{0,30}$ || -z "${dir}" || ! "${mode}" =~ ^(shared|separate|login)?$ ]]; then
+  echo "usage: just setup profile NAME DIR [shared|separate|login [claude|codex|agy ...]]; the name has lowercase letters, digits, - and _" >&2
   exit 2
 fi
 dir="$(cd -P -- "${dir}" && pwd)"

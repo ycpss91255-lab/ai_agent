@@ -166,6 +166,7 @@ just docker stop
 
 - コンテナからログインし直してください。ログインは `data/login/` に保存され、コンテナでログインやログアウトをしても、ホストのログインは変わりません。別に保存するだけで、隠してはいません。agent はホストのログインを読み取れます。
 - 先にホストで各 CLI を一度使ってください。コンテナにしかない最上位のファイルとディレクトリは、`data/login/` に残ります。
+- `~/.claude.json` は、アカウントを除いて一度だけコピーされます。その後の変更（`claude mcp add --scope user` など）は、どちらの側で行っても、もう一方には反映されません。
 - 別のアカウントで `claude -r` を実行すると、確認のうえ、会話が新しい session にコピーされます。その後は新しい方を続けてください。古い方を続けると、もう一度コピーされます。これは Claude Code の動作です。
 
 ## 複数のワークスペース
@@ -183,7 +184,7 @@ just in work stop
 
 - `just in NAME` には `claude`、`codex`、`agy`、`shell`、`stop` を指定できます。引数は CLI に渡されます。
 - profile ごとに専用のコンテナがあります。すべてこの checkout の image を使うため、ビルドは 1 回で済みます。
-- `separate` を付けると、profile 専用のメモリとログインになります。2 つ目のアカウントなどに使えます。付けない場合はホストと共有します。
+- `separate` を付けると、profile 専用のメモリとログインになります。2 つ目のアカウントなどに使えます。`login` を付けると、ログインだけを分けます。どちらも付けない場合はホストと共有します。
 - 設定は `data/profile/NAME/setup.local.toml` にあり、最初は `setup.local.toml` のコピーです。直接編集でき、`just in NAME stop` の後に反映されます。
 - ディレクトリやメモリの方式を変えるときは、`just setup profile` をもう一度実行します。`just setup slug` を実行した後は、先に `just in NAME stop`、次に `just setup profile` を実行します。
 - profile を削除するには、停止してから `data/profile/NAME/` を削除します。分けたログインとメモリもその中にあります。
@@ -225,7 +226,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-次に checkout を削除します。**ワークスペースが checkout 自体またはその中にある場合は、先にプロジェクトを移動してください。一緒に削除されます。** `data/memory/` と `data/profile/` に分けて保存したログインとメモリも削除されます。先に `just in NAME stop` ですべての profile を停止してください。`grep ^WS_PATH= .env.generated` でワークスペースを確認できます。
+次に checkout を削除します。**ワークスペースが checkout 自体またはその中にある場合は、先にプロジェクトを移動してください。一緒に削除されます。** `data/memory/`、`data/login/`、`data/profile/` に分けて保存したログインとメモリも削除されます。先に `just in NAME stop` ですべての profile を停止してください。`grep ^WS_PATH= .env.generated` でワークスペースを確認できます。
 
 ```bash
 cd .. && rm -rf ai_agent
