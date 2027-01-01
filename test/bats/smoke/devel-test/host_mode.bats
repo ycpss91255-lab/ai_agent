@@ -160,7 +160,7 @@ rootless_daemon() {
   mode host
   refute grep -q '/data/claude' "${repo}/setup.local.toml"
   refute grep -q env_90 "${repo}/setup.local.toml"
-  bash "${repo}/script/setup.sh" set --local volumes.mount_1 "/new:/home/\${USER_NAME}/work"
+  (cd "${repo}" && ./script/setup.sh set --local volumes.mount_1 "/new:/home/\${USER_NAME}/work")
   mode container
   assert_equal "$(sort "${repo}/setup.local.toml")" "$(sed 's|^mount_1 = .*|mount_1 = /new:/home/${USER_NAME}/work|' "${BATS_TEST_TMPDIR}/before" | sort)"
 }

@@ -29,6 +29,7 @@ separate_memory() { grep -Fqs "\"${root}/memory/host-claude\"" "${state}/setup.l
 environment=()
 service=""
 docker_config=/tmp/.docker
+no_sudo=""
 if [[ -e "${root}/mode" ]]; then
   options=" $(sed -n 's/^options=//p' "${root}/mode") "
   security='"seccomp=unconfined","apparmor=unconfined"'
@@ -52,13 +53,16 @@ if [[ -e "${root}/mode" ]]; then
     service+=",\"group_add\":[\"$(stat -Lc %g "${socket}")\"]"
     docker_config=/var/tmp/.docker
     grep -Eqs '"(credsStore|credHelpers)"' "${HOME}/.docker/config.json" || docker_config=""
+  elif [[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]]; then
+    security+=',"no-new-privileges:true"'
+    no_sudo=1
   fi
   service+=",\"privileged\":false,\"security_opt\":[${security}]"
   environment+=("\"DOCKER_HOST\":$(json "${endpoint}")")
 fi
 if [[ -e "${root}/home" ]]; then add "${HOME}" "${home}"; fi
 if [[ -S "${SSH_AUTH_SOCK:-}" ]]; then add "${SSH_AUTH_SOCK}" "${SSH_AUTH_SOCK}"; fi
-if [[ ( -e data/herdr || -e "${root}/herdr" ) && "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]]; then
+if [[ "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]] && ./script/local/run/enabled.sh herdr; then
   herdr="${HERDR_BIN_PATH:-$(command -v herdr || true)}"
   if [[ -x "${herdr}" ]] && dir="$(./script/local/run/herdr_dir.sh 2>/dev/null)"; then
     add "${dir}" "${dir}" ro
@@ -76,7 +80,7 @@ while IFS=$'\t' read -r mode source target; do
   fi
   if [[ "${mode}" == ro ]]; then add "${source}" "${target}" ro; else add "${source}" "${target}"; fi
 done < <(cat "${root}/mounts" 2>/dev/null || true)
-if [[ -e data/sessions || -e "${root}/sessions" ]]; then
+if ./script/local/run/enabled.sh sessions; then
   sockets="${XDG_RUNTIME_DIR:-/tmp}"
   sockets="${sockets%/}/cc-socks"
   if (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; then
@@ -86,6 +90,10 @@ if [[ -e data/sessions || -e "${root}/sessions" ]]; then
       add "${HOME}/.claude/sessions" "${home}/.claude/sessions"
     fi
     if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then environment+=("\"XDG_RUNTIME_DIR\":$(json "${XDG_RUNTIME_DIR}")"); fi
+    if [[ -n "${no_sudo}" && "${XDG_RUNTIME_DIR:-}" == /run/* ]]; then
+      ids="$(sed -n 's/^USER_\([UG]ID\)=/\L\1=/p' "${state}/.env.generated" | sort -r | paste -sd ,)"
+      service+=",\"tmpfs\":[$(json "${XDG_RUNTIME_DIR%/}:${ids},mode=0700")]"
+    fi
   else
     echo "just run: the sessions in this container cannot be reached: ${sockets} is not usable" >&2
   fi

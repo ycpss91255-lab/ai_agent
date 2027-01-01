@@ -58,7 +58,7 @@ start() {
   ./script/local/run/compose.sh down >&2
   ./script/local/run/compose.sh up -d devel >&2
   ./script/local/run/compose.sh exec -T -u root devel \
-    timeout 5 sh -c 'until [ -e /run/ai_agent-ready ]; do sleep 0.05; done' </dev/null >/dev/null 2>&1 || status=$?
+    timeout 5 sh -c 'until [ -e /var/tmp/ai_agent-ready ]; do sleep 0.05; done' </dev/null >/dev/null 2>&1 || status=$?
   if [[ "${status}" == 124 ]]; then
     echo "just run: the container is not ready after 5 seconds; if the image is older than this checkout, run 'just docker build', then '${stop}'" >&2
   fi
@@ -83,7 +83,7 @@ else
 fi
 if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then options+=(-e SSH_AUTH_SOCK); fi
 process=()
-if [[ ( -e data/herdr || -e "${state}/herdr" ) && "${HERDR_ENV:-}" == 1 ]]; then
+if [[ "${HERDR_ENV:-}" == 1 ]] && ./script/local/run/enabled.sh herdr; then
   if ./script/local/run/herdr_dir.sh >/dev/null; then
     if ./script/local/run/compose.sh exec -T -u root devel test -S "${HERDR_SOCKET_PATH}" </dev/null >/dev/null 2>&1; then
       for variable in "${!HERDR_@}"; do
