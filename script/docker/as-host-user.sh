@@ -3,7 +3,7 @@ set -euo pipefail
 
 home_mounted=""
 if mountpoint -q "${HOME}"; then home_mounted=1; fi
-if [[ -z "${home_mounted}" && -n "${WS_PATH:-}" && -d "${WS_PATH}" && "${PWD}/" == "${HOME}/work/"* ]]; then
+if [[ -n "${WS_PATH:-}" && -d "${WS_PATH}" && ( -z "${home_mounted}" || "${HOME}/work" -ef "${WS_PATH}" ) && "${PWD}/" == "${HOME}/work/"* && -x "${WS_PATH}${PWD#"${HOME}/work"}" ]]; then
   cd "${WS_PATH}${PWD#"${HOME}/work"}"
 fi
 
@@ -37,4 +37,4 @@ if [[ -z "${home_mounted}" && -O "${HOME}" ]]; then
 fi
 exec sudo -E unshare --user --map-user="$(id -u)" --map-group="$(id -g)" -- \
   env AS_HOST_USER=1 HOME="${HOME}" USER="$(id -un)" LOGNAME="$(id -un)" PATH="${PATH}" \
-  sh -c "${seed}" sh "$@"
+  sh -c "${seed}" sh "$0" "$@"

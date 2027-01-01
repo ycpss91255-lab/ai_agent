@@ -70,7 +70,7 @@ share() {
         both+=("${name}")
       else
         mkdir -p "${target}"
-        add "${entry}" "${home}/$1/${name}"
+        [[ -n "${chosen["${home}/$1/${name}"]:-}" ]] || add "${entry}" "${home}/$1/${name}"
       fi
     elif [[ -e "${target}" ]]; then
       both+=("${name}")
