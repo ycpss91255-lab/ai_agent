@@ -3,7 +3,7 @@ set -euo pipefail
 
 fail() { echo "docker-data: $*" >&2; exit 1; }
 if [[ "$1" == start ]]; then
-  exec /usr/local/lib/base/entrypoint.sh /usr/local/bin/docker-data "$2"
+  exec /usr/local/lib/base/entrypoint.sh /usr/local/bin/docker-data "${@:2}"
 fi
 cd /var/lib/docker
 mountpoint -q . || fail "missing /var/lib/docker mount"
