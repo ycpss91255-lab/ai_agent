@@ -61,6 +61,22 @@ STUB
   assert_equal "${stderr}" ""
 }
 
+@test "just run gives the gh hint when it starts the container and not when it enters" {
+  export HOME="${BATS_TEST_TMPDIR}/host"
+  mkdir -p "${HOME}/.config/gh"
+  printf 'github.com:\n    users:\n        me:\n    user: me\n' >"${HOME}/.config/gh/hosts.yml"
+  run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_output "exec-output"
+  [[ "${stderr}" == *"gh auth login --insecure-storage"* ]]
+  RUNNING=1 run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  refute_output --partial "insecure-storage"
+  printf '#!/bin/bash\nexit 1\n' >"${repo}/script/local/run/gh_login.sh"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+}
+
 @test "just run asks for a build when the image is missing" {
   printf 'DOCKER_HUB_USER=me\nIMAGE_NAME=ai_agent\n' >>"${repo}/.env.generated"
   cat >"${BATS_TEST_TMPDIR}/bin/docker" <<'STUB'

@@ -1,6 +1,6 @@
 # TEST.md
 
-**148 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**155 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -154,6 +154,17 @@
 | `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
 | `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
 
+## test/bats/smoke/devel-test/gh_login.bats
+
+| Test | Description |
+|------|-------------|
+| `a gh login in the keyring gives a hint on stderr only` | The container cannot read the keyring |
+| `a gh login in the file gives no hint` | Current and older format |
+| `only the active gh account counts` | Several accounts |
+| `an expiring gh login in the file gives no hint` | `refreshable_oauth_token` |
+| `the gh hint names only the hosts whose login is in the keyring` | GitHub Enterprise |
+| `there is no gh hint without gh, without a login or with separate memory` | Nothing to share |
+
 ## test/bats/smoke/devel-test/just_profile.bats
 
 | Test | Description |
@@ -184,6 +195,7 @@
 |------|-------------|
 | `just run starts the container first when it is not running` | Arguments are passed on |
 | `just run asks for a build when the container does not become ready` | The image is older; the CLI starts after 5 seconds |
+| `just run gives the gh hint when it starts the container and not when it enters` | A failing check does not stop the start |
 | `just run asks for a build when the image is missing` | Docker's own errors stay |
 | `just run asks for a build in a checkout that was never set up` | No `.env.generated` |
 | `just run enters the running container when its image is gone` | No build needed |

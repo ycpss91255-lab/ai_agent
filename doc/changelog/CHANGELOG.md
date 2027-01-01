@@ -46,7 +46,7 @@ After an update of the checkout, also between release candidates, run `just dock
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
 - `just setup memory login` keeps only the logins apart, for another account with the host's memory, settings and history (#120).
-- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
+- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105). `just run` tells when the host keeps that login in its keyring, which the container cannot read (#118).
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
 - `just setup herdr on` lets the agents in the container use the host's herdr, and herdr lists them as agents (#122). Off by default: it gives the container control of the host's panes.
 - `just setup sessions on` lets Claude Code sessions in the containers and on the host list and message each other (#124). Off by default.
