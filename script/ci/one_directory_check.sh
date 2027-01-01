@@ -25,7 +25,13 @@ just setup profile old ~/projects separate
 touch setup.toml
 just docker setup apply
 if output="$(just check .. 2>&1)"; then exit 1; fi
-grep -F 'just in old shell' <<<"${output}"
+grep -F 'just setup profile old DIR' <<<"${output}"
+cp data/profile/old/setup.local.toml old.conf
+echo '[broken' >>data/profile/old/setup.local.toml
+just run shell -c true
+cp old.conf data/profile/old/setup.local.toml
+just in old shell -c true
+just in old stop
 just run shell -c true
 just check ..
 for cli in claude codex agy; do just run "${cli}" --version; done

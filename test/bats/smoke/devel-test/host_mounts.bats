@@ -453,3 +453,14 @@ docker_data() {
   assert [ -f "${HOME}/other/ai-agent-default/keep" ]
   assert [ ! -e "${HOME}/called" ]
 }
+
+@test "one directory explains a workspace hidden by the private home" {
+  mkdir -p "${HOME}/.ai-agent-one-directory" "${repo}/data"
+  touch "${repo}/data/home"
+  echo WS_PATH=/home/me/one/home/ws >>"${repo}/.env.generated"
+  printf '  devel:\n    volumes:\n      - ${WS_PATH}:${WS_PATH}\n' >"${repo}/compose.yaml"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial 'just setup home off'
+  refute_output --partial 'mkdir'
+}

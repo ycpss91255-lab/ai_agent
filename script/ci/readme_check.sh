@@ -112,6 +112,14 @@ rc4_settings() {
   sed "s|ai_agent-000000000000|${slug}|g; s|/projects|${HOME}/projects|" "test/bats/smoke/devel-test/rc4/$1.toml" >setup.local.toml
 }
 rc4_settings shared
+sed -i "16,23d" setup.local.toml
+mkdir -p "${HOME}/.codex" "${HOME}/.claude"
+echo fake >"${HOME}/.codex/auth.json"
+echo fake >"${HOME}/.claude/.credentials.json"
+just run shell -c 'test ! -e "$HOME/.codex/auth.json" && test ! -e "$HOME/.claude/.credentials.json"' || fail "upgrade restored omitted logins"
+just docker stop
+rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
+rc4_settings shared
 run_block 3
 grep -Fq '"${HOME}/.config/gh"' setup.local.toml || fail "just run did not upgrade rc4 shared memory"
 run_block 4 2>&1 | tee "${HOME}/login.log"
