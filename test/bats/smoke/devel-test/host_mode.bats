@@ -34,7 +34,7 @@ STUB
   chmod +x "${repo}/script/setup.sh" "${BATS_TEST_TMPDIR}/bin/docker"
   PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
   python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "${SOCKET}"
-  unset SSH_AUTH_SOCK DOCKER_HOST "${!HERDR_@}"
+  unset SSH_AUTH_SOCK DOCKER_HOST XDG_RUNTIME_DIR "${!HERDR_@}"
 }
 
 mode() { bash "${repo}/script/local/setup/mode.sh" "$@"; }
@@ -214,7 +214,7 @@ codex"
 @test "the container uses the Docker that DOCKER_HOST names instead of its own" {
   printf '#!/bin/sh\necho "sudo $*"\n' >"${BATS_TEST_TMPDIR}/bin/sudo"
   chmod +x "${BATS_TEST_TMPDIR}/bin/sudo"
-  DOCKER_HOST="${ENDPOINT}" run bash -c '. /entrypoint.sh'
+  PROC_DIR="${BATS_TEST_TMPDIR}" DOCKER_HOST="${ENDPOINT}" run bash -c '. /entrypoint.sh'
   assert_success
   assert_output ""
 }

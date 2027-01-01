@@ -15,16 +15,16 @@ workspace="$(sed -n 's/^WS_PATH=//p' "${state}/.env.generated")"
 home="/home/${user}"
 declare -A mounts=()
 targets=()
-add() {
-  local path json=()
-  for path in "$1" "$2"; do
-    path="${path//\\/\\\\}"
-    path="${path//\"/\\\"}"
-    json+=("\"${path//\$/\$\$}\"")
-  done
-  [[ -n "${mounts["$2"]:-}" ]] || targets+=("$2")
-  mounts["$2"]="{\"type\":\"bind\",\"source\":${json[0]},\"target\":${json[1]}${3:+,\"read_only\":true},\"bind\":{\"create_host_path\":false}}"
+json() {
+  local value="${1//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  printf '"%s"' "${value//\$/\$\$}"
 }
+add() {
+  [[ -n "${mounts["$2"]:-}" ]] || targets+=("$2")
+  mounts["$2"]="{\"type\":\"bind\",\"source\":$(json "$1"),\"target\":$(json "$2")${3:+,\"read_only\":true},\"bind\":{\"create_host_path\":false}}"
+}
+separate_memory() { grep -Fqs "\"${root}/memory/host-claude\"" "${state}/setup.local.toml"; }
 
 environment=()
 service=""
@@ -54,7 +54,7 @@ if [[ -e "${root}/mode" ]]; then
     grep -Eqs '"(credsStore|credHelpers)"' "${HOME}/.docker/config.json" || docker_config=""
   fi
   service+=",\"privileged\":false,\"security_opt\":[${security}]"
-  environment+=("\"DOCKER_HOST\":\"${endpoint}\"")
+  environment+=("\"DOCKER_HOST\":$(json "${endpoint}")")
 fi
 if [[ -e "${root}/home" ]]; then add "${HOME}" "${home}"; fi
 if [[ -S "${SSH_AUTH_SOCK:-}" ]]; then add "${SSH_AUTH_SOCK}" "${SSH_AUTH_SOCK}"; fi
@@ -66,7 +66,7 @@ if [[ ( -e data/herdr || -e "${root}/herdr" ) && "${HERDR_ENV:-}" == 1 && -S "${
   fi
 fi
 settings="${HOME}/.config/ccstatusline"
-if [[ -d "${settings}" ]] && ! grep -Fqs "\"${root}/memory/host-claude\"" "${state}/setup.local.toml"; then
+if [[ -d "${settings}" ]] && ! separate_memory; then
   add "${settings}" "${home}/.config/ccstatusline"
 fi
 while IFS=$'\t' read -r mode source target; do
@@ -76,6 +76,20 @@ while IFS=$'\t' read -r mode source target; do
   fi
   if [[ "${mode}" == ro ]]; then add "${source}" "${target}" ro; else add "${source}" "${target}"; fi
 done < <(cat "${root}/mounts" 2>/dev/null || true)
+if [[ -e data/sessions ]]; then
+  sockets="${XDG_RUNTIME_DIR:-/tmp}"
+  sockets="${sockets%/}/cc-socks"
+  if (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; then
+    add "${sockets}" "${sockets}"
+    if separate_memory; then
+      (umask 077 && mkdir -p "${root}/memory/claude/sessions")
+      add "${HOME}/.claude/sessions" "${home}/.claude/sessions"
+    fi
+    if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then environment+=("\"XDG_RUNTIME_DIR\":$(json "${XDG_RUNTIME_DIR}")"); fi
+  else
+    echo "just run: the sessions in this container cannot be reached: ${sockets} is not usable" >&2
+  fi
+fi
 if [[ -s "${root}/login/enabled" ]]; then
   for name in .claude .codex .gemini .agents; do add "${HOME}/${name}" "/run/host-home/${name}"; done
   while read -r cli; do

@@ -38,6 +38,11 @@ home *args:
 herdr mode:
     @./script/local/setup/herdr.sh "$1"
 
+[doc('Let Claude Code sessions in the container and on the host message each other: on|off.')]
+[positional-arguments]
+sessions mode:
+    @./script/local/setup/sessions.sh "$1"
+
 [doc("Use the host's network, Docker, home and herdr, with separate logins: host [no-network] [no-docker]|container.")]
 [positional-arguments]
 mode *args:

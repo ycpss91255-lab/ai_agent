@@ -116,6 +116,14 @@
 | `pid files left by a previous start are removed before dockerd starts` | `docker restart`; dockerd and its containerd |
 | `the pid file of a running dockerd is kept` | |
 
+## test/bats/smoke/devel-test/entrypoint_pids.bats
+
+| Test | Description |
+|------|-------------|
+| `every container starts its pids at a place of its own` | Claude Code names its session list entries after them |
+| `the host's pids are left alone when the container shares them` | `pid: host` |
+| `a container that cannot choose its pids uses some up instead` | Not privileged |
+
 ## test/bats/smoke/devel-test/host_settings.bats
 
 | Test | Description |
@@ -148,6 +156,9 @@
 | `git finds the image's gh when the home is mounted` | The host's `gh` may be elsewhere |
 | `nothing is created in the home for a mount inside it` | Docker would create it |
 | `herdr is mounted read-only in a herdr pane once the user turned it on` | Off by default |
+| `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
+| `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
+| `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
 
 ## test/bats/smoke/devel-test/gh_login.bats
 
@@ -214,6 +225,7 @@
 | `just setup memory refuses a CLI it does not know` | Nothing changes |
 | `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
+| `just setup sessions turns messages between sessions on and off` | Wrong argument changes nothing |
 | `just setup herdr turns herdr on and off` | Wrong argument changes nothing |
 
 ## test/bats/smoke/devel-test/just_mount.bats

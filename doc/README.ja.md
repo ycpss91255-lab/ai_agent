@@ -24,6 +24,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - [メモリとログインを分ける](#メモリとログインを分ける)
 - [複数のワークスペース](#複数のワークスペース)
 - [herdr](#herdr)
+- [セッション間のメッセージ](#セッション間のメッセージ)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [CLI の更新](#cli-の更新)
@@ -124,6 +125,7 @@ just docker stop
 | ワークスペース | 同じ絶対パスと `~/work` | 読み書き可 |
 | `~/.config/ccstatusline` | ホームディレクトリ下の同じパス | 読み書き可。存在する場合のみ |
 | `SSH_AUTH_SOCK` の ssh-agent | 同じパス | 実行中の場合のみ |
+| Claude Code のセッション一覧とソケット | `~/.claude/sessions` と `$XDG_RUNTIME_DIR/cc-socks` | 読み書き可能。ソケットは `just setup sessions on` を実行した場合のみ |
 | herdr とそのソケット | `/usr/local/bin/herdr`。ソケットは同じパス | 読み取り専用。`just setup herdr on` を実行した場合のみ |
 | `~/.claude.json`、`~/.gitconfig` | 同じパス | コンテナ作成時にコピー |
 
@@ -204,6 +206,16 @@ just in work stop
 - herdr が開く pane はホストのシェルです。そこからコンテナ内の agent を起動するには、checkout で `just run` を使います。
 - コンテナが herdr の外、または別の herdr セッションから起動されていた場合、`just run` はその旨を表示し、herdr なしで CLI を起動します。`just docker stop` を実行してから、その pane で起動してください。herdr を更新した後も同じです。
 - herdr を再起動すると、Claude Code と Codex の integration は、コンテナ内ではなくホスト上で会話を再開します。これを防ぐには、herdr の設定ファイルの `[session]` に `resume_agents_on_restore = false` を設定します。
+
+## セッション間のメッセージ
+
+`just setup sessions on` を実行し、続けて `just docker stop` を実行すると、コンテナ内、この checkout の他のコンテナ内、ホスト上の Claude Code セッションが互いを一覧に出し、メッセージを送れるようになります。メモリを分けている場合も同じです。この設定は checkout のすべての profile に適用されます。`just setup sessions off` で無効にします。
+
+> [!WARNING]
+> 有効にすると、コンテナ内の agent はホスト上のセッションにメッセージを送り、その名前とディレクトリを知ることができます。ホスト上のセッションは、コンテナの外で、自身の権限でそのメッセージに従って動作する可能性があります。
+
+- 他の checkout のコンテナは、そちらでも有効にすると参加します。
+- コンテナはホストの `XDG_RUNTIME_DIR` を使います。ホストにない場合、ソケットは `/tmp/cc-socks` にあります。
 
 ## 設定
 

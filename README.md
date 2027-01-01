@@ -24,6 +24,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - [Separate memory and logins](#separate-memory-and-logins)
 - [Several workspaces](#several-workspaces)
 - [herdr](#herdr)
+- [Messages between sessions](#messages-between-sessions)
 - [Configuration](#configuration)
 - [Rootless Docker](#rootless-docker)
 - [Update the CLIs](#update-the-clis)
@@ -124,6 +125,7 @@ These are the commands you need:
 | The workspace | The same absolute path, and `~/work` | Read-write |
 | `~/.config/ccstatusline` | Same path under the home directory | Read-write; only if it exists |
 | The ssh-agent in `SSH_AUTH_SOCK` | Same path | Only if it is running |
+| Claude Code's session list and sockets | `~/.claude/sessions` and `$XDG_RUNTIME_DIR/cc-socks` | Read-write; the sockets only after `just setup sessions on` |
 | herdr and its socket | `/usr/local/bin/herdr`; the socket at the same path | Read-only; only after `just setup herdr on` |
 | `~/.claude.json`, `~/.gitconfig` | Same path | Copied when the container is created |
 
@@ -204,6 +206,16 @@ With `just setup herdr on`, the agents in the container can use the `herdr` of t
 - A pane that herdr opens is a shell on the host. To start an agent in the container from there, use `just run` in the checkout.
 - If the container was started outside herdr, or from another herdr session, `just run` says so and starts the CLI without herdr. Run `just docker stop`, then start it from the pane. Do the same after an update of herdr.
 - When herdr restarts, its Claude Code and Codex integrations resume the conversation on the host, not in the container. To prevent this, set `resume_agents_on_restore = false` under `[session]` in the configuration of herdr.
+
+## Messages between sessions
+
+With `just setup sessions on`, then `just docker stop`, Claude Code sessions in the container, in other containers of this checkout and on the host can list each other and send messages, also with separate memory. This applies to every profile of the checkout. `just setup sessions off` turns it off.
+
+> [!WARNING]
+> The agents in the container can then send messages to your sessions on the host, and learn their names and directories. A session on the host may act on such a message with its own permissions, outside the container.
+
+- Containers of another checkout take part once it is turned on there too.
+- The container uses the host's `XDG_RUNTIME_DIR`. If the host has none, the sockets are in `/tmp/cc-socks`.
 
 ## Configuration
 
