@@ -114,6 +114,7 @@ just docker stop
 
 - それ以外は任意です：[メモリの分離](#メモリとログインを分ける)、[複数のワークスペース](#複数のワークスペース)、[設定](#設定)。
 - 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
+- エージェントごとに端末または SSH 接続を開きます。メインのリポジトリと 3 つの Git worktree をすべてワークスペース内に置き、各シェルで別のブランチの worktree に移動します。メモリを分けても 3 つのプロセスは設定とログインを共有します。[検証結果と制限](test/TEST.md#concurrent-clis)では Claude Code 3 つ、Codex 3 つの同時実行を扱います。`agy` はログイン前までの確認です。
 - ターミナルを閉じる前に CLI またはシェルを終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。agent にも herdr を使わせるには、[herdr](#herdr) を参照してください。
 

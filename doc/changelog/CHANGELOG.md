@@ -5,6 +5,11 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Containers started by `just run` and `just in` now respond to the stop signal without waiting for Docker to force termination (#138).
+- Concurrent first starts now copy `~/.claude.json` and `~/.gitconfig` without overwriting another process’s updates. [Concurrent CLI tests](../test/TEST.md#concurrent-clis) exercise three Git worktrees in one container (#138).
+
 ## [v3.0.0]
 
 One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's memory, settings and logins. The repository now builds on [base](https://github.com/ycpss91255-lab/base) v0.43.0-rc9.
