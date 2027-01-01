@@ -199,7 +199,7 @@ STUB
 cat "${CALLS}.up" 2>/dev/null
 exit 0
 STUB
-  printf '#!/bin/bash\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
+  printf '#!/bin/bash\n[[ "$*" != *ai_agent-ready* ]] || exit 0\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
   bash "${repo}/script/local/run/agent.sh" claude </dev/null >/dev/null 2>&1 &
   bash "${repo}/script/local/run/agent.sh" codex </dev/null >/dev/null 2>&1
   wait

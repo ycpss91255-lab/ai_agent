@@ -56,7 +56,7 @@ _load_encrypted_env() {
 
 _spread_pids
 _own_runtime_dir
-sudo touch "${READY_FILE:-/run/ai_agent-ready}" || true
+sudo touch "${READY_FILE:-/run/ai_agent-ready}" >/dev/null 2>&1 || true
 _start_dockerd
 _load_encrypted_env
 set -- as-host-user "$@"
