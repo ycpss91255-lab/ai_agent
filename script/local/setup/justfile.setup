@@ -22,3 +22,7 @@ memory mode *clis:
 [positional-arguments]
 profile name dir mode="" *clis:
     @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/profile.sh" "$@"
+
+[doc('Let the container control the host herdr it was started from: on|off.')]
+herdr mode:
+    @./script/local/setup/herdr.sh "{{mode}}"

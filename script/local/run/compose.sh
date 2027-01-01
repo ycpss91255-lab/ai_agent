@@ -10,4 +10,4 @@ source "${state}/.env.generated"
 set +a
 files=(-f "${state}/compose.yaml")
 if [[ -e "${state}/compose.host.yaml" ]]; then files+=(-f "${state}/compose.host.yaml"); fi
-exec docker compose -p "${PROJECT_NAME}" "${files[@]}" --env-file "${state}/.env.generated" "$@"
+exec -a "${PROCESS_NAME:-docker}" docker compose -p "${PROJECT_NAME}" "${files[@]}" --env-file "${state}/.env.generated" "$@"
