@@ -12,12 +12,14 @@ eval "$1"
 just setup slug
 just setup workspace ~/projects
 just setup memory separate
-just check "${root}"
+just check ..
 just docker build
 for cli in claude codex agy; do just run "${cli}" --version; done
-just check "${root}"
+just check ..
 just setup mount "${outside}" /var/lib/docker ro
-if output="$(just check "${root}" 2>&1)"; then exit 1; fi
+if output="$(just check .. 2>&1)"; then exit 1; fi
+grep -F "outside" <<<"${output}" | grep -F -- "${outside}"
+if output="$(just run shell -c true 2>&1)"; then exit 1; fi
 grep -F "outside" <<<"${output}" | grep -F -- "${outside}"
 just setup mount "${outside}" off
 just docker stop

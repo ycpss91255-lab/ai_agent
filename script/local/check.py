@@ -64,7 +64,7 @@ def check(root):
     report("BUILDX_CONFIG", os.getenv("BUILDX_CONFIG") or docker / "buildx")
     report("TMPDIR", os.getenv("TMPDIR") or "/tmp")
     for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
-                "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "JUST_TEMPDIR"):
+                "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "JUST_TEMPDIR", "TMP", "TEMP"):
         if os.getenv(var):
             report(var, os.environ[var])
     for name in (".claude", ".codex", ".gemini", ".agents", ".config/gh"):

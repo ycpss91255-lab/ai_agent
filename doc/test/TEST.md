@@ -1,6 +1,6 @@
 # TEST.md
 
-**189 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**191 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -279,6 +279,8 @@ Runs in both `devel-test` and `runtime-test`.
 | `check lists all outside settings including symlink destinations and sibling prefixes` | Nonzero exit |
 | `watch reports added and changed files but ignores the allowed tree` | Deliberate writes to a sibling |
 | `watch returns the command status when nothing escaped` | Command failure stays visible |
+| `one directory refuses an outside checkout before installation` | No setup files created |
+| `one directory overrides inherited temporary directories` | Includes just's temporary directory |
 
 ## script/ci/one_directory_check.sh
 
