@@ -12,7 +12,7 @@ setup() {
   touch "${HOME}"/.claude/{settings.json,.credentials.json} \
     "${HOME}"/.codex/{config.toml,auth.json,auth.json.lock,auth.lock,state_5.sqlite,state_5.sqlite-wal,state_5.sqlite-shm} \
     "${HOME}"/.gemini/{GEMINI.md,antigravity-cli/settings.json,antigravity-cli/antigravity-oauth-token}
-  unset SSH_AUTH_SOCK
+  unset SSH_AUTH_SOCK XDG_RUNTIME_DIR "${!HERDR_@}"
 }
 
 start() { bash "${repo}/script/local/run/host_mounts.sh"; }
@@ -186,4 +186,22 @@ variable() { jq -r --arg name "$1" '.services.devel.environment[$name]' "${repo}
   mkdir "${HOST_HOME}/.codex/secrets"
   run with-host-codex unarchive ID
   assert_output "[--dev-bind][/][/][--bind][${HOST_HOME}/.codex][/home/me/.codex][--ro-bind][/dev/null][/home/me/.codex/.credentials.json][--tmpfs][/home/me/.codex/secrets][--][/usr/local/bin/codex][unarchive][ID]"
+}
+
+@test "messages between sessions use the host's session list even if the login has one" {
+  mkdir -p "${own}/claude/sessions" "${HOME}/.claude/sessions" "${HOME}/run"
+  touch "${own}/claude/sessions/1.json"
+  run start
+  run mounts
+  refute_line --partial "/home/me/.claude/sessions"
+  touch "${repo}/data/sessions"
+  XDG_RUNTIME_DIR="${HOME}/run" run start
+  assert_success
+  refute_output
+  run mounts
+  assert_line "${HOME}/.claude/sessions /home/me/.claude/sessions"
+  assert_line "${HOME}/run/cc-socks ${HOME}/run/cc-socks"
+  assert_equal "$(variable XDG_RUNTIME_DIR)" "${HOME}/run"
+  assert_equal "$(variable CLAUDE_CONFIG_DIR)" "/home/me/.claude"
+  assert [ -e "${own}/claude/sessions/1.json" ]
 }
