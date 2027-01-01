@@ -30,7 +30,7 @@ while read -r command; do
 done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
 
 mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
-[[ "${#block[@]}" == 11 ]] || fail "README.md: expected 11 bash blocks, found ${#block[@]}"
+[[ "${#block[@]}" == 12 ]] || fail "README.md: expected 12 bash blocks, found ${#block[@]}"
 
 export DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
 HOME="$(mktemp -d)"
@@ -49,7 +49,7 @@ cleanup() {
 trap cleanup EXIT
 git config --global url."${repo}".insteadOf https://github.com/ycpss91255-lab/ai_agent.git
 git config --global --add safe.directory "${repo}/.git"
-mkdir -p "${HOME}/projects/my-project"
+mkdir -p "${HOME}/projects/"{my-project,abc_ws,work_ws}
 echo 'print("script.py ran")' >"${HOME}/projects/script.py"
 
 run_block() {
@@ -61,6 +61,8 @@ run_block() {
       'just run '*' login'*) line+=" --help" ;;
       'just run shell') line="{ sleep 5; echo 'cd my-project && claude --version && as-host-user pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
       'just run '*' '*) ;;
+      'just in '*' shell') line+=" -c 'pwd; ls -A \"\${HOME}/.codex\"; touch made'" ;;
+      'just in '*' claude') line+=" --version" ;;
       'just run '*) line+=" --version" ;;
     esac
     eval "${line}" </dev/null 3<&-
@@ -76,7 +78,7 @@ run_block 3
 run_block 4 2>&1 | tee "${HOME}/login.log"
 grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
 grep -Fq 'Usage: agy login' "${HOME}/login.log" || fail "agy has no login command"
-run_block 7
+run_block 8
 [[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
 [[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
 grep -Eq '^daemon_auto_start .* false$' <<<"$(just run codex features list 2>/dev/null)" || fail "Codex in the container uses the host's daemon state"
@@ -115,15 +117,25 @@ just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && 
   fail "just setup memory shared does not use the host's files"
 [[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
+echo host >"${HOME}/.codex/host-mark"
+run_block 7 | tee "${HOME}/profile.log"
+grep -Fq '(Claude Code)' "${HOME}/profile.log" || fail "just in does not start Claude Code"
+grep -Fxq "${HOME}/projects/work_ws" "${HOME}/profile.log" || fail "a profile does not start in its own workspace"
+if grep -q host-mark "${HOME}/profile.log"; then fail "a separate profile uses the host's logins"; fi
+[[ "$(stat -c %u "${HOME}/projects/work_ws/made")" == "$(id -u)" ]] || fail "a profile writes files as another user"
+just run shell -c true
+[[ "$(just in abc shell -c 'pwd; ls "${HOME}/.codex/host-mark"' 2>/dev/null)" == "${HOME}/projects/abc_ws"$'\n'"${HOME}/.codex/host-mark" ]] || fail "a shared profile does not use its workspace and the host's files"
+just in abc stop
+[[ -n "$(docker ps -q --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")" ]] || fail "stopping a profile stops the default container"
 run_block 5
 [[ "$(cat "${HOME}/projects/my-project/where")" == "${HOME}/projects/my-project" ]] || fail "a CLI in a project does not start there"
 project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
 image="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${project}:devel"
-run_block 8
+run_block 9
 if output="$(just run shell -c true 2>&1 </dev/null)"; then fail "just run works without an image"; fi
 [[ "${output}" == *'just docker build'* ]] || fail "just run does not ask for a build when the image is missing"
-run_block 9
-[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${project}")" ]] || fail "the cleanup left a container"
+run_block 10
+[[ -z "$(docker ps -aq --filter "name=^${project}-")" ]] || fail "the cleanup left a container"
 if docker image inspect "${image}" >/dev/null 2>&1; then fail "the cleanup left the image"; fi
 [[ ! -e "${HOME}/ai_agent" && -e "${HOME}/.claude/made" ]] || fail "the cleanup did not remove only the checkout"
 echo "readme_check: ok"

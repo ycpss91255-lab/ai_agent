@@ -21,6 +21,7 @@
 - [日常使用](#日常使用)
 - [与主机共用的内容](#与主机共用的内容)
 - [分开记忆与登录](#分开记忆与登录)
+- [多个工作区](#多个工作区)
 - [设置](#设置)
 - [Rootless Docker](#rootless-docker)
 - [更新 CLI](#更新-cli)
@@ -108,7 +109,7 @@ just docker stop
 | `just docker stop` | 停止并移除容器；共用目录以外的文件会丢失 |
 | `just docker build` | 更新后重新构建 image；运行中的容器在 `just docker stop` 之前仍使用旧的 |
 
-- 其他都是可选的：[分开记忆](#分开记忆与登录)与[设置](#设置)。
+- 其他都是可选的：[分开记忆](#分开记忆与登录)、[多个工作区](#多个工作区)与[设置](#设置)。
 - 要在某个项目中启动，先用 `just run shell` 打开 shell，再执行 `cd my-project` 与 `claude`。
 - 先退出 CLI 或 shell，再关闭终端。否则它会继续在容器中运行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同样的 `just run` 命令。herdr 会显示 pane，但不会把 CLI 列为 agent。
@@ -139,6 +140,26 @@ just docker stop
 - 之后 agent 使用 checkout 中 Git 忽略的 `data/memory/`。请从容器重新登录。
 - 不会复制主机的记忆、设置或登录，包含 GitHub 的登录。agent 需要时，在 `just run shell` 中执行 `gh auth login`。这不是沙箱：agent 仍可使用工作区的所有文件。
 - 执行 `just setup memory shared`，再执行 `just docker stop`，就会切回共用。两个命令都不会删除文件。
+
+## 多个工作区
+
+一份 checkout 可以同时用于多个工作区。给每个工作区取名并指定目录，再把 `just in NAME` 放在命令前面：
+
+```bash
+just setup profile abc ~/projects/abc_ws
+just setup profile work ~/projects/work_ws separate
+just in abc claude
+just in work shell
+just in abc stop
+just in work stop
+```
+
+- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell` 与 `stop`。参数会传给 CLI。
+- 每个 profile 有自己的容器，全部使用这个 checkout 的 image，所以只要构建一次。
+- 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。不加则与主机共用。
+- 设置在 `data/profile/NAME/setup.local.toml`，一开始是 `setup.local.toml` 的副本。可以直接编辑，执行 `just in NAME stop` 后生效。
+- 要更换目录或记忆的方式，或执行过 `just setup slug`，就再执行一次 `just setup profile`。
+- 要移除 profile，先停止它，再删除 `data/profile/NAME/`。分开的登录与记忆也在里面。
 
 ## 设置
 
@@ -177,7 +198,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-接着删除 checkout。**如果工作区就是 checkout 或在其中，先把项目移出，否则会一起删除。** `data/memory/` 中分开的登录与记忆也会删除。`grep ^WS_PATH= .env.generated` 会显示工作区。
+接着删除 checkout。**如果工作区就是 checkout 或在其中，先把项目移出，否则会一起删除。** `data/memory/` 与 `data/profile/` 中分开的登录与记忆也会删除。请先以 `just in NAME stop` 停止每个 profile。`grep ^WS_PATH= .env.generated` 会显示工作区。
 
 ```bash
 cd .. && rm -rf ai_agent

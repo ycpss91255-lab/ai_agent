@@ -17,7 +17,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - **Commands run through `just`.** `build.sh`, `run.sh`, `exec.sh` and `stop.sh` are no longer in the repository root.
 - **Settings moved** from `.env` to `setup.toml` and `setup.local.toml`. `WS_PATH`, `DATA_DIR` and `*_HOST_DIR` in `.env` are ignored.
 - **The container is renamed** from `ai_agent` to `<project>-devel-1`. Use `just docker exec`, not `docker exec ai_agent`.
-- **Several instances** need one checkout each, with `just setup slug`, instead of `docker compose -p`.
+- **Several instances** use `just setup profile NAME DIR` and `just in NAME` instead of `docker compose -p` (#113).
 - **Embedding with `git subtree`** is no longer documented or tested.
 - **The GPU variant `devel-gpu` is gone** (#74).
 - **x86_64 only**, because `agy` is pinned to that build.
