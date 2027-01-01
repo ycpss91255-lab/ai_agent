@@ -121,7 +121,7 @@ just docker stop
 | --- | --- | --- |
 | `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh` | 主目录下的相同路径 | 可读写；不存在时会创建 |
 | 工作区 | 相同的绝对路径，以及 `~/work` | 可读写 |
-| `~/.config/ccstatusline` | 家目录下的相同路径 | 可读写；存在时才挂载 |
+| `~/.config/ccstatusline` | 主目录下的相同路径 | 可读写；存在时才挂载 |
 | `SSH_AUTH_SOCK` 的 ssh-agent | 相同路径 | 正在运行时才带入 |
 | herdr 与它的 socket | `/usr/local/bin/herdr`；socket 为相同路径 | 只读；执行 `just setup herdr on` 后才带入 |
 | `~/.claude.json`、`~/.gitconfig` | 相同路径 | 创建容器时复制 |
@@ -130,7 +130,8 @@ just docker stop
 - 在容器内更新的 token，主机也会同步更新。
 - 容器内对 `~/.claude.json` 与 `~/.gitconfig` 的修改不会写回主机。
 - `gh` 与使用 HTTPS 的 Git 会使用主机的 GitHub 登录，所以 agent 能以你的权限 push 与开 PR。如果 `gh` 的 token 存在系统 keyring，请在主机执行 `gh auth login --insecure-storage`。
-- SSH 使用主机的 ssh-agent，所以 agent 可以使用其中所有的密钥。不共用密钥文件，容器有自己的 `~/.ssh/known_hosts`。不想带入时，以 `SSH_AUTH_SOCK= just run shell` 启动容器。主机的 ssh-agent 重新启动后，请执行 `just docker stop`。
+- SSH 使用主机的 ssh-agent，所以 agent 可以使用其中所有的密钥。不共用密钥文件，容器有自己的 `~/.ssh/known_hosts`。不想带入时，以 `SSH_AUTH_SOCK= just run shell` 启动容器。主机的 ssh-agent 重新启动，或 `SSH_AUTH_SOCK` 改变（例如重新以 SSH 登录主机）时，请先执行 `just docker stop`。
+- 第一次以 SSH 连接到某台服务器时，会要求确认它的密钥，所以没有终端时会失败；请先在 `just run shell` 中连接一次。`user.signingkey` 是密钥文件的路径时，Git 无法签名；请改用 `key::<public key>`。
 - 容器内的 Codex 不会自动启动后台 daemon。不要在容器内执行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它们会启动 daemon，而 daemon 的状态放在 `~/.codex`，会覆盖主机 daemon 的状态。请改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
 
 ## 分开记忆与登录
@@ -149,7 +150,7 @@ just docker stop
 要使用另一个账号，但沿用主机的记忆、设置与历史，请执行 `just setup memory login`，再执行 `just docker stop`。只有登录会分开。要指定 CLI 时，加上名称：`just setup memory login codex`。
 
 - 请从容器重新登录。登录存放在 `data/login/`；在容器登录或登出，不会改变主机的登录。这只是分开存放，并未隐藏：agent 仍可读取主机的登录。
-- 请先在主机使用过每个 CLI 一次。只存在于容器的最上层文件与目录，会留在 `data/login/`。
+- 主机还没有的设置、记忆与历史，会创建在主机。其他新增的最上层文件与目录，会留在 `data/login/`。
 - `~/.claude.json` 只复制一次，不含账号。之后任何一边对它的变更，例如 `claude mcp add --scope user`，都不会传到另一边。
 - 使用另一个账号执行 `claude -r` 时，会要求确认，并把对话复制成新的 session。之后请接续新的；接续旧的会再复制一次。这是 Claude Code 的行为。
 

@@ -17,6 +17,7 @@ mounts() {
 import json, sys
 for volume in json.load(open(sys.argv[1]))["services"]["devel"]["volumes"]:
     assert volume["type"] == "bind"
+    assert volume["bind"] == {"create_host_path": False}
     print(volume["source"], volume["target"], *(["ro"] if volume.get("read_only") else []))
 PY
 }

@@ -130,7 +130,8 @@ just docker stop
 - 在容器內更新的 token，主機也會同步更新。
 - 容器內對 `~/.claude.json` 與 `~/.gitconfig` 的修改不會寫回主機。
 - `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，請在主機執行 `gh auth login --insecure-storage`。
-- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。不共用金鑰檔案，容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動後，請執行 `just docker stop`。
+- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。不共用金鑰檔案，容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動，或 `SSH_AUTH_SOCK` 改變（例如重新以 SSH 登入主機）時，請先執行 `just docker stop`。
+- 第一次以 SSH 連線到某台伺服器時，會要求確認它的金鑰，所以沒有終端機時會失敗；請先在 `just run shell` 中連線一次。`user.signingkey` 是金鑰檔案的路徑時，Git 無法簽署；請改用 `key::<public key>`。
 - 容器內的 Codex 不會自動啟動背景 daemon。不要在容器內執行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它們會啟動 daemon，而 daemon 的狀態放在 `~/.codex`，會覆蓋主機 daemon 的狀態。請改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
 
 ## 分開記憶與登入
@@ -149,7 +150,7 @@ just docker stop
 要使用另一個帳號，但沿用主機的記憶、設定與歷史，請執行 `just setup memory login`，再執行 `just docker stop`。只有登入會分開。要指定 CLI 時，加上名稱：`just setup memory login codex`。
 
 - 請從容器重新登入。登入存放在 `data/login/`；在容器登入或登出，不會改變主機的登入。這只是分開存放，並未隱藏：agent 仍可讀取主機的登入。
-- 請先在主機使用過每個 CLI 一次。只存在於容器的最上層檔案與目錄，會留在 `data/login/`。
+- 主機還沒有的設定、記憶與歷史，會建立在主機。其他新增的最上層檔案與目錄，會留在 `data/login/`。
 - `~/.claude.json` 只複製一次，不含帳號。之後任何一邊對它的變更，例如 `claude mcp add --scope user`，都不會傳到另一邊。
 - 使用另一個帳號執行 `claude -r` 時，會要求確認，並把對話複製成新的 session。之後請接續新的；接續舊的會再複製一次。這是 Claude Code 的行為。
 

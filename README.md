@@ -130,7 +130,8 @@ These are the commands you need:
 - A token refreshed in the container is refreshed for the host.
 - Changes to `~/.claude.json` and `~/.gitconfig` in the container do not reach the host.
 - `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host.
-- SSH uses the host's ssh-agent, so the agents can use every key in it. Key files are not shared, and the container has its own `~/.ssh/known_hosts`. To keep the agent out, start the container with `SSH_AUTH_SOCK= just run shell`. After the host's agent was restarted, run `just docker stop`.
+- SSH uses the host's ssh-agent, so the agents can use every key in it. Key files are not shared, and the container has its own `~/.ssh/known_hosts`. To keep the ssh-agent out, start the container with `SSH_AUTH_SOCK= just run shell`. If the host's ssh-agent was restarted or `SSH_AUTH_SOCK` changed, for example after you logged in to the host again over SSH, run `just docker stop` first.
+- The first SSH connection to a server asks to accept its key, so it fails without a terminal; make it once in `just run shell`. Git cannot sign if `user.signingkey` is the path of a key file; use `key::<public key>` instead.
 - Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
 
 ## Separate memory and logins
@@ -149,7 +150,7 @@ just docker stop
 To use another account with the host's memory, settings and history, run `just setup memory login`, then `just docker stop`. Only the logins are separate. To choose the CLIs, name them: `just setup memory login codex`.
 
 - Log in again from the container. Its logins are in `data/login/`; logging in or out there does not change the host's. They are only kept apart, not hidden: the agents can still read the host's logins.
-- Use each CLI on the host once first. Top-level files and directories that only exist in the container stay in `data/login/`.
+- Settings, memory and history that the host does not have yet are created there. Other new top-level files and directories stay in `data/login/`.
 - `~/.claude.json` is copied only once, without its account. Later changes to it on either side, such as those of `claude mcp add --scope user`, do not reach the other.
 - With another account, `claude -r` asks for confirmation and copies the conversation to a new session. Continue with the new one; the old one would be copied again. This is how Claude Code works.
 

@@ -121,7 +121,7 @@ just docker stop
 | --- | --- | --- |
 | `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh` | ホームディレクトリ下の同じパス | 読み書き可。なければ作成 |
 | ワークスペース | 同じ絶対パスと `~/work` | 読み書き可 |
-| `~/.config/ccstatusline` | ホームディレクトリ内の同じパス | 読み書き可能。存在する場合のみ |
+| `~/.config/ccstatusline` | ホームディレクトリ下の同じパス | 読み書き可。存在する場合のみ |
 | `SSH_AUTH_SOCK` の ssh-agent | 同じパス | 実行中の場合のみ |
 | herdr とそのソケット | `/usr/local/bin/herdr`。ソケットは同じパス | 読み取り専用。`just setup herdr on` を実行した場合のみ |
 | `~/.claude.json`、`~/.gitconfig` | 同じパス | コンテナ作成時にコピー |
@@ -130,7 +130,8 @@ just docker stop
 - コンテナ内で更新された token は、ホストにも反映されます。
 - コンテナ内で `~/.claude.json` と `~/.gitconfig` に加えた変更は、ホストに反映されません。
 - `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合は、ホストで `gh auth login --insecure-storage` を実行してください。
-- SSH はホストの ssh-agent を使うため、agent はその中のすべての鍵を使えます。鍵ファイルは共有せず、コンテナは独自の `~/.ssh/known_hosts` を持ちます。渡したくない場合は、`SSH_AUTH_SOCK= just run shell` でコンテナを起動します。ホストの ssh-agent を再起動した後は、`just docker stop` を実行してください。
+- SSH はホストの ssh-agent を使うため、agent はその中のすべての鍵を使えます。鍵ファイルは共有せず、コンテナは独自の `~/.ssh/known_hosts` を持ちます。渡したくない場合は、`SSH_AUTH_SOCK= just run shell` でコンテナを起動します。ホストの ssh-agent を再起動した場合や、ホストに SSH でログインし直したなどで `SSH_AUTH_SOCK` が変わった場合は、先に `just docker stop` を実行してください。
+- サーバーへの最初の SSH 接続では鍵の確認を求められるため、端末がないと失敗します。先に `just run shell` で一度接続してください。`user.signingkey` が鍵ファイルのパスの場合、Git は署名できません。代わりに `key::<public key>` を使ってください。
 - コンテナ内の Codex は、バックグラウンドの daemon を自動では起動しません。コンテナ内で `codex agents`、`codex app-server daemon`、`codex remote-control` を実行しないでください。これらは daemon を起動し、その状態は `~/.codex` にあるため、ホストの daemon の状態を上書きします。代わりに `codex agents --no-daemon` を使うか、Codex で `←` を押してください。
 
 ## メモリとログインを分ける
@@ -149,7 +150,7 @@ just docker stop
 ホストのメモリ、設定、履歴を使ったまま別のアカウントを使うには、`just setup memory login`、次に `just docker stop` を実行します。分かれるのはログインだけです。CLI を選ぶには、名前を付けます：`just setup memory login codex`。
 
 - コンテナからログインし直してください。ログインは `data/login/` に保存され、コンテナでログインやログアウトをしても、ホストのログインは変わりません。別に保存するだけで、隠してはいません。agent はホストのログインを読み取れます。
-- 先にホストで各 CLI を一度使ってください。コンテナにしかない最上位のファイルとディレクトリは、`data/login/` に残ります。
+- ホストにまだない設定、メモリ、履歴は、ホストに作成されます。それ以外の新しい最上位のファイルとディレクトリは、`data/login/` に残ります。
 - `~/.claude.json` は、アカウントを除いて一度だけコピーされます。その後の変更（`claude mcp add --scope user` など）は、どちらの側で行っても、もう一方には反映されません。
 - 別のアカウントで `claude -r` を実行すると、確認のうえ、会話が新しい session にコピーされます。その後は新しい方を続けてください。古い方を続けると、もう一度コピーされます。これは Claude Code の動作です。
 
