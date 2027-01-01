@@ -27,6 +27,7 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just in work shell` | ai_agent | `readme` | 加上 `-c`，檢查工作區與檔案擁有者 |
 | `just in abc stop` | ai_agent | `readme` | 檢查不影響預設的容器 |
 | `just in work stop` | ai_agent | `readme` | |
+| `just in NAME stop` | ai_agent | `readme` | 以上面的 `abc` 與 `work` 執行 |
 | `just docker exec as-host-user python3 script.py` | ai_agent | `readme` | |
 | `just docker stop` | base | `readme` | 檢查沒有留下容器 |
 | `docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"` | Docker | `readme` | 檢查 image 已移除 |
