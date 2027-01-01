@@ -42,3 +42,8 @@ herdr mode:
 [positional-arguments]
 sessions mode:
     @./script/local/setup/sessions.sh "$1"
+
+[doc('Keep inner Docker images and cache: DIR, off or clean DIR. Without arguments, show the directory.')]
+[positional-arguments]
+docker-data *args:
+    @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/docker-data.sh" "$@"

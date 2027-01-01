@@ -169,6 +169,31 @@ if [[ -e "${root}/home" ]]; then
     '"GIT_CONFIG_VALUE_0":"!/usr/bin/gh auth git-credential"'
   )
 fi
+if [[ -f "${root}/docker-data" ]]; then
+  config="$(./script/local/run/compose.sh --base-only config devel)"
+  if ! grep -Eq '^      DOCKER_HOST: .+' <<<"${config}"; then
+    dir="$(<"${root}/docker-data")"
+    name="ai-agent-${AI_AGENT_PROFILE:+profile-}${AI_AGENT_PROFILE:-default}"
+    if [[ "${dir}" != /*/"${name}" || ! -d "${dir}" || -L "${dir}" || ( -x "${dir}" && ! -f "${dir}/.ai-agent-docker" ) ]]; then
+      echo "just run: missing or unmanaged Docker data directory: ${dir}" >&2
+      exit 1
+    fi
+    fs="$(findmnt -n -o FSTYPE -T "${dir}")"
+    case "${fs}" in
+      nfs* | cifs | smb* | 9p | ceph | fuse.* | lustre | afs)
+        echo "just run: ${dir} is on ${fs}; overlay2 requires local storage" >&2
+        exit 1 ;;
+    esac
+    for target in "${targets[@]}"; do
+      if [[ "${target}/" == /var/lib/docker/* ]]; then
+        echo "just run: ${target} conflicts with docker-data" >&2
+        exit 1
+      fi
+    done
+    add "${dir}" /var/lib/docker
+    service+=",\"entrypoint\":[\"/usr/local/bin/docker-data\",\"start\",$(json "${name}")]"
+  fi
+fi
 while IFS= read -r mount; do
   [[ "${mount}" == \"* ]] || mount="\"${mount}\""
   expand "${mount:1:-1}"

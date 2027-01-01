@@ -358,7 +358,11 @@ choose() { printf 'rw\t%s\t%s\n' "$@" >"${repo}/data/mounts"; }
   refute_line "[\"${HOME}/.claude/skills\",\"/home/me/.claude/skills\"]"
 }
 
-docker_data() { bash "${repo}/script/local/setup/docker-data.sh" "$@"; }
+docker_data() {
+  printf '#!/bin/sh\ncat compose.yaml\n' >"${repo}/script/local/run/compose.sh"
+  touch "${repo}/compose.yaml"
+  bash "${repo}/script/local/setup/docker-data.sh" "$@"
+}
 
 @test "docker-data mounts a dedicated directory and off keeps it" {
   mkdir "${HOME}/disk one"
