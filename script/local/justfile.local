@@ -29,5 +29,5 @@ in profile command *args:
 [doc('Check host paths against DIR, including running containers.')]
 [no-exit-message]
 [positional-arguments]
-check dir:
-    @cd "{{invocation_directory()}}" && exec python3 -I "{{justfile_directory()}}/script/local/check.py" "$1"
+check dir *args:
+    @cd "{{invocation_directory()}}" && exec python3 -I "{{justfile_directory()}}/script/local/check.py" "$@"

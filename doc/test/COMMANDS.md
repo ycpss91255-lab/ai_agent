@@ -65,5 +65,6 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `docker compose` | Docker | `readme` | 主機模式中，檢查使用主機的 plugin |
 | `source script/local/one-directory.sh ..` | ai_agent | `readme` | 在專用 Bash 工作階段把主機寫入集中到上一層目錄 |
 | `just check ..` | ai_agent | `readme` | 在啟動前與啟動後檢查，外部掛載與主機模式的 /tmp 都必須列出並拒絕 |
+| `just check .. --watch DIR -- COMMAND` | ai_agent | `readme` | 監看範圍不得等於或位於允許目錄內 |
 | `python3 script/local/check.py .. --watch DIR -- COMMAND` | ai_agent | `readme` | 比對指定範圍內、允許目錄外的檔案，涵蓋安裝至清理 |
 | `git pull` | Git | 手動 | 更新原有 checkout，保留設定與資料 |

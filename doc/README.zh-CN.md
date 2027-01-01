@@ -96,7 +96,7 @@ just run shell
 
 在这个 shell 中，`just setup mode host` 会请求挂载主机 Docker socket 和 `/tmp`。检查会列出越界路径并阻止启动。用 `just setup mode container` 恢复之前的设置。主机模式即使加上 `no-docker` 也不使用 `docker-data`。
 
-用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定观察目录和命令，对比运行前后的文件。指定范围内的越界变更会列出并使检查失败。CI 从安装到清理都观察临时主目录。快照看不到中途创建又删除的文件和观察范围外的更改，也会计入其他程序的更改。硬链接和嵌套文件系统须另行确认。 观察目录必须在允许目录之外。此项 CI 检查只对三个 CLI 执行 `--version`。
+用 `just check .. --watch DIR -- COMMAND` 指定观察目录和命令，对比运行前后的文件。指定范围内的越界变更会列出并使检查失败。CI 从安装到清理都观察临时主目录。快照看不到中途创建又删除的文件和观察范围外的更改，也会计入其他程序的更改。硬链接和嵌套文件系统须另行确认。 观察目录必须在允许目录之外。此项 CI 检查只对三个 CLI 执行 `--version`。
 
 ## 登录
 
