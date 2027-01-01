@@ -138,7 +138,7 @@ just docker stop
 agent にホストの別のディレクトリを使わせるには、それを指定します。例：`just setup mount ~/.ssh`。ホームディレクトリ全体をマウントするには、`just setup home` を実行します。その後、`just docker stop` を実行します。どちらも既定では無効です。
 
 - **ホームディレクトリをマウントすると、agent はすべての鍵、パスワード、個人ファイルを読み取り、変更できます**。`~/.bashrc` など、ホストが実行するファイルも含みます。
-- ディレクトリは同じ絶対パスのままで、読み書きできます。別のパスや読み取り専用にするには、`just setup mount DIR TARGET ro` を使います。`TARGET` は絶対パスです。
+- ディレクトリは同じ絶対パスのままで、読み書きできます。別のパスや読み取り専用にするには、`just setup mount DIR TARGET ro` を使います。`TARGET` は絶対パスです。読み取り専用は誤った書き込みを防ぎますが、セキュリティ境界ではありません。agent は privileged コンテナ内で `sudo` を使い、マウントを書き込み可能にできます。
 - `just setup mount` はマウントを一覧表示します。`just setup mount DIR off` と `just setup home off` はマウントを取り消します。ファイルは削除しません。
 - profile では `just in NAME mount` と `just in NAME home` を使います。新しい profile は、checkout で指定したディレクトリを引き継ぎますが、ホームディレクトリは引き継ぎません。
 

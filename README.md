@@ -138,7 +138,7 @@ These are the commands you need:
 To give the agents another directory of the host, name it, for example `just setup mount ~/.ssh`. To give them your whole home directory, run `just setup home`. Then run `just docker stop`. Both are off by default.
 
 - **With the home directory, the agents can read and change all your keys, passwords and personal files**, and files the host runs, such as `~/.bashrc`.
-- A directory keeps its absolute path and is read-write. For another path, or read-only, use `just setup mount DIR TARGET ro`; `TARGET` is an absolute path.
+- A directory keeps its absolute path and is read-write. For another path, or read-only, use `just setup mount DIR TARGET ro`; `TARGET` is an absolute path. Read-only prevents mistakes, but it is not a security boundary: an agent can use `sudo` in the privileged container to make the mount writable.
 - `just setup mount` lists the mounts. `just setup mount DIR off` and `just setup home off` undo them, and delete no files.
 - For a profile, use `just in NAME mount` and `just in NAME home`. A new profile starts with the directories of the checkout, but without the home directory.
 

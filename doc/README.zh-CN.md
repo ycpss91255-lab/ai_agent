@@ -138,7 +138,7 @@ just docker stop
 要让 agent 使用主机的其他目录，就指定它，例如 `just setup mount ~/.ssh`。要挂载整个主目录，执行 `just setup home`。接着执行 `just docker stop`。两者默认都不启用。
 
 - **挂载主目录后，agent 可以读取和修改你所有的密钥、密码与个人文件**，也包含主机会执行的文件，例如 `~/.bashrc`。
-- 目录保留相同的绝对路径，可读写。要换路径或设为只读，使用 `just setup mount DIR TARGET ro`；`TARGET` 是绝对路径。
+- 目录保留相同的绝对路径，可读写。要换路径或设为只读，使用 `just setup mount DIR TARGET ro`；`TARGET` 是绝对路径。只读可以避免误写，但不是安全边界：agent 可以在 privileged 容器中用 `sudo` 把挂载改成可写。
 - `just setup mount` 列出挂载。`just setup mount DIR off` 与 `just setup home off` 取消挂载，不会删除文件。
 - profile 使用 `just in NAME mount` 与 `just in NAME home`。新的 profile 一开始沿用 checkout 指定的目录，但不沿用主目录。
 

@@ -27,7 +27,13 @@ if [[ "${host_uid}" == 0 ]]; then
   exec sh -c "${seed}" sh "$@"
 fi
 if [[ -z "${home_mounted}" && -O "${HOME}" ]]; then
-  sudo find "${HOME}" -xdev -user "$(id -u)" -exec chown -h 0:0 {} +
+  skip=()
+  while read -r _ _ _ _ target _; do
+    printf -v target '%b' "${target//\\/\\0}"
+    [[ "${target}" == "${HOME}/"* ]] || continue
+    skip+=(-path "$(sed 's/[][*?\\]/\\&/g' <<<"${target}")" -prune -o)
+  done <"${AS_HOST_USER_MOUNTINFO:-/proc/self/mountinfo}"
+  sudo find "${HOME}" -xdev "${skip[@]}" -user "$(id -u)" -exec chown -h 0:0 {} +
 fi
 exec sudo -E unshare --user --map-user="$(id -u)" --map-group="$(id -g)" -- \
   env AS_HOST_USER=1 HOME="${HOME}" USER="$(id -un)" LOGNAME="$(id -un)" PATH="${PATH}" \
