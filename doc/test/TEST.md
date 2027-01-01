@@ -302,3 +302,26 @@ Run the short check in a scratch checkout with an empty home and a disposable wo
 For the manual run, repeat with shared and separate memory. Use a fresh set of worktrees per group. In the mixed group, run `agy -p` in the third worktree with a 30-second timeout. For sustained overlap, have each pre-commit hook append a timestamp once a second for 182 seconds. Sample `ps -eo pid,ppid,comm,rss,pcpu,stat` every two seconds. For the interruption check, kill one Claude process after both Claude processes and Codex enter the hooks. Verify the other two commits. In a fresh run stop the container during the hooks, check the container exit status with `docker wait` and verify removal.
 
 This workload tests concurrent tool execution and waiting. It does not measure model inference or establish a capacity limit. Fake credentials cannot verify OAuth refresh or provider account limits. The lab had no herdr session. Rootless ran inside a test container without systemd resource limits. The rootful simulation reproduces file ownership with a user namespace still in effect.
+
+### Observations for #138
+
+With Claude Code 2.1.355, Codex 0.179.0 and agy 1.6.2, the counts below are successful CLI runs with verified commits. Each row used one container at a time. The stop column reports the container exit code after the fix.
+
+| Docker | Memory | Three Claude | Three Codex | One of each | Survivors after SIGKILL | Stop |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rootful (simulated) | shared | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+| Rootful (simulated) | separate | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+| Rootless (nested) | shared | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+| Rootless (nested) | separate | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+
+- All three processes overlapped in the mixed group. Claude and Codex committed. `agy` requested Google authorization and timed out (124). Its help offered no model endpoint override. No agy tool calls or commits were verified.
+- The fake Codex API key remained configured. Its file and both CLIs' settings retained their checksums. Claude reported a login with the supplied fake API key. JSON, TOML and session JSONL parsed, and Codex SQLite integrity checks passed. These checks cannot detect every lost update. On a fresh home concurrent Codex starts logged a system skills installation error (`Directory not empty`) even though all three tasks succeeded. Verify required skills before dispatch.
+- The killed Claude exited with 137. Its already running Git child still completed the commit in every run. Check the branch before retrying. Originally the background shell ignored SIGTERM and Docker sent SIGKILL after ten seconds. With the new background command the container exited on SIGTERM (143). The attached job still exited with 137, so finish work before stopping.
+- Inside the container, a separate clone of base at `0ead654` passed `script/test/check_test_md_drift.sh` and 19 tests in `just_version_spec.bats` and `adr_numbering_spec.bats` using the inner Docker.
+
+Two groups ran the long hook. Each yielded 92 samples with all three CLI processes alive. Other groups used short hooks. RSS sums can count shared pages twice. CPU sums are the three processes' lifetime averages from `ps` (100% = one core). The process count includes all container processes, including the sampler and concurrent checks.
+
+| Group | Combined RSS (MiB) | Highest sampled CPU | Last sampled CPU | Container processes |
+| --- | --- | --- | --- | --- |
+| Three Claude, simulated rootful, shared | 441–452 | 86.9% | 1.2% | 18–31 |
+| Three Codex, nested rootless, separate | 454–474 | 100.9% | 0.6% | 15–27 |
