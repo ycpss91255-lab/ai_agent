@@ -17,6 +17,11 @@ export AI_AGENT_PROFILE="${name}"
 [[ -f .env.generated ]] || ./script/setup.sh apply
 image="$(sed -n 's/^IMAGE_NAME=//p' .env.generated)"
 project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
+old="$(sed -n 's/^PROJECT_NAME=//p' "${state}/.env.generated" 2>/dev/null || true)"
+if [[ -n "${old}" && "${old}" != "${project}-${name}" && -n "$(docker ps -aq --filter "label=com.docker.compose.project=${old}")" ]]; then
+  echo "setup profile: the name of this checkout changed while ${name} has a container; run 'just in ${name} stop' first" >&2
+  exit 1
+fi
 
 mkdir -p "${state}"
 chmod 0700 "${state}"
