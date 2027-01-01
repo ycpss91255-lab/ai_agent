@@ -41,7 +41,9 @@ exit 0
 STUB
   chmod +x "${repo}/script/setup.sh" "${BATS_TEST_TMPDIR}/bin/docker"
   PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
-  compose="[compose][-p][me-ai_agent-abc][-f][data/profile/abc/compose.yaml][--env-file][data/profile/abc/.env.generated]"
+  unset SSH_AUTH_SOCK
+  compose="[compose][-p][me-ai_agent-abc][-f][data/profile/abc/compose.yaml][-f][data/profile/abc/compose.host.yaml][--env-file][data/profile/abc/.env.generated]"
+  bare="${compose/\[-f\]\[data\/profile\/abc\/compose.host.yaml\]/}"
 }
 
 profile() { bash "${repo}/script/local/setup/profile.sh" abc "${BATS_TEST_TMPDIR}/abc_ws" "$@"; }
@@ -138,7 +140,7 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   rm "${CALLS}"
   PROJECT_NAME=other RUNNING=abc123 NO_IMAGE=1 run in_profile abc shell -c true
   assert_success
-  assert_equal "$(cat "${CALLS}")" "${compose}[exec][-T][devel][as-host-user][bash][-c][true] project=me-ai_agent-abc"
+  assert_equal "$(cat "${CALLS}")" "${bare}[exec][-T][devel][as-host-user][bash][-c][true] project=me-ai_agent-abc"
 }
 
 @test "just in applies edited settings before it starts the container" {
@@ -182,7 +184,7 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   rm "${CALLS}"
   run in_profile abc stop
   assert_success
-  assert_equal "$(cat "${CALLS}")" "${compose}[down] project=me-ai_agent-abc"
+  assert_equal "$(cat "${CALLS}")" "${bare}[down] project=me-ai_agent-abc"
 }
 
 @test "just in names the profiles that exist and the commands it knows" {

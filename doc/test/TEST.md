@@ -1,6 +1,6 @@
 # TEST.md
 
-**103 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**109 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -113,6 +113,15 @@
 | `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
 
+## test/bats/smoke/devel-test/host_mounts.bats
+
+| Test | Description |
+|------|-------------|
+| `nothing is mounted for what the host does not have` | Nothing is created on the host |
+| `the host's ssh-agent is mounted at the same path` | `SSH_AUTH_SOCK` |
+| `the host's ccstatusline settings are mounted unless the memory is separate` | Status line |
+| `a profile gets its own list of mounts` | Separate profile |
+
 ## test/bats/smoke/devel-test/just_profile.bats
 
 | Test | Description |
@@ -141,6 +150,8 @@
 | `just run enters the running container when its image is gone` | No build needed |
 | `just run enters the running container` | No second container |
 | `just run passes the host's terminal type and colours on` | Only with a terminal |
+| `just run passes the host's ssh-agent on` | Same name and path |
+| `just run applies edited settings before it starts the container` | Like a profile |
 | `just run returns the CLI's exit code and keeps stdout clean` | Usable in scripts |
 | `two just run at the same time start the container once` | No race |
 | `just setup slug gives each checkout its own image and project name` | Two checkouts |

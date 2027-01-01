@@ -6,6 +6,7 @@ setup() {
   mkdir -p "${BATS_TEST_TMPDIR}/bin"
   export CALLS="${BATS_TEST_TMPDIR}/calls"
   export RUNNING=""
+  unset SSH_AUTH_SOCK
   cat >"${BATS_TEST_TMPDIR}/bin/docker" <<'STUB'
 #!/bin/bash
 [[ "$*" == *"project=me-ai_agent"* && "$*" == *"service=devel"* ]] && echo "${RUNNING}"
@@ -20,10 +21,15 @@ checkout() {
   mkdir -p "${dir}/script"
   cp -r /lint/local "${dir}/script/local"
   echo "PROJECT_NAME=me-ai_agent" >"${dir}/.env.generated"
-  for name in run setup; do
+  for name in setup; do
     printf '#!/bin/bash\necho %s\nprintf "[%%s]" %s "$@" >>"${CALLS}"; echo >>"${CALLS}"\n' "${name}-output" "${name}" >"${dir}/script/${name}.sh"
   done
-  printf '#!/bin/bash\necho exec-output\nprintf "[%%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"\nexit "${EXEC_STATUS:-0}"\n' >"${dir}/script/local/run/compose.sh"
+  printf '#!/bin/bash\necho "$1-output"\nprintf "[%%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"\n[[ "$1" != exec ]] || exit "${EXEC_STATUS:-0}"\n' >"${dir}/script/local/run/compose.sh"
+  mkdir -p "${dir}/script/hooks/pre"
+  printf '#!/bin/bash\n' >"${dir}/script/hooks/pre/run.sh"
+  chmod +x "${dir}/script/hooks/pre/run.sh"
+  touch "${dir}/setup.toml"
+  touch -d 2099-01-01 "${dir}/.env.generated"
   chmod +x "${dir}"/script/*.sh
   echo "${dir}"
 }
@@ -31,7 +37,8 @@ checkout() {
 @test "just run starts the container first when it is not running" {
   run bash "${repo}/script/local/run/agent.sh" claude -p "a b" </dev/null
   assert_success
-  assert_equal "$(cat "${CALLS}")" "[run][-d]
+  assert_equal "$(cat "${CALLS}")" "[down]
+[up][-d][devel]
 [exec][-T][devel][claude][-p][a b]"
 }
 
@@ -49,7 +56,7 @@ STUB
   assert [ ! -e "${CALLS}" ]
   INSPECT_ERROR="failed to connect to the docker API" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   refute_output --partial "just docker build"
-  assert_equal "$(head -n 1 "${CALLS}")" "[run][-d]"
+  assert_equal "$(head -n 1 "${CALLS}")" "[down]"
 }
 
 @test "just run asks for a build in a checkout that was never set up" {
@@ -88,6 +95,18 @@ STUB
 [exec][-T][devel][claude]"
 }
 
+@test "just run passes the host's ssh-agent on" {
+  RUNNING=abc123 SSH_AUTH_SOCK=/run/agent.sock run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][-e][SSH_AUTH_SOCK][devel][claude]"
+}
+
+@test "just run applies edited settings before it starts the container" {
+  touch -d 2100-01-01 "${repo}/setup.local.toml"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(head -n 2 "${CALLS}")" "[setup][apply]
+[down]"
+}
+
 @test "just run returns the CLI's exit code and keeps stdout clean" {
   EXEC_STATUS=7 run --separate-stderr bash "${repo}/script/local/run/agent.sh" codex </dev/null
   assert_failure 7
@@ -100,7 +119,7 @@ STUB
 cat "${CALLS}.up" 2>/dev/null
 exit 0
 STUB
-  printf '#!/bin/bash\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/run.sh"
+  printf '#!/bin/bash\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
   bash "${repo}/script/local/run/agent.sh" claude </dev/null >/dev/null 2>&1 &
   bash "${repo}/script/local/run/agent.sh" codex </dev/null >/dev/null 2>&1
   wait
