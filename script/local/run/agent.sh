@@ -20,11 +20,10 @@ running() {
 require_workspace() {
   local mount dir
   [[ -n "${AI_AGENT_PROFILE:-}" ]] || return 0
-  mount="$(./script/setup.sh show volumes --base-path "./${state}" | sed -n 's/^mount_1 = //p')"
+  mount="$(./script/setup.sh show volumes --base-path "./${state}" | sed -n 's/^mount_1 = //p' || true)"
   dir="${mount%%:*}"
-  dir="${dir/#\$\{HOME\}/${HOME}}"
-  if [[ "${dir}" == /* && ! -d "${dir}" ]]; then
-    echo "just in: the workspace ${dir} does not exist; choose one with 'just setup profile ${AI_AGENT_PROFILE} DIR'" >&2
+  if [[ -n "${dir}" && "${dir}" != *WS_PATH* && ! ( "${dir}" == /* && -d "${dir}" ) ]]; then
+    echo "just in: the workspace ${dir} is not an existing absolute path; choose one with 'just setup profile ${AI_AGENT_PROFILE} DIR'" >&2
     exit 1
   fi
 }
