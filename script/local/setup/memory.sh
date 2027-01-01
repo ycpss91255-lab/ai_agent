@@ -13,10 +13,12 @@ if (( ! valid )); then
 fi
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
 home='/home/${USER_NAME}'
+conf=setup.local.toml
 root=./data
 base=()
 if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
   root="./data/profile/${AI_AGENT_PROFILE}"
+  conf="${root}/setup.local.toml"
   base=(--base-path "${root}")
 fi
 declare -A source=(
@@ -27,24 +29,29 @@ declare -A source=(
   ["${home}/.config/gh"]='${HOME}/.config/gh'
   [/run/host-claude]="${root}/host-claude"
 )
-if [[ "${mode}" == separate ]]; then
-  for target in "${!source[@]}"; do
-    name="${target##*/}"
-    source["${target}"]="${root}/memory/${name#.}"
-  done
-fi
-
-mapfile -t mounts < <(./script/setup.sh show volumes "${base[@]}" | sed -n 's/^mount_[0-9]* = //p')
+current="$(./script/local/setup/upgrade.sh list)"
+mapfile -t mounts <<<"${current}"
 declare -A found=()
 for i in "${!mounts[@]}"; do
   rest="${mounts[i]#*:}"
   target="${rest%%:*}"
   [[ -n "${source["${target}"]:-}" ]] || continue
-  mounts[i]="${source["${target}"]}:${rest}"
   found["${target}"]=1
+  name="${target##*/}"
+  shared="${source["${target}"]}"
+  private="${root}/memory/${name#.}"
+  case "${mounts[i]%%:*}" in
+    "${shared}" | "${private}" | "./data/memory/${name#.}" | ./data/host-claude) ;;
+    *) continue ;;
+  esac
+  if [[ "${mode}" == separate ]]; then
+    mounts[i]="${private}:${rest}"
+  else
+    mounts[i]="${shared}:${rest}"
+  fi
 done
 for target in "${!source[@]}"; do
-  if [[ -z "${found["${target}"]:-}" ]]; then
+  if [[ -z "${found["${target}"]:-}" ]] && ! grep -Fxqs "# omit-mount ${target}" "${conf}"; then
     echo "setup memory: no mount for ${target}; copy its [[volumes]] entry from setup.toml to setup.local.toml first" >&2
     exit 1
   fi

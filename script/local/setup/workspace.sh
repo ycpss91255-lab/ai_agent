@@ -14,8 +14,9 @@ if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
   target=(--base-path "./data/profile/${AI_AGENT_PROFILE}")
   stop="just in ${AI_AGENT_PROFILE} stop"
 fi
-mapfile -t mounts < <(./script/setup.sh show volumes "${target[@]}" | sed -n 's/^mount_[0-9]* = //p')
-if (( ${#mounts[@]} == 0 )); then
+current="$(./script/local/setup/upgrade.sh list)"
+mapfile -t mounts <<<"${current}"
+if [[ -z "${current}" ]]; then
   echo "setup workspace: no mounts found in setup.toml" >&2
   exit 1
 fi

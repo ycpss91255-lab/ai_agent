@@ -84,6 +84,7 @@ start() {
   fi
   if ! running; then
     require_workspace
+    ./script/local/setup/upgrade.sh
     update_settings
     require_image
     start 9<&-
