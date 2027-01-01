@@ -2,6 +2,7 @@
 set -euo pipefail
 
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
+preview="${1:-}"
 state=.
 root=./data
 setup='just setup'
@@ -139,11 +140,11 @@ messages=""
 if ./script/local/run/enabled.sh sessions; then
   sockets="${XDG_RUNTIME_DIR:-/tmp}"
   sockets="${sockets%/}/cc-socks"
-  if (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; then
+  if [[ "${preview}" == --preview ]] || { (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; }; then
     messages=.claude/sessions
     add "${sockets}" "${sockets}"
     if separate_memory; then
-      (umask 077 && mkdir -p "${root}/memory/claude/sessions")
+      [[ "${preview}" == --preview ]] || (umask 077 && mkdir -p "${root}/memory/claude/sessions")
       add "${HOME}/.claude/sessions" "${home}/.claude/sessions"
     fi
     if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then environment+=("\"XDG_RUNTIME_DIR\":$(json "${XDG_RUNTIME_DIR}")"); fi
@@ -172,6 +173,7 @@ if [[ -s "${root}/login/enabled" ]]; then
     esac
     add "${HOME}/.${name}" "/run/host-home/.${name}"
     add "${PWD}/${root#./}/login/${name}" "${home}/.${name}"
+    [[ "${preview}" != --preview ]] || continue
     case "${name}" in
       claude) share .claude "projects plugins skills agents commands plans tasks file-history" "settings.json CLAUDE.md history.jsonl keybindings.json" ;;
       codex) share .codex "sessions archived_sessions memories skills plugins rules thread-writer-locks" "config.toml AGENTS.md history.jsonl session_index.jsonl" ;;
@@ -285,6 +287,17 @@ follow() {
     fi
   done
 }
+emit() {
+  for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
+  IFS=,
+  printf '{"services":{"devel":{"volumes": %s[%s],"environment":{%s}%s}}}\n' \
+    "${override}" "${volumes[*]:-}" "${environment[*]:-}" "${service}"
+}
+
+if [[ "${preview}" == --preview ]]; then
+  emit
+  exit
+fi
 while IFS=$'\t' read -r _ target; do
   if ! follow "${target}"; then
     hint="create it with 'mkdir -p $(printf '%q' "${missing}")'"
@@ -300,7 +313,4 @@ while IFS=$'\t' read -r _ target; do
   mounted["${reached}"]="${sources["${target}"]}"
   origin["${reached}"]="${target}"
 done < <(for target in "${!sources[@]}"; do slashes="${target//[^\/]/}"; printf '%s\t%s\n' "${#slashes}" "${target}"; done | LC_ALL=C sort -n)
-for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
-IFS=,
-printf '{"services":{"devel":{"volumes": %s[%s],"environment":{%s}%s}}}\n' \
-  "${override}" "${volumes[*]:-}" "${environment[*]:-}" "${service}" >"${state}/compose.host.yaml"
+emit >"${state}/compose.host.yaml"

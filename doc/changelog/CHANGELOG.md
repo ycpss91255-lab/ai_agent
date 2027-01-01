@@ -8,6 +8,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `just setup docker-data DIR` and `just in NAME docker-data DIR` keep inner Docker images, build cache and volumes across container recreation. Each instance locks its own directory and checks overlay2 before use. Stop it before using `clean DIR` to delete its data (#137).
+- Keep host files in one private directory with `source script/local/one-directory.sh ..`. Inspect settings and bind mounts with `just check ..` and compare files around a command with `--watch`. The Docker daemon manages its own storage (#136).
 
 ## [v3.0.0]
 

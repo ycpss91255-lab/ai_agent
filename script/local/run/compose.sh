@@ -16,6 +16,9 @@ set +a
 files=(-f "${state}/compose.yaml")
 if [[ "${1:-}" == --base-only ]]; then
   shift
+elif [[ "${1:-}" == --preview ]]; then
+  shift
+  files+=(-f -)
 elif [[ -e "${state}/compose.host.yaml" ]]; then
   files+=(-f "${state}/compose.host.yaml")
 fi

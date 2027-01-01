@@ -17,6 +17,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 ## Table of contents
 
 - [Quick start](#quick-start)
+- [One private directory](#one-private-directory)
 - [Log in](#log-in)
 - [Daily use](#daily-use)
 - [What is shared with the host](#what-is-shared-with-the-host)
@@ -73,6 +74,27 @@ just run codex
 just run agy
 just run shell
 ```
+
+## One private directory
+
+On a shared host with local rootful Docker, use a fresh private directory for this checkout and its files. Use Bash and `python3`. Clone directly inside that directory. From the checkout, **before installing** `just`, run `source script/local/one-directory.sh ..` in a dedicated shell. Repeat in each new shell. Skip the startup file edit. This changes `HOME`, disables history saving, and disconnects ssh-agent and herdr for this shell. Exit the shell to return to normal.
+
+Follow the installation and setup above. Create `~/projects` first. After choosing the workspace, run `just setup memory separate` and `just check ..` before building. Stop on any failure. Keep every workspace and extra mount inside the directory.
+
+Host writes relative to the private directory
+
+- Installer — `home/.local/bin/just`
+- Docker CLI and buildx — `home/.docker/`, `home/.docker/buildx/`
+- Temporary files and runtime sockets — `tmp/`, `run/`
+- Home, XDG settings, cache and state — `home/`
+- Checkout, generated settings, logs and separate memory — `ai_agent/`, `ai_agent/data/memory/`
+- Projects — `home/projects/`
+
+**Exception** — the Docker daemon controls images, layers, volumes, build cache and container logs. Its reported data root is informational. This project cannot relocate that storage. If your policy covers it, ask the administrator to verify the daemon before use.
+
+`just check ..` lists settings, planned bind sources and active binds for the checkout and profiles, including read-only mounts. It follows symlinks and exits nonzero for external paths or an incomplete check. In this mode `just run` checks before entry. This privileged container provides no security boundary. Use trusted files and avoid concurrent changes.
+
+For a before/after comparison use `python3 script/local/check.py .. --watch DIR -- COMMAND` with the directory to observe and the command to run. Changes outside the allowed tree are printed and fail the check. CI watches a disposable home from installation through cleanup. Snapshots miss short-lived files and changes beyond the watched tree, and include other processes’ changes. Hard links and nested filesystems need separate review.
 
 ## Log in
 

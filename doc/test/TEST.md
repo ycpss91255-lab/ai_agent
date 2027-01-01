@@ -1,6 +1,7 @@
 # TEST.md
 
-**212 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**219 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -312,6 +313,22 @@ Runs in both `devel-test` and `runtime-test`.
 ## script/ci/docker_data_check.sh
 
 Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built checkout. Choose a local directory that supports overlay2. It checks the mount and driver, a refused cleanup while in use, the image and BuildKit cache after recreation, and ownership after cleanup. On storage known to reject overlay2 or BuildKit read-only mounts, use `bash script/ci/docker_data_check.sh DIR unsupported` to check that startup fails.
+
+## test/bats/smoke/devel-test/one_directory.bats
+
+| Test | Description |
+|------|-------------|
+| `one directory redirects the installer, Docker, buildx and temporary files` | Overrides inherited paths |
+| `one directory refuses a symlink before creating anything through it` | No writes through the link |
+| `check lists all outside settings including symlink destinations and sibling prefixes` | Nonzero exit |
+| `watch reports added and changed files but ignores the allowed tree` | Deliberate writes to a sibling |
+| `watch returns the command status when nothing escaped` | Command failure stays visible |
+| `one directory refuses an outside checkout before installation` | No setup files created |
+| `one directory overrides inherited temporary directories` | Includes just's temporary directory |
+
+## script/ci/one_directory_check.sh
+
+The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
 
 ## script/ci/release_archive_check.sh
 
