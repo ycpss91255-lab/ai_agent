@@ -57,6 +57,12 @@ else
   sed -i '/^options=/d' "${file}"
   echo "options=${options[*]}" >>"${file}"
   message="the agents use this host as you do, except for separate logins. They can read and change every file in ${HOME}"
-  if [[ " ${options[*]} " != *" no-docker "* ]]; then message+=", and control the host's Docker, which amounts to root on the host"; fi
+  access='amounts to root on the host'
+  if [[ "$(docker info --format '{{.SecurityOptions}}')" == *name=rootless* ]]; then
+    access='can do what you can on the host'
+    [[ " ${options[*]} " == *" no-network "* ]] || network=". Under rootless Docker, the network is that of Docker, not of the host: services on the host's 127.0.0.1 are out of reach"
+  fi
+  [[ " ${options[*]} " == *" no-docker "* ]] || message+=", and control the host's Docker, which ${access}"
+  message+="${network:-}"
 fi
 echo "setup mode: ${mode}; ${message}. A running container keeps the old mode until you run '${stop}'."
