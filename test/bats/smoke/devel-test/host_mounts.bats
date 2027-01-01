@@ -148,6 +148,17 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   assert_output '{"volumes":[],"environment":{}}'
 }
 
+@test "a socket directory of somebody else is not mounted" {
+  mkdir -p "${repo}/data" "${HOME}/run"
+  touch "${repo}/data/sessions"
+  sudo install -d -m 0777 -o 12345 "${HOME}/run/cc-socks"
+  XDG_RUNTIME_DIR="${HOME}/run" run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  assert_output --partial "${HOME}/run/cc-socks"
+  run jq -c .services.devel "${repo}/compose.host.yaml"
+  assert_output '{"volumes":[],"environment":{}}'
+}
+
 @test "herdr is not mounted when its socket is directly in a directory others use" {
   mkdir -p "${repo}/data" "${HOME}/run" "${HOME}/herdr"
   touch "${repo}/data/herdr"

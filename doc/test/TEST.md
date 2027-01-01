@@ -1,6 +1,6 @@
 # TEST.md
 
-**145 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**150 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -114,13 +114,16 @@
 | `pid files left by a previous start are removed before dockerd starts` | `docker restart`; dockerd and its containerd |
 | `the pid file of a running dockerd is kept` | |
 
-## test/bats/smoke/devel-test/entrypoint_pids.bats
+## test/bats/smoke/devel-test/entrypoint.bats
 
 | Test | Description |
 |------|-------------|
 | `every container starts its pids at a place of its own` | Claude Code names its session list entries after them |
 | `the host's pids are left alone when the container shares them` | `pid: host` |
 | `a container that cannot choose its pids uses some up instead` | Not privileged |
+| `the container is ready once its pids are spread` | The first CLI waits for it |
+| `the user owns the runtime directory Docker made for the sockets` | `just` writes to it |
+| `a runtime directory of the host or of somebody else stays as it is` | Mounted, or not as Docker makes it |
 
 ## test/bats/smoke/devel-test/host_settings.bats
 
@@ -148,6 +151,7 @@
 | `a profile gets its own list of mounts` | Separate profile |
 | `a separate login gets its own directory over the host's` | `data/login/` |
 | `herdr is mounted read-only in a herdr pane once the user turned it on` | Off by default |
+| `a socket directory of somebody else is not mounted` | Claude Code could not use it |
 | `herdr is not mounted when its socket is directly in a directory others use` | Home, its parents, `/tmp`, runtime directory |
 | `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
 | `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
@@ -181,6 +185,7 @@
 | Test | Description |
 |------|-------------|
 | `just run starts the container first when it is not running` | Arguments are passed on |
+| `just run starts the CLI even if the container does not become ready` | It waits at most 5 seconds |
 | `just run asks for a build when the image is missing` | Docker's own errors stay |
 | `just run asks for a build in a checkout that was never set up` | No `.env.generated` |
 | `just run enters the running container when its image is gone` | No build needed |

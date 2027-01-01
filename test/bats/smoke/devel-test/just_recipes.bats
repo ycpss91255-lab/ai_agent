@@ -45,7 +45,15 @@ STUB
   assert_success
   assert_equal "$(cat "${CALLS}")" "[down]
 [up][-d][devel]
+[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /run/ai_agent-ready ]; do sleep 0.05; done]
 [exec][-T][devel][claude][-p][a b]"
+}
+
+@test "just run starts the CLI even if the container does not become ready" {
+  printf '#!/bin/bash\nprintf "[%%s]" "$1" >>"${CALLS}"\n[[ "$*" != *ai_agent-ready* ]]\n' >"${repo}/script/local/run/compose.sh"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_equal "$(cat "${CALLS}")" "[down][up][exec][exec]"
 }
 
 @test "just run asks for a build when the image is missing" {
