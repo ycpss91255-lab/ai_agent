@@ -179,7 +179,7 @@ just in work stop
 執行 `just setup herdr on` 後，容器中的 agent 可以使用啟動它的 pane 的 `herdr`，herdr 也會把它們列為 agent。接著執行 `just docker stop`，再從 herdr 的 pane 啟動容器。這會套用到此 checkout 的所有 profile。`just setup herdr off` 可以關閉。
 
 > [!WARNING]
-> 開啟後，agent 可以在主機上開啟 pane、對每個 pane 輸入並讀取其輸出。它們能以你的身分在主機上、容器之外執行任何指令。
+> 開啟後，agent 可以在主機上開啟 pane、對每個 pane 輸入並讀取其輸出。它們能以你的身分在主機上、容器之外執行任何指令。herdr 的 socket 所在目錄也會掛入；預設 session 的目錄包含 herdr 的設定與 log，以及所有具名 session 的 socket。
 
 - herdr 會列出 `just run claude`、`just run codex`、`just run agy`，以及 `just in NAME` 啟動的 CLI，並顯示狀態：`working`；`blocked` 表示 agent 正在等待核准；`idle` 或 `done`。腳本可使用 `herdr agent list`、`herdr agent get` 或 `herdr agent wait`。
 - 在 `just run shell` 中啟動的 CLI，herdr 不會列出。
