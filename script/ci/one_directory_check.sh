@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ "${PWD}" == "${HOME}/allowed/ai_agent" && $# == 1 ]] || exit 2
+outside="${HOME}/outside"
+root="${PWD%/*}"
+source script/local/one-directory.sh "${root}"
+trap 'if [[ -f .env.generated ]]; then just docker stop; fi' EXIT
+mkdir -p "${HOME}/projects"
+eval "$1"
+[[ "$(command -v just)" == "${HOME}/.local/bin/just" ]]
+just setup slug
+just setup workspace ~/projects
+just setup memory separate
+just check "${root}"
+just docker build
+for cli in claude codex agy; do just run "${cli}" --version; done
+just check "${root}"
+just setup mount "${outside}" /var/lib/docker ro
+if output="$(just check "${root}" 2>&1)"; then exit 1; fi
+grep -F "outside" <<<"${output}" | grep -F -- "${outside}"
+just setup mount "${outside}" off
+just docker stop
+trap - EXIT
+docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+cd ..
+rm -rf ai_agent
+echo "one_directory_check: ok"

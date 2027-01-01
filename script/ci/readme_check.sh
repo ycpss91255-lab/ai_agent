@@ -75,6 +75,13 @@ run_block() {
   done 3< <(printf '%s' "${block[$1]}")
 }
 
+(
+  mkdir "${HOME}/allowed" "${HOME}/outside"
+  cd "${HOME}/allowed"
+  run_block 0
+  python3 script/local/check.py "${HOME}/allowed" --watch "${HOME}" -- bash script/ci/one_directory_check.sh "${block[1]}"
+)
+
 cd "${HOME}"
 run_block 0
 run_block 1
