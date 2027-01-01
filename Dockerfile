@@ -406,7 +406,8 @@ RUN curl -fsSL --retry 3 -o /tmp/gh.tgz "https://github.com/cli/cli/releases/dow
     rm -f /tmp/gh.tgz /tmp/just.tgz /tmp/tools.sha256 && \
     git config --system credential.https://github.com.helper '!/usr/bin/gh auth git-credential' && \
     git config --system credential.https://gist.github.com.helper '!/usr/bin/gh auth git-credential' && \
-    install -d -o "${USER}" -g "${GROUP}" "/home/${USER}/.config"
+    install -d -o "${USER}" -g "${GROUP}" "/home/${USER}/.config" && \
+    install -d -m 0700 -o "${USER}" -g "${GROUP}" "/home/${USER}/.ssh"
 COPY --chmod=0755 config/codex /etc/codex
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
 COPY --chmod=0755 script/docker/as-host-user.sh /usr/local/bin/as-host-user

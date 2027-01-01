@@ -120,12 +120,15 @@ just docker stop
 | --- | --- | --- |
 | `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh` | ホームディレクトリ下の同じパス | 読み書き可。なければ作成 |
 | ワークスペース | 同じ絶対パスと `~/work` | 読み書き可 |
+| `~/.config/ccstatusline` | ホームディレクトリ内の同じパス | 読み書き可能。存在する場合のみ |
+| `SSH_AUTH_SOCK` の ssh-agent | 同じパス | 実行中の場合のみ |
 | `~/.claude.json`、`~/.gitconfig` | 同じパス | コンテナ作成時にコピー |
 
 - agent はメモリ、信頼設定、履歴を絶対パスで探すため、ワークスペースはホストのパスのままです。`~/work` で起動した CLI はそのパスに移動します。rootless Docker ではシェルも移動します。
 - コンテナ内で更新された token は、ホストにも反映されます。
 - コンテナ内で `~/.claude.json` と `~/.gitconfig` に加えた変更は、ホストに反映されません。
-- `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合は、ホストで `gh auth login --insecure-storage` を実行してください。SSH 鍵は共有しないため、remote には `https://` を使います。SSH による commit 署名など、SSH が必要な `~/.gitconfig` の設定は失敗します。
+- `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合は、ホストで `gh auth login --insecure-storage` を実行してください。
+- SSH はホストの ssh-agent を使うため、agent はその中のすべての鍵を使えます。鍵ファイルは共有せず、コンテナは独自の `~/.ssh/known_hosts` を持ちます。渡したくない場合は、`SSH_AUTH_SOCK= just run shell` でコンテナを起動します。ホストの ssh-agent を再起動した後は、`just docker stop` を実行してください。
 - コンテナ内の Codex は、バックグラウンドの daemon を自動では起動しません。コンテナ内で `codex agents`、`codex app-server daemon`、`codex remote-control` を実行しないでください。これらは daemon を起動し、その状態は `~/.codex` にあるため、ホストの daemon の状態を上書きします。代わりに `codex agents --no-daemon` を使うか、Codex で `←` を押してください。
 
 ## メモリとログインを分ける
@@ -138,7 +141,7 @@ just docker stop
 ```
 
 - その後、agent は checkout 内の、Git が無視する `data/memory/` を使います。コンテナからログインし直してください。
-- GitHub のログインを含め、ホストのメモリ、設定、ログインはコピーされません。agent に必要な場合は、`just run shell` で `gh auth login` を実行します。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
+- GitHub のログインを含め、ホストのメモリ、設定、ログインはコピーされません。agent に必要な場合は、`just run shell` で `gh auth login` を実行します。ステータスラインは既定の設定を使います。ssh-agent は引き続き渡されます。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
 - `just setup memory shared` と `just docker stop` を実行すると、共有に戻ります。どちらのコマンドもファイルを削除しません。
 
 ## 複数のワークスペース

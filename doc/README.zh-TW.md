@@ -120,12 +120,15 @@ just docker stop
 | --- | --- | --- |
 | `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh` | 家目錄下的相同路徑 | 可讀寫；不存在時會建立 |
 | 工作區 | 相同的絕對路徑，以及 `~/work` | 可讀寫 |
+| `~/.config/ccstatusline` | 家目錄下的相同路徑 | 可讀寫；存在時才掛入 |
+| `SSH_AUTH_SOCK` 的 ssh-agent | 相同路徑 | 正在執行時才帶入 |
 | `~/.claude.json`、`~/.gitconfig` | 相同路徑 | 建立容器時複製 |
 
 - agent 以絕對路徑查找記憶、信任設定與歷史，所以工作區保留主機的路徑。在 `~/work` 啟動的 CLI 會切換過去；rootless Docker 下，shell 也會。
 - 在容器內更新的 token，主機也會同步更新。
 - 容器內對 `~/.claude.json` 與 `~/.gitconfig` 的修改不會寫回主機。
-- `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，請在主機執行 `gh auth login --insecure-storage`。不共用 SSH 金鑰，所以 remote 要用 `https://`；`~/.gitconfig` 中需要 SSH 的設定，例如以 SSH 簽署 commit，會失敗。
+- `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，請在主機執行 `gh auth login --insecure-storage`。
+- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。不共用金鑰檔案，容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動後，請執行 `just docker stop`。
 - 容器內的 Codex 不會自動啟動背景 daemon。不要在容器內執行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它們會啟動 daemon，而 daemon 的狀態放在 `~/.codex`，會覆蓋主機 daemon 的狀態。請改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
 
 ## 分開記憶與登入
@@ -138,7 +141,7 @@ just docker stop
 ```
 
 - 之後 agent 使用 checkout 中 Git 忽略的 `data/memory/`。請從容器重新登入。
-- 不會複製主機的記憶、設定或登入，包含 GitHub 的登入。agent 需要時，在 `just run shell` 中執行 `gh auth login`。這不是沙箱：agent 仍可使用工作區的所有檔案。
+- 不會複製主機的記憶、設定或登入，包含 GitHub 的登入。agent 需要時，在 `just run shell` 中執行 `gh auth login`。狀態列使用預設設定。仍會帶入 ssh-agent。這不是沙箱：agent 仍可使用工作區的所有檔案。
 - 執行 `just setup memory shared`，再執行 `just docker stop`，就會切回共用。兩個指令都不會刪除檔案。
 
 ## 多個工作區

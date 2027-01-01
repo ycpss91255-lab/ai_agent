@@ -8,4 +8,6 @@ set -a
 # shellcheck source=/dev/null
 source "${state}/.env.generated"
 set +a
-exec docker compose -p "${PROJECT_NAME}" -f "${state}/compose.yaml" --env-file "${state}/.env.generated" "$@"
+files=(-f "${state}/compose.yaml")
+if [[ -e "${state}/compose.host.yaml" ]]; then files+=(-f "${state}/compose.host.yaml"); fi
+exec docker compose -p "${PROJECT_NAME}" "${files[@]}" --env-file "${state}/.env.generated" "$@"
