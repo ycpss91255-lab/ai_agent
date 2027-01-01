@@ -589,6 +589,7 @@ CMD ["sleep", "infinity"]
 ############################## devel-base ##############################
 FROM runtime AS devel-base
 
+ARG USER="${USER_NAME}"
 ARG DEBIAN_FRONTEND=noninteractive
 
 # hadolint ignore=DL3066
@@ -608,12 +609,10 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
     rm -rf /var/lib/apt/lists/* && \
     dpkg-query -W > /usr/local/share/base/packages.txt
 
+USER "${USER}"
+
 ############################## devel ##############################
 FROM devel-base AS devel
-
-ARG USER="${USER_NAME}"
-
-USER "${USER}"
 
 CMD ["bash"]
 
