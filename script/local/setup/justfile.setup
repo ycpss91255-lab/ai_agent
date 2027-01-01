@@ -17,3 +17,8 @@ workspace dir:
 [positional-arguments]
 memory mode:
     @./script/local/setup/memory.sh "$1"
+
+[doc('Give a workspace its own settings and container: NAME DIR [shared|separate].')]
+[positional-arguments]
+profile name dir mode="":
+    @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/profile.sh" "$@"
