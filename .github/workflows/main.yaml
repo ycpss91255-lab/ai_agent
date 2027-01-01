@@ -52,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: script/ci/release_notes_check.sh
-      - run: script/ci/readme_check.sh
+      - run: script/ci/readme_check.sh script/ci/docker_data_check.sh
 
   ci-rollup:
     name: ci-rollup

@@ -171,7 +171,10 @@ if [[ -e "${root}/home" ]]; then
 fi
 if [[ -f "${root}/docker-data" ]]; then
   config="$(./script/local/run/compose.sh --base-only config devel)"
-  if ! grep -Eq '^      DOCKER_HOST: .+' <<<"${config}"; then
+  docker_host="$(sed -n 's/^      DOCKER_HOST: *//p' <<<"${config}")"
+  if [[ -n "${docker_host}" && "${docker_host}" != '""' && "${docker_host}" != "''" && "${docker_host}" != null ]]; then
+    echo "just run: DOCKER_HOST is set in the container; skipping the docker-data mount" >&2
+  else
     dir="$(<"${root}/docker-data")"
     name="ai-agent-${AI_AGENT_PROFILE:+profile-}${AI_AGENT_PROFILE:-default}"
     if [[ "${dir}" != /*/"${name}" || ! -d "${dir}" || -L "${dir}" || ( -x "${dir}" && ! -f "${dir}/.ai-agent-docker" ) ]]; then

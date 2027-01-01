@@ -80,6 +80,7 @@ run_block 0
 run_block 1
 [[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
 run_block 2
+if (( $# )); then bash "$1" "${2:-${HOME}}"; fi
 run_block 3
 run_block 4 2>&1 | tee "${HOME}/login.log"
 grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
