@@ -110,6 +110,7 @@ just docker stop
 
 - それ以外は任意です：[メモリの分離](#メモリとログインを分ける)と[設定](#設定)。
 - 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
+- ターミナルを閉じる前に CLI を終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。herdr は pane を表示しますが、CLI を agent として一覧に出しません。
 
 ## ホストと共有する内容
@@ -140,7 +141,7 @@ just docker stop
 
 ## 設定
 
-`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
+`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`[[build.args]]` または `[[image.rules]]` を変更した場合は、`just docker stop` の前に `just docker build` も実行します。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
 
 | 設定 | 既定値 | 説明 |
 | --- | --- | --- |
@@ -148,7 +149,7 @@ just docker stop
 | `[[volumes]]` | ワークスペースと agent のディレクトリ | マウント。先頭がワークスペースで、`just setup workspace` が書き込む。agent のディレクトリは `just setup memory` が書き込む |
 | `[[build.args]]` | 台湾のミラー、`Asia/Taipei` | APT ミラーとタイムゾーン |
 | `[network] mode` | `bridge` | rootless Docker で内側の Docker に必要 |
-| `[security] privileged` | `true` | 内側の Docker に必要 |
+| `[security] privileged` | `true` | 内側の Docker に必要。rootless Docker では CLI にも必要 |
 
 `just setup workspace` を実行しない場合、ワークスペースは名前が `_ws` で終わる最も近い親ディレクトリです。なければ checkout 自体になります。すべての設定は [`.base/README.md`](../.base/README.md) を参照してください。
 

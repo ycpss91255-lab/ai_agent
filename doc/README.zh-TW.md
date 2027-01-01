@@ -110,6 +110,7 @@ just docker stop
 
 - 其他都是選用：[分開記憶](#分開記憶與登入)與[設定](#設定)。
 - 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
+- 先離開 CLI，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
 
 ## 與主機共用的內容
@@ -140,7 +141,7 @@ just docker stop
 
 ## 設定
 
-`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
+`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。修改 `[[build.args]]` 或 `[[image.rules]]` 時，還要在 `just docker stop` 之前執行 `just docker build`。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
 
 | 設定 | 預設值 | 說明 |
 | --- | --- | --- |
@@ -148,7 +149,7 @@ just docker stop
 | `[[volumes]]` | 工作區與 agent 目錄 | 掛載；第一項是工作區，由 `just setup workspace` 寫入；agent 目錄由 `just setup memory` 寫入 |
 | `[[build.args]]` | 台灣的鏡像站、`Asia/Taipei` | APT 鏡像站與時區 |
 | `[network] mode` | `bridge` | rootless Docker 下，內層 Docker 需要這個設定 |
-| `[security] privileged` | `true` | 內層 Docker 需要這個設定 |
+| `[security] privileged` | `true` | 內層 Docker 需要這個設定；rootless Docker 下，CLI 也需要 |
 
 沒有執行 `just setup workspace` 時，工作區是名稱以 `_ws` 結尾的最近一層上層目錄；沒有的話，就是 checkout 本身。所有設定見 [`.base/README.md`](../.base/README.md)。
 

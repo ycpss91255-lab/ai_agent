@@ -110,6 +110,7 @@ These are the commands you need:
 
 - Everything else is optional: [separate memory](#separate-memory-and-logins) and [configuration](#configuration).
 - To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
+- Exit a CLI before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
 - In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
 
 ## What is shared with the host
@@ -140,7 +141,7 @@ just docker stop
 
 ## Configuration
 
-`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
+`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. Changes to `[[build.args]]` or `[[image.rules]]` also need `just docker build` before `just docker stop`. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -148,7 +149,7 @@ just docker stop
 | `[[volumes]]` | Workspace and agent directories | Mounts; the first is the workspace, written by `just setup workspace`; the agent directories by `just setup memory` |
 | `[[build.args]]` | Taiwan mirrors, `Asia/Taipei` | APT mirrors and time zone |
 | `[network] mode` | `bridge` | The inner Docker needs it under rootless Docker |
-| `[security] privileged` | `true` | The inner Docker needs it |
+| `[security] privileged` | `true` | The inner Docker needs it; under rootless Docker, the CLIs too |
 
 Without `just setup workspace`, the workspace is the nearest parent directory whose name ends in `_ws`, or the checkout itself. All settings are described in [`.base/README.md`](.base/README.md).
 
