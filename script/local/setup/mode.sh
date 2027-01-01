@@ -84,6 +84,7 @@ if [[ "${mode}" == container ]]; then
   message="its own network and Docker again, with the settings from before 'mode host'"
 else
   if [[ ! -e "${file}" ]]; then
+    ./script/local/setup/upgrade.sh
     mkdir -p "${root}"
     {
       echo "herdr=on"

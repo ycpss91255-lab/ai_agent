@@ -106,7 +106,14 @@ EOF
     bash "$1" "${2:-${HOME}}" unsupported
   )
 fi
+rc4_settings() {
+  local slug
+  slug="$(sed -n 's/^IMAGE_NAME=//p' .env.generated)"
+  sed "s|ai_agent-000000000000|${slug}|g; s|/projects|${HOME}/projects|" "test/bats/smoke/devel-test/rc4/$1.toml" >setup.local.toml
+}
+rc4_settings shared
 run_block 3
+grep -Fq '"${HOME}/.config/gh"' setup.local.toml || fail "just run did not upgrade rc4 shared memory"
 run_block 4 2>&1 | tee "${HOME}/login.log"
 grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
 grep -Fq 'Usage: agy login' "${HOME}/login.log" || fail "agy has no login command"
@@ -149,7 +156,9 @@ git config --global user.name fromHost
 github_login() { just docker exec as-host-user sh -c 'gh auth token; git config --global user.name; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill | grep password' 2>/dev/null </dev/null || true; }
 echo '{"fromHost":true}' >"${HOME}/.claude.json"
 run_block 6
+rc4_settings separate
 just run claude --version
+grep -Fq '"./data/memory/gh"' setup.local.toml || fail "just run did not upgrade rc4 separate memory"
 just docker exec as-host-user sh -c '! grep -qs fromHost "${HOME}/.claude.json" && [ ! -e "${HOME}/.claude/made" ] && echo own >"${HOME}/.claude/own"' ||
   fail "just setup memory separate uses the host's files"
 [[ -z "$(github_login)" ]] || fail "just setup memory separate uses the host's GitHub login"

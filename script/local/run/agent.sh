@@ -80,6 +80,7 @@ start() {
   if ! running; then
     starting=1
     require_workspace
+    ./script/local/setup/upgrade.sh
     update_settings
   fi
   if [[ -d "${HOME}/.ai-agent-one-directory" ]]; then
