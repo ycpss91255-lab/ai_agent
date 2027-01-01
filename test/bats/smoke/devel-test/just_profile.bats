@@ -42,7 +42,7 @@ exit 0
 STUB
   chmod +x "${repo}/script/setup.sh" "${BATS_TEST_TMPDIR}/bin/docker"
   PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
-  unset SSH_AUTH_SOCK
+  unset SSH_AUTH_SOCK "${!HERDR_@}"
   compose="[compose][-p][me-ai_agent-abc][-f][data/profile/abc/compose.yaml][-f][data/profile/abc/compose.host.yaml][--env-file][data/profile/abc/.env.generated]"
   bare="${compose/\[-f\]\[data\/profile\/abc\/compose.host.yaml\]/}"
 }

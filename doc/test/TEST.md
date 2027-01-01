@@ -1,6 +1,6 @@
 # TEST.md
 
-**122 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**127 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -132,6 +132,7 @@
 | `the host's ccstatusline settings are mounted unless the memory is separate` | Status line |
 | `a profile gets its own list of mounts` | Separate profile |
 | `a separate login gets its own directory over the host's` | `data/login/` |
+| `herdr is mounted read-only in a herdr pane once the user turned it on` | Off by default |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
@@ -166,6 +167,9 @@
 | `just run enters the running container` | No second container |
 | `just run passes the host's terminal type and colours on` | Only with a terminal |
 | `just run passes the host's ssh-agent on` | Same name and path |
+| `just run passes the pane's herdr variables on once the user turned it on` | Different for every pane |
+| `just run says how to get herdr into a container started without it` | The CLI still starts |
+| `herdr sees the CLI's name instead of docker` | Listed as an agent |
 | `just run refuses to start without the chosen workspace` | No empty directory |
 | `just run applies edited settings before it starts the container` | Like a profile |
 | `just run returns the CLI's exit code and keeps stdout clean` | Usable in scripts |
@@ -180,6 +184,7 @@
 | `just setup memory refuses a CLI it does not know` | Nothing changes |
 | `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
+| `just setup herdr turns herdr on and off` | Wrong argument changes nothing |
 
 ## script/ci/release_archive_check.sh
 
