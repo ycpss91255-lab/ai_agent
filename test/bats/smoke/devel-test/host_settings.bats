@@ -124,6 +124,30 @@ install_pre_hook() {
   assert_success
 }
 
+check_separate_home() {
+  install_pre_hook
+  local root="$1" conf="$2"
+  mkdir -p "${repo}/${root}"
+  touch "${repo}/${root}/home"
+  printf '[[volumes]]\nsource = "./%s/memory/host-claude"\n' "${root}" >"${repo}/${conf}"
+  echo '{}' >"${HOME}/.claude.json"
+  run bash "${repo}/script/hooks/pre/run.sh" just-run
+  assert_success
+  for dir in .claude .codex .gemini .agents .config/gh; do
+    assert [ -d "${HOME}/${dir}" ]
+  done
+  assert [ ! -e "${repo}/${root}/host-claude/claude.json" ]
+}
+
+@test "the pre-run hook creates mount points for separate memory with the home mounted" {
+  check_separate_home data setup.local.toml
+}
+
+@test "the pre-run hook creates mount points for a separate profile with its home mounted" {
+  export AI_AGENT_PROFILE=abc
+  check_separate_home data/profile/abc data/profile/abc/setup.local.toml
+}
+
 @test "the pre-run hook creates the shared directories with separate logins" {
   install_pre_hook
   mkdir -p "${repo}/data/login"
