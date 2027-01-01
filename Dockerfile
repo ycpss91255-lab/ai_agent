@@ -377,6 +377,7 @@ RUN npm install -g \
         ccstatusline@2.2.34 \
         @openai/codex@0.179.0 \
         && \
+    rm -rf /root/.npm && \
     usermod -aG docker "${USER}"
 ARG AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/linux-x64/cli_linux_x64.tar.gz"
 ARG AGY_SHA512="97ce6d696c04f8cc871a92097c043e0f9d092298963a7ec2af8d9b5f72d83dc2b62ebb067fbf2ab8d4d06bbabb91408504dbfd24f93f557fd39d40088cdae971"
