@@ -158,7 +158,7 @@ just in work stop
 - 每个 profile 有自己的容器，全部使用这个 checkout 的 image，所以只要构建一次。
 - 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。不加则与主机共用。
 - 设置在 `data/profile/NAME/setup.local.toml`，一开始是 `setup.local.toml` 的副本。可以直接编辑，执行 `just in NAME stop` 后生效。
-- 要更换目录或记忆的方式，或执行过 `just setup slug`，就再执行一次 `just setup profile`。
+- 要更换目录或记忆的方式，就再执行一次 `just setup profile`。执行过 `just setup slug` 时，先执行 `just in NAME stop`，再执行 `just setup profile`。
 - 要移除 profile，先停止它，再删除 `data/profile/NAME/`。分开的登录与记忆也在里面。
 
 ## 设置
