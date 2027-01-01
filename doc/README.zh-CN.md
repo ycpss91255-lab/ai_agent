@@ -283,6 +283,8 @@ just in work stop
 
 `setup.toml` 是默认值。把你的修改放在 Git 忽略的 `setup.local.toml`，再执行 `just docker setup apply` 与 `just docker stop`。下一次 `just run` 就会使用新的设置。修改 `[[build.args]]` 时，还要在 `just docker stop` 之前执行 `just docker build`。要修改名称，先执行 `just docker stop`，再执行 `just docker setup apply` 与 `just docker build`。`setup.local.toml` 中的列表会取代 `setup.toml` 的整份列表。
 
+升级后，下次启动容器或设置工作区、记忆、主机模式时，会在 `setup.local.toml` 补上缺少的默认挂载并提示。已有目标的自定义来源会保留。例如，共用记忆或只分开登录时，`~/.config/gh` 使用主机登录，分开记忆时则使用 `data/memory/gh`。要排除挂载，请删除该条 `[[volumes]]`，并另起一行照写目标，例如 `# omit-mount /home/${USER_NAME}/.config/gh`。挂载整个主目录时仍可访问该目录。
+
 | 设置 | 默认值 | 说明 |
 | --- | --- | --- |
 | `[[image.rules]]`、`[project] name` | `ai_agent` | image 与 Compose project 名称；由 `just setup slug` 写入 |

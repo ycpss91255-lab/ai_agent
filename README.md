@@ -283,6 +283,8 @@ To use the container only for its separate logins, run `just setup mode host`, t
 
 `setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. Changes to `[[build.args]]` also need `just docker build` before `just docker stop`. To change the names, run `just docker stop` first, then `just docker setup apply` and `just docker build`. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
 
+On upgrade, the next container start or workspace, memory or host mode setup adds missing default mounts to `setup.local.toml` and reports them. Existing targets keep custom sources. For example, `~/.config/gh` uses the host login with shared memory or separate logins, and `data/memory/gh` with separate memory. To keep a mount out, delete its `[[volumes]]` entry and add a line with its exact target, for example `# omit-mount /home/${USER_NAME}/.config/gh`. A whole-home mount still exposes that directory.
+
 | Setting | Default | Description |
 | --- | --- | --- |
 | `[[image.rules]]`, `[project] name` | `ai_agent` | Image and Compose project names; written by `just setup slug` |

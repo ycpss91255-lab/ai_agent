@@ -283,6 +283,8 @@ just in work stop
 
 `setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`[[build.args]]` を変更した場合は、`just docker stop` の前に `just docker build` も実行します。名前を変更するには、先に `just docker stop` を実行し、次に `just docker setup apply` と `just docker build` を実行します。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
 
+更新後、次のコンテナ起動時またはワークスペース、メモリ、ホストモードの設定時に、不足している既定のマウントを `setup.local.toml` に追加して通知します。既存のマウント先に指定した独自のマウント元は保持されます。例えば `~/.config/gh` はメモリの共有時やログインのみの分離時にはホストのログインを、メモリの分離時には `data/memory/gh` を使います。除外するには該当の `[[volumes]]` を削除し、別の行に `# omit-mount /home/${USER_NAME}/.config/gh` のようにマウント先をそのまま指定します。ホーム全体をマウントすると、そのディレクトリにもアクセスできます。
+
 | 設定 | 既定値 | 説明 |
 | --- | --- | --- |
 | `[[image.rules]]`、`[project] name` | `ai_agent` | image と Compose project の名前。`just setup slug` が書き込む |

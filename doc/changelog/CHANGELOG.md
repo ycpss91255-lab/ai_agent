@@ -40,7 +40,9 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 ### Upgrade from an earlier v3.0.0 release candidate
 
-Save any inner Docker data you need before removing containers. Enabling `docker-data` does not migrate existing images or volumes. Run `just docker build`, then `just docker stop` and `just in NAME stop` for each active profile. The next launch uses the rebuilt image. Existing settings remain in effect. A five-second readiness warning can indicate an old image. Use a different Docker data directory for each checkout and Docker daemon.
+Save any inner Docker data you need before removing containers. Enabling `docker-data` does not migrate existing images or volumes. Run `just docker build`, then `just docker stop` and `just in NAME stop` for each active profile. The next launch uses the rebuilt image. A five-second readiness warning can indicate an old image. Use a different Docker data directory for each checkout and Docker daemon.
+
+Keep `setup.local.toml` and the checkout’s data. No extra setup is needed for rc4. The next `just run` or `just in NAME` start adds missing default mounts and reports them. Workspace, memory, profile and host mode setup also handle older lists. Shared memory and login-only separation use the host’s GitHub login. Separate memory uses `data/memory/gh` and requires its own GitHub login. Custom sources and extra mounts stay in place. To exclude a default, remove its `[[volumes]]` entry and put its target on a separate line in the local file, for example `# omit-mount /home/${USER_NAME}/.config/gh` (#123).
 
 ### Added
 
