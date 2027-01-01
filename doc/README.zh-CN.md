@@ -130,7 +130,7 @@ just docker stop
 - agent 以绝对路径查找记忆、信任设置与历史，所以工作区保留主机的路径。在 `~/work` 启动的 CLI 会切换过去；rootless Docker 下，shell 也会。
 - 在容器内更新的 token，主机也会同步更新。
 - 容器内对 `~/.claude.json` 与 `~/.gitconfig` 的修改不会写回主机。
-- `gh` 与使用 HTTPS 的 Git 会使用主机的 GitHub 登录，所以 agent 能以你的权限 push 与开 PR。如果 `gh` 的 token 存在系统 keyring，请在主机执行 `gh auth login --insecure-storage`。
+- `gh` 与使用 HTTPS 的 Git 会使用主机的 GitHub 登录，所以 agent 能以你的权限 push 与开 PR。如果 `gh` 的 token 存在系统 keyring，容器无法读取，`just run` 会在启动容器时提示。要共用登录，请在主机执行 `gh auth login --insecure-storage`。之后 token 会以明文存在 `~/.config/gh/hosts.yml`。
 - SSH 使用主机的 ssh-agent，所以 agent 可以使用其中所有的密钥。除非你[挂载密钥文件](#挂载更多目录)，否则不共用；容器有自己的 `~/.ssh/known_hosts`。不想带入时，以 `SSH_AUTH_SOCK= just run shell` 启动容器。主机的 ssh-agent 重新启动，或 `SSH_AUTH_SOCK` 改变（例如重新以 SSH 登录主机）时，请先执行 `just docker stop`。
 - 第一次以 SSH 连接到某台服务器时，会要求确认它的密钥，所以没有终端时会失败；请先在 `just run shell` 中连接一次。`user.signingkey` 是密钥文件的路径时，Git 无法签名；请改用 `key::<public key>`。
 - 容器内的 Codex 不会自动启动后台 daemon。不要在容器内执行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它们会启动 daemon，而 daemon 的状态放在 `~/.codex`，会覆盖主机 daemon 的状态。请改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。

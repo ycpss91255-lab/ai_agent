@@ -45,7 +45,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
 - `just setup memory login` keeps only the logins apart, for another account with the host's memory, settings and history (#120).
 - `just setup mount DIR` mounts another directory of the host, and `just setup home` the whole home directory (#115).
-- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
+- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105). `just run` tells when the host keeps that login in its keyring, which the container cannot read (#118).
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
 - `just setup herdr on` lets the agents in the container use the host's herdr, and herdr lists them as agents (#122). Off by default: it gives the container control of the host's panes.
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
