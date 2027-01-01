@@ -20,10 +20,10 @@ checkout() {
   mkdir -p "${dir}/script"
   cp -r /lint/local "${dir}/script/local"
   echo "PROJECT_NAME=me-ai_agent" >"${dir}/.env.generated"
-  for name in run exec setup; do
+  for name in run setup; do
     printf '#!/bin/bash\necho %s\nprintf "[%%s]" %s "$@" >>"${CALLS}"; echo >>"${CALLS}"\n' "${name}-output" "${name}" >"${dir}/script/${name}.sh"
   done
-  echo 'exit "${EXEC_STATUS:-0}"' >>"${dir}/script/exec.sh"
+  printf '#!/bin/bash\necho exec-output\nprintf "[%%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"\nexit "${EXEC_STATUS:-0}"\n' >"${dir}/script/local/run/compose.sh"
   chmod +x "${dir}"/script/*.sh
   echo "${dir}"
 }
@@ -32,7 +32,7 @@ checkout() {
   run bash "${repo}/script/local/run/agent.sh" claude -p "a b" </dev/null
   assert_success
   assert_equal "$(cat "${CALLS}")" "[run][-d]
-[exec][-T][--][claude][-p][a b]"
+[exec][-T][devel][claude][-p][a b]"
 }
 
 @test "just run asks for a build when the image is missing" {
@@ -69,13 +69,23 @@ STUB
   printf '#!/bin/bash\n[[ "$1" == image ]] || { echo abc123; exit 0; }\necho "No such image: $3" >&2\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/docker"
   run bash "${repo}/script/local/run/agent.sh" agy </dev/null
   assert_success
-  assert_equal "$(cat "${CALLS}")" "[exec][-T][--][agy]"
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][agy]"
 }
 
 @test "just run enters the running container" {
   RUNNING=abc123 run bash "${repo}/script/local/run/agent.sh" agy </dev/null
   assert_success
-  assert_equal "$(cat "${CALLS}")" "[exec][-T][--][agy]"
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][agy]"
+}
+
+@test "just run passes the host's terminal type and colours on" {
+  tty_run() { run env "$@" script -qec "bash ${repo}/script/local/run/agent.sh claude" /dev/null </dev/null; }
+  RUNNING=abc123 tty_run TERM=tmux-256color COLORTERM=truecolor
+  RUNNING=abc123 tty_run -u COLORTERM TERM=xterm
+  RUNNING=abc123 run env TERM=xterm COLORTERM=truecolor bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(cat "${CALLS}")" "[exec][-e][TERM][-e][COLORTERM][devel][claude]
+[exec][-e][TERM][devel][claude]
+[exec][-T][devel][claude]"
 }
 
 @test "just run returns the CLI's exit code and keeps stdout clean" {

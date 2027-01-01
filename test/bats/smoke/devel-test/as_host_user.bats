@@ -50,6 +50,16 @@ rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
   assert_output "inside"
 }
 
+@test "as-host-user replaces a terminal type the container does not know" {
+  rootful
+  for pair in xterm-ghostty:xterm-256color ../x:xterm-256color tmux-256color:tmux-256color xterm:xterm dumb:dumb; do
+    TERM="${pair%%:*}" run as-host-user printenv TERM
+    assert_output "${pair#*:}"
+  done
+  run env -u TERM as-host-user sh -c 'echo "${TERM-unset}"'
+  assert_output "unset"
+}
+
 @test "agent CLIs start through as-host-user" {
   stub as-host-user 'echo "as-host-user $*"'
   for cli in claude codex agy; do

@@ -154,6 +154,11 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   assert_equal "$(grep -c '\[up\]' "${CALLS}")" "2"
 }
 
+@test "just run uses the checkout's own compose project" {
+  PROJECT_NAME=other run bash "${repo}/script/local/run/compose.sh" exec -T devel true
+  assert_equal "$(cat "${CALLS}")" "[compose][-p][me-ai_agent][-f][./compose.yaml][--env-file][./.env.generated][exec][-T][devel][true] project=me-ai_agent"
+}
+
 @test "just in asks for a build when the image is missing" {
   run profile
   rm "${CALLS}"

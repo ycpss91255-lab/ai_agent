@@ -1,6 +1,6 @@
 # TEST.md
 
-**96 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**99 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -70,6 +70,7 @@
 | `as-host-user maps the user onto the host user under rootless Docker` | Enters a user namespace with the user's own uid |
 | `as-host-user hands the home directory to the mapped user` | Home stays writable, bind mounts are skipped |
 | `as-host-user does not enter the namespace twice` | Nested calls run directly |
+| `as-host-user replaces a terminal type the container does not know` | Falls back to `xterm-256color` |
 | `agent CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
 | `an interactive shell moves to the host user under rootless Docker` | bashrc drop-in |
 | `an interactive shell keeps its command, arguments and status under rootless Docker` | `bash -ic` |
@@ -121,6 +122,7 @@
 | `just in never copies the host's settings into a separate profile` | `~/.claude.json` and `~/.gitconfig` |
 | `just in enters the running container of the profile` | Host variables do not change the target |
 | `just in applies edited settings before it starts the container` | Only when the settings changed |
+| `just run uses the checkout's own compose project` | Host variables do not change the target |
 | `just in asks for a build when the image is missing` | Image is shared |
 | `just in stop removes only the profile's container` | Others keep running |
 | `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
@@ -134,6 +136,7 @@
 | `just run asks for a build in a checkout that was never set up` | No `.env.generated` |
 | `just run enters the running container when its image is gone` | No build needed |
 | `just run enters the running container` | No second container |
+| `just run passes the host's terminal type and colours on` | Only with a terminal |
 | `just run returns the CLI's exit code and keeps stdout clean` | Usable in scripts |
 | `two just run at the same time start the container once` | No race |
 | `just setup slug gives each checkout its own image and project name` | Two checkouts |
