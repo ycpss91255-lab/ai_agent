@@ -100,3 +100,21 @@ ${HOME}/bin-herdr /usr/local/bin/herdr ro"
   assert_success
   assert_output ""
 }
+
+@test "herdr is not mounted when its socket is directly in a directory others use" {
+  mkdir -p "${repo}/data" "${HOME}/run" "${HOME}/herdr"
+  touch "${repo}/data/herdr"
+  install -m 0755 /dev/null "${HOME}/bin-herdr"
+  ln -s "${HOME}" "${BATS_TEST_TMPDIR}/link"
+  export HERDR_ENV=1 HERDR_BIN_PATH="${HOME}/bin-herdr" XDG_RUNTIME_DIR="${HOME}/run/"
+  for dir in "${HOME}" "${HOME}/run" "${BATS_TEST_TMPDIR}" "${BATS_TEST_TMPDIR}/link" /tmp; do
+    agent "${dir}/h.sock"
+    HERDR_SOCKET_PATH="${dir}/h.sock" run mounts
+    rm "${dir}/h.sock"
+    assert_success
+    assert_output ""
+  done
+  agent "${HOME}/herdr/h.sock"
+  HERDR_SOCKET_PATH="${HOME}/herdr/h.sock" run mounts
+  assert_line --index 0 "${HOME}/herdr ${HOME}/herdr ro"
+}
