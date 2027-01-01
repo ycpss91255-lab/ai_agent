@@ -146,7 +146,7 @@ STUB
   touch "${repo}/data/herdr"
   RUNNING=abc123 HERDR_ENV=1 HERDR_SOCKET_PATH="/tmp/herdr.sock" run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
-  [[ "${stderr}" == *"/tmp"*"HERDR_SOCKET_PATH"* && "${stderr}" != *"just docker stop"* ]]
+  [[ "${stderr}" == *"HERDR_SOCKET_PATH"*"/tmp,"* && "${stderr}" != *"just docker stop"* ]]
   assert_equal "$(cat "${CALLS}")" "[--process-name][claude][exec][-T][devel][claude]"
 }
 
