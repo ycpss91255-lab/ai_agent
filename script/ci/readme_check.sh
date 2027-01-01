@@ -130,8 +130,9 @@ talk() {
   # shellcheck disable=SC2016
   just run shell -c 'node fake_model.mjs & trap "kill $!" EXIT; sleep 2
     provider="$1" && shift
-    ask_codex() { codex exec --skip-git-repo-check -c model=fake -c model_provider=fake -c "${provider}" "$@" 2>&1 | tee /dev/stderr | grep -Fxq pong; }
-    ask_claude() { ANTHROPIC_API_KEY=fake ANTHROPIC_BASE_URL=http://127.0.0.1:8123 claude -p "$@" | tee /dev/stderr | grep -Fxq pong; }
+    answered() { output="$("$@" 2>&1)"; echo "${output}"; grep -Fxq pong <<<"${output}"; }
+    ask_codex() { answered codex exec --skip-git-repo-check -c model=fake -c model_provider=fake -c "${provider}" "$@"; }
+    ask_claude() { ANTHROPIC_API_KEY=fake ANTHROPIC_BASE_URL=http://127.0.0.1:8123 answered claude -p "$@"; }
     eval "$1"' bash "${provider}" "$1" </dev/null
 }
 newest() { find "${HOME}/$1" -name '*.jsonl' -printf '%T@ %f\n' | sort -n | tail -n 1 | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'; }
