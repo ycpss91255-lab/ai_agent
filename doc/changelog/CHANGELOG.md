@@ -25,14 +25,10 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 ### Upgrade from v2.0.0
 
-1. Stop the old container with `./stop.sh`.
-2. For shared memory, log in to `claude`, `codex` and `agy` on the host. For separate accounts, choose `just setup memory login` or `just setup memory separate` in the new checkout before the first run and log in inside the container.
-3. Make a new clone and follow the [Quick start](https://github.com/ycpss91255-lab/ai_agent#quick-start). Use `just setup workspace DIR` for the directory that `WS_PATH` named.
+1. Save any inner Docker images and volumes you still need, then stop the old container with `./stop.sh`.
+2. Make a new clone and follow the [Quick start](https://github.com/ycpss91255-lab/ai_agent#quick-start) through the build. Use `just setup workspace DIR` for the old `WS_PATH`. For a private directory, [set up the shell](https://github.com/ycpss91255-lab/ai_agent#one-private-directory) before installing `just`.
+3. Before the first run, choose where to log in. For shared memory, log in on the host. To use another account, run `just setup memory login` for separate credentials or `just setup memory separate` for separate credentials and history, then log in inside the container.
 4. Copy what you still need from the old data directory by hand.
-
-### Upgrade from an earlier v3.0.0 release candidate
-
-Save any inner Docker data you need before removing containers. Enabling `docker-data` does not migrate existing images or volumes. Run `just docker build`, then `just docker stop` and `just in NAME stop` for each active profile. The next launch uses the rebuilt image. Existing settings remain in effect. Use a different Docker data directory for each checkout and Docker daemon.
 
 | v2.0.0 | v3.0.0 |
 | --- | --- |
@@ -41,6 +37,10 @@ Save any inner Docker data you need before removing containers. Enabling `docker
 | `./run.sh` for a shell that removes the container on exit | `just docker run` |
 | `./exec.sh` | `just run shell` |
 | `./stop.sh` | `just docker stop` |
+
+### Upgrade from an earlier v3.0.0 release candidate
+
+Save any inner Docker data you need before removing containers. Enabling `docker-data` does not migrate existing images or volumes. Run `just docker build`, then `just docker stop` and `just in NAME stop` for each active profile. The next launch uses the rebuilt image. Existing settings remain in effect. A five-second readiness warning can indicate an old image. Use a different Docker data directory for each checkout and Docker daemon.
 
 ### Added
 
