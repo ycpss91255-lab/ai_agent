@@ -329,6 +329,7 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
         tree \
         jq \
         ripgrep \
+        procps \
         python3 \
         docker.io \
         iptables \
