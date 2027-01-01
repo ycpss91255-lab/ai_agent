@@ -5,11 +5,16 @@ shopt -s nullglob dotglob
 host="${HOST_HOME:-/run/host-home}"
 separate() { [[ -d "${host}/$1" && ! "${host}/$1" -ef "${HOME}/$1" ]]; }
 link() {
-  local entry own target
+  local entry own target dirs="$2" files="$3"
   separate "$1" || return 0
   mkdir -p "${HOME}/$1"
+  for entry in ${dirs}; do
+    [[ -e "${host}/$1/${entry}" || -L "${host}/$1/${entry}" ]] || (umask 077 && mkdir -p "${host}/$1/${entry}")
+  done
   for own in "${HOME}/$1"/*; do
-    if [[ -L "${own}" && ! -e "${own}" ]]; then rm -f -- "${own}"; fi
+    entry="${own##*/}"
+    [[ -L "${own}" && ! -e "${own}" ]] || continue
+    [[ " ${files} " == *" ${entry} "* && ! -L "${host}/$1/${entry}" ]] || rm -f -- "${own}"
   done
   for entry in "${host}/$1"/*; do
     own="${HOME}/$1/${entry##*/}"
@@ -22,12 +27,16 @@ link() {
     if [[ -L "${entry}" && ! -e "${entry}" && "$(readlink -- "${entry}")" != /* ]]; then target="$(readlink -- "${entry}")"; fi
     [[ -e "${own}" || -L "${own}" ]] || ln -sT -- "${target}" "${own}" 2>/dev/null || [[ -e "${own}" || -L "${own}" ]]
   done
+  for entry in ${files}; do
+    own="${HOME}/$1/${entry}"
+    [[ -e "${own}" || -L "${own}" ]] || ln -sT -- "${host}/$1/${entry}" "${own}" 2>/dev/null || [[ -e "${own}" || -L "${own}" ]]
+  done
 }
 
-link .claude
-link .codex
-link .gemini
-link .gemini/antigravity-cli
+link .claude "projects plugins skills agents commands plans" "settings.json CLAUDE.md history.jsonl keybindings.json"
+link .codex "sessions memories skills" "config.toml AGENTS.md history.jsonl session_index.jsonl state_5.sqlite thread_history_1.sqlite memories_1.sqlite"
+link .gemini "antigravity-cli config" "GEMINI.md"
+link .gemini/antigravity-cli "conversations brain" "settings.json history.jsonl conversation_summaries.db"
 
 settings="${HOME}/.claude/.claude.json"
 snapshot="${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}"

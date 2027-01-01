@@ -36,18 +36,18 @@ links() { (cd "${HOME}" && find . -type l | LC_ALL=C sort); }
 @test "linking again adds new entries, drops stale ones and keeps the container's files" {
   run link-host-login
   echo own >"${HOME}/.codex/auth.json"
-  mkdir "${HOME}/.claude/plans"
-  mkdir "${HOST_HOME}/.claude/plans" "${HOST_HOME}/.claude/skills"
+  mkdir "${HOME}/.claude/notes"
+  mkdir "${HOST_HOME}/.claude/notes" "${HOST_HOME}/.claude/rules"
   rm "${HOST_HOME}/.codex/config.toml"
   run link-host-login
   assert_success
   assert_equal "$(cat "${HOME}/.codex/auth.json")" "own"
-  assert [ ! -L "${HOME}/.claude/plans" ]
-  assert_equal "$(ls -A "${HOME}/.claude/plans")" ""
-  assert [ -L "${HOME}/.claude/skills" ]
+  assert [ ! -L "${HOME}/.claude/notes" ]
+  assert_equal "$(ls -A "${HOME}/.claude/notes")" ""
+  assert [ -L "${HOME}/.claude/rules" ]
   echo 'model = "x"' >"${HOME}/.codex/config.toml"
   assert_equal "$(cat "${HOST_HOME}/.codex/config.toml")" 'model = "x"'
-  rm -r "${HOST_HOME}/.claude/plans" "${HOST_HOME}/.codex/state.sqlite"
+  rm -r "${HOST_HOME}/.claude/notes" "${HOST_HOME}/.codex/state.sqlite"
   run link-host-login
   assert [ ! -L "${HOME}/.codex/state.sqlite" ]
 }
