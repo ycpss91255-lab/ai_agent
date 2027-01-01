@@ -158,7 +158,7 @@ rootless_daemon() {
   } >"${repo}/setup.local.toml"
   cp "${repo}/setup.local.toml" "${BATS_TEST_TMPDIR}/before"
   mode host
-  refute grep -q '/data/claude' "${repo}/setup.local.toml"
+  assert grep -q '/data/claude' "${repo}/setup.local.toml"
   refute grep -q env_90 "${repo}/setup.local.toml"
   (cd "${repo}" && ./script/setup.sh set --local volumes.mount_1 "/new:/home/\${USER_NAME}/work")
   mode container
