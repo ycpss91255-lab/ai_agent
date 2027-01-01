@@ -92,7 +92,7 @@ just run shell
 
 **例外**是 Docker daemon 管理的映像、容器層、磁碟區、建置快取與容器紀錄。檢查會單獨列出 daemon 回報的資料目錄，不計入失敗。本專案無法移動這些資料。若規定也涵蓋這些項目，請先由管理員確認 daemon 設定。
 
-`just check ..` 列出設定、儲存庫和各設定檔預定與執行中的 bind 掛載來源，包含唯讀掛載。會解析符號連結，路徑越界或無法完成檢查時回傳非零。此模式下 `just run` 會在進入容器前檢查。特權容器無法提供安全隔離，請只使用可信任的檔案，並避免同時更動。
+`just check ..` 列出設定、儲存庫和各設定檔預定與執行中的 bind 掛載來源，包含唯讀掛載。會解析符號連結，路徑越界或無法完成檢查時回傳非零。此模式下 `just run` 會在進入容器前檢查。特權容器無法提供安全隔離，請只使用可信任的檔案，並避免同時更動。 啟動時只檢查本次設定。工作區位於容器家目錄下時，掛入私人家目錄會遮住工作區，請用 `just setup home off`。
 
 在這個 shell 中，`just setup mode host` 會要求掛載主機 Docker socket 與 `/tmp`。檢查會列出越界路徑並阻止啟動。用 `just setup mode container` 還原先前設定。主機模式即使加上 `no-docker` 也不使用 `docker-data`。
 
@@ -284,7 +284,7 @@ just in work stop
 
 `setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。修改 `[[build.args]]` 時，還要在 `just docker stop` 之前執行 `just docker build`。要修改名稱，先執行 `just docker stop`，再執行 `just docker setup apply` 與 `just docker build`。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
 
-升級後，下次啟動容器或設定工作區、記憶、主機模式時，會在 `setup.local.toml` 補上缺少的預設掛載並提示。已有目標的自訂來源會保留。例如，共用記憶或只分開登入時，`~/.config/gh` 使用主機登入，分開記憶時則使用 `data/memory/gh`。要排除掛載，請刪除該筆 `[[volumes]]`，並另起一行照寫目標，例如 `# omit-mount /home/${USER_NAME}/.config/gh`。掛載整個家目錄時仍可存取該目錄。
+從 rc4 升級會保留已移除的掛載與自訂來源。只補新增的 `~/.config/gh`。共用記憶使用主機登入，獨立記憶使用 `data/memory/gh`。自訂記憶路徑時只提示加入指令。若要排除這項新掛載，刪除該項並在 `setup.local.toml` 加上 `# omit-mount /home/${USER_NAME}/.config/gh`。掛入整個家目錄仍可存取它。
 
 | 設定 | 預設值 | 說明 |
 | --- | --- | --- |

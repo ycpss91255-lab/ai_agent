@@ -1,6 +1,6 @@
 # TEST.md
 
-**238 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**243 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -237,6 +237,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `an empty Docker host keeps the Docker data mount` | Empty Compose string |
 | `an external Docker host explains the skipped mount on stderr` | One line on stderr |
 | `clean rejects an unselected parent and a symlink before calling Docker` | No cleanup container starts |
+| `one directory explains a workspace hidden by the private home` | Suggest disabling the home mount |
 
 ## test/bats/smoke/devel-test/gh_login.bats
 
@@ -251,7 +252,7 @@ Runs in both `devel-test` and `runtime-test`.
 
 ## test/bats/smoke/devel-test/upgrade.bats
 
-### Earlier release candidates (6)
+### Earlier release candidates (10)
 
 The fixtures come from rc4 slug and workspace setup, with and without separate memory. Only the slug and workspace path are normalized. The README check also starts containers from both lists.
 
@@ -259,10 +260,14 @@ The fixtures come from rc4 slug and workspace setup, with and without separate m
 | --- | --- |
 | `rc4 shared gains the host gh mount` | Report the added target and how to exclude it |
 | `rc4 separate gains private gh storage without importing a host login` | Create storage under the checkout |
-| `upgrade preserves custom sources and extra mounts and restores other missing defaults` | Restore the read-only snapshot alongside gh |
+| `upgrade preserves custom sources and extra mounts without restoring removed defaults` | Preserve the omitted snapshot |
 | `an explicit omission keeps a default mount out` | Respect a target marked with omit-mount |
 | `a custom mount under memory does not change shared mode during startup` | Ignore unrelated sources |
-| `startup uses private storage for new home mounts and keeps their access mode` | Add a new read-only default to the test configuration |
+| `unlisted targets stay absent during upgrades` | Require explicit enrollment |
+| `rc4 omissions of Claude and Codex survive startup and workspace setup` | Keep login mounts absent |
+| `equivalent gh targets in settings and extra mounts prevent duplicates` | Normalize paths |
+| `custom memory never imports host gh on upgrade` | Print guidance only |
+| `absolute host sources and targets switch to private memory` | Match expanded paths |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
@@ -355,7 +360,7 @@ The `readme` job runs this script after building the image, then repeats it with
 
 ## script/ci/one_directory_check.sh
 
-The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It changes the workspace and checks that a stale profile refreshes automatically. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. It verifies that both the check and startup reject host mode’s external `/tmp` mount. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
+The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It changes the workspace and checks that an unrelated broken profile cannot block startup and a selected stale profile refreshes automatically. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. It verifies that both the check and startup reject host mode’s external `/tmp` mount. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
 
 ## script/ci/release_archive_check.sh
 

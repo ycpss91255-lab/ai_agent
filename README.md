@@ -92,7 +92,7 @@ Host writes relative to the private directory
 
 **Exception** — the Docker daemon controls images, layers, volumes, build cache and container logs. Its reported data root is informational. This project cannot relocate that storage. If your policy covers it, ask the administrator to verify the daemon before use.
 
-`just check ..` lists settings, planned bind sources and active binds for the checkout and profiles, including read-only mounts. It follows symlinks and exits nonzero for external paths or an incomplete check. In this mode `just run` checks before entry. This privileged container provides no security boundary. Use trusted files and avoid concurrent changes.
+`just check ..` lists settings, planned bind sources and active binds for the checkout and profiles, including read-only mounts. It follows symlinks and exits nonzero for external paths or an incomplete check. In this mode `just run` checks before entry. This privileged container provides no security boundary. Use trusted files and avoid concurrent changes. Startup checks only the selected configuration. If the workspace is under the container home, mounting the private home hides it. Use `just setup home off`.
 
 In this shell, `just setup mode host` requests the host Docker socket and `/tmp`. The check lists external paths and blocks startup. Use `just setup mode container` to restore the previous settings. Host mode skips `docker-data` even with `no-docker`.
 
@@ -284,7 +284,7 @@ To use the container only for its separate logins, run `just setup mode host`, t
 
 `setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. Changes to `[[build.args]]` also need `just docker build` before `just docker stop`. To change the names, run `just docker stop` first, then `just docker setup apply` and `just docker build`. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
 
-On upgrade, the next container start or workspace, memory or host mode setup adds missing default mounts to `setup.local.toml` and reports them. Existing targets keep custom sources. For example, `~/.config/gh` uses the host login with shared memory or separate logins, and `data/memory/gh` with separate memory. To keep a mount out, delete its `[[volumes]]` entry and add a line with its exact target, for example `# omit-mount /home/${USER_NAME}/.config/gh`. A whole-home mount still exposes that directory.
+Upgrading from rc4 preserves removed mounts and custom sources. Only `~/.config/gh` is new. Shared memory uses the host login and separate memory uses `data/memory/gh`. With custom memory paths, setup prints a command instead of adding a mount. To omit this new mount, remove its entry and add `# omit-mount /home/${USER_NAME}/.config/gh` to `setup.local.toml`. Mounting the entire home still exposes it.
 
 | Setting | Default | Description |
 | --- | --- | --- |
