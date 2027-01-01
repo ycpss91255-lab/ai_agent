@@ -150,6 +150,7 @@ just docker stop
 
 - 请从容器重新登录。登录存放在 `data/login/`；在容器登录或登出，不会改变主机的登录。这只是分开存放，并未隐藏：agent 仍可读取主机的登录。
 - 请先在主机使用过每个 CLI 一次。只存在于容器的最上层文件与目录，会留在 `data/login/`。
+- `~/.claude.json` 只复制一次，不含账号。之后任何一边对它的变更，例如 `claude mcp add --scope user`，都不会传到另一边。
 - 使用另一个账号执行 `claude -r` 时，会要求确认，并把对话复制成新的 session。之后请接续新的；接续旧的会再复制一次。这是 Claude Code 的行为。
 
 ## 多个工作区
@@ -167,7 +168,7 @@ just in work stop
 
 - `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell` 与 `stop`。参数会传给 CLI。
 - 每个 profile 有自己的容器，全部使用这个 checkout 的 image，所以只要构建一次。
-- 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。不加则与主机共用。
+- 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。加上 `login` 则只分开登录。都不加则与主机共用。
 - 设置在 `data/profile/NAME/setup.local.toml`，一开始是 `setup.local.toml` 的副本。可以直接编辑，执行 `just in NAME stop` 后生效。
 - 要更换目录或记忆的方式，就再执行一次 `just setup profile`。执行过 `just setup slug` 时，先执行 `just in NAME stop`，再执行 `just setup profile`。
 - 要移除 profile，先停止它，再删除 `data/profile/NAME/`。分开的登录与记忆也在里面。
@@ -222,7 +223,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-接着删除 checkout。**如果工作区就是 checkout 或在其中，先把项目移出，否则会一起删除。** `data/memory/` 与 `data/profile/` 中分开的登录与记忆也会删除。请先以 `just in NAME stop` 停止每个 profile。`grep ^WS_PATH= .env.generated` 会显示工作区。
+接着删除 checkout。**如果工作区就是 checkout 或在其中，先把项目移出，否则会一起删除。** `data/memory/`、`data/login/` 与 `data/profile/` 中分开的登录与记忆也会删除。请先以 `just in NAME stop` 停止每个 profile。`grep ^WS_PATH= .env.generated` 会显示工作区。
 
 ```bash
 cd .. && rm -rf ai_agent
