@@ -1,6 +1,6 @@
 # TEST.md
 
-**145 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**149 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -85,6 +85,7 @@
 | `an interactive shell stays as it is under rootful Docker` | `/etc/bash.bashrc` |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
+| `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
 
 ## test/bats/smoke/devel-test/link_host_login.bats
 
@@ -147,6 +148,9 @@
 | `the whole home is mounted under the agent directories and without ~/work` | `just setup home` |
 | `git finds the image's gh when the home is mounted` | The host's `gh` may be elsewhere |
 | `nothing is created in the home for a mount inside it` | Docker would create it |
+| `nothing is created in a mounted directory for a mount inside it` | Default and chosen mounts |
+| `a symlink in a mounted directory is followed as in the container` | Relative, absolute, dangling and looping |
+| `the command that removes a mount is quoted` | Paths with spaces |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
