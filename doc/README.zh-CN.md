@@ -165,6 +165,7 @@ just docker stop
 
 - 之后 agent 使用 checkout 中 Git 忽略的 `data/memory/`。请从容器重新登录。
 - 默认启动容器时不会在主机家目录创建 agent 与 GitHub CLI 的目录。若启用 `just setup sessions on`，启动时仍会按需创建 `~/.claude/sessions`。
+- 用 `just setup home` 或 `just in NAME home` 挂载整个家目录时，启动容器会在主机补齐缺少的 agent 与 GitHub CLI 目录，作为挂载点。
 - 不会复制主机的记忆、设置或登录，包含 GitHub 的登录。agent 需要时，在 `just run shell` 中执行 `gh auth login`。状态栏使用默认设置。仍会带入 ssh-agent。这不是沙箱：agent 仍可使用工作区的所有文件。
 - 执行 `just setup memory shared`，再执行 `just docker stop`，就会切回共用。两个命令都不会删除文件。
 

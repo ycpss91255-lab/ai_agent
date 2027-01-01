@@ -7,7 +7,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- With separate memory, the pre-run hook no longer creates agent or GitHub CLI directories in the host's home directory, so it works with a read-only home (#135).
+- With separate memory, the pre-run hook works with a read-only home by default. It creates agent and GitHub CLI directories as mount points only when the checkout or profile mounts the whole home (#135).
 
 ## [v3.0.0]
 
