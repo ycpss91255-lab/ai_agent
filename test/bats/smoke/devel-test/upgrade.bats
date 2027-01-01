@@ -20,7 +20,7 @@ if args[:2] == ["show", "volumes"]:
                 print(f'mount_{i} = {v["source"]}:{v["target"]}' + (":"+v["mode"] if "mode" in v else ""))
             break
 elif args[0] == "set":
-    print(*args[-2:])
+    print(*args[-2:], file=sys.stderr)
 STUB
   chmod +x script/setup.sh
 }
@@ -59,4 +59,32 @@ fixture() { cp "${BATS_TEST_DIRNAME}/rc4/$1.toml" setup.local.toml; }
   run bash script/local/setup/memory.sh shared
   assert_success
   refute_output --partial '.config/gh'
+}
+
+@test "a custom mount under memory does not change shared mode during startup" {
+  fixture shared
+  cat >>setup.local.toml <<'MOUNT'
+
+[[volumes]]
+source = "./data/memory/custom"
+target = "/custom"
+MOUNT
+  run bash script/local/setup/upgrade.sh
+  assert_success
+  assert_line 'volumes.mount_9 ${HOME}/.config/gh:/home/${USER_NAME}/.config/gh'
+}
+
+@test "startup uses private storage for new home mounts and keeps their access mode" {
+  fixture separate
+  cat >>setup.toml <<'MOUNT'
+
+[[volumes]]
+source = "${HOME}/.example"
+target = "/home/${USER_NAME}/.example"
+mode = "ro"
+MOUNT
+  run bash script/local/setup/upgrade.sh
+  assert_success
+  assert_line 'volumes.mount_9 ./data/memory/example:/home/${USER_NAME}/.example:ro'
+  assert [ -d data/memory/example ]
 }
