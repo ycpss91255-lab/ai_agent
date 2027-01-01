@@ -1,0 +1,35 @@
+
+[[image.rules]]
+rule = "string:ai_agent-000000000000"
+
+[project]
+name = "ai_agent-000000000000"
+
+[[volumes]]
+source = "/projects"
+target = "/home/${USER_NAME}/work"
+
+[[volumes]]
+source = "${WS_PATH}"
+target = "${WS_PATH}"
+
+[[volumes]]
+source = "${HOME}/.claude"
+target = "/home/${USER_NAME}/.claude"
+
+[[volumes]]
+source = "${HOME}/.codex"
+target = "/home/${USER_NAME}/.codex"
+
+[[volumes]]
+source = "${HOME}/.gemini"
+target = "/home/${USER_NAME}/.gemini"
+
+[[volumes]]
+source = "${HOME}/.agents"
+target = "/home/${USER_NAME}/.agents"
+
+[[volumes]]
+source = "./data/host-claude"
+target = "/run/host-claude"
+mode = "ro"

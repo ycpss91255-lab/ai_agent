@@ -1,0 +1,38 @@
+
+[[image.rules]]
+rule = "string:ai_agent-000000000000"
+
+[project]
+name = "ai_agent-000000000000"
+
+[[volumes]]
+source = "/projects"
+target = "/home/${USER_NAME}/work"
+
+[[volumes]]
+source = "${WS_PATH}"
+target = "${WS_PATH}"
+
+[[volumes]]
+source = "./data/memory/claude"
+target = "/home/${USER_NAME}/.claude"
+
+[[volumes]]
+source = "./data/memory/codex"
+target = "/home/${USER_NAME}/.codex"
+
+[[volumes]]
+source = "./data/memory/gemini"
+target = "/home/${USER_NAME}/.gemini"
+
+[[volumes]]
+source = "./data/memory/agents"
+target = "/home/${USER_NAME}/.agents"
+
+[[volumes]]
+source = "./data/memory/host-claude"
+target = "/run/host-claude"
+mode = "ro"
+
+[environment]
+env_90 = "CLAUDE_CONFIG_DIR=/home/${USER_NAME}/.claude"
