@@ -1,6 +1,6 @@
 # TEST.md
 
-**100 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**103 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -36,6 +36,9 @@
 | `jq is available` | JSON processor |
 | `rg (ripgrep) is available` | Fast search tool |
 | `tree is available` | Directory listing |
+| `bwrap is available` | Codex sandbox |
+| `ssh is available` | Git and other hosts |
+| `rsync is available` | File transfer |
 | `docker is available` | Container runtime |
 | `gpg is available` | Encryption tool |
 
