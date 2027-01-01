@@ -110,7 +110,7 @@ just docker stop
 
 - 其他都是選用：[分開記憶](#分開記憶與登入)與[設定](#設定)。
 - 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
-- 先離開 CLI，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
+- 先離開 CLI 或 shell，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
 
 ## 與主機共用的內容
@@ -142,7 +142,7 @@ just docker stop
 
 ## 設定
 
-`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。修改 `[[build.args]]` 或 `[[image.rules]]` 時，還要在 `just docker stop` 之前執行 `just docker build`。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
+`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。修改 `[[build.args]]` 時，還要在 `just docker stop` 之前執行 `just docker build`。要修改名稱，先執行 `just docker stop`，再執行 `just docker setup apply` 與 `just docker build`。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
 
 | 設定 | 預設值 | 說明 |
 | --- | --- | --- |

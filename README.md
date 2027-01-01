@@ -110,7 +110,7 @@ These are the commands you need:
 
 - Everything else is optional: [separate memory](#separate-memory-and-logins) and [configuration](#configuration).
 - To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
-- Exit a CLI before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
+- Exit a CLI or shell before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
 - In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
 
 ## What is shared with the host
@@ -142,7 +142,7 @@ just docker stop
 
 ## Configuration
 
-`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. Changes to `[[build.args]]` or `[[image.rules]]` also need `just docker build` before `just docker stop`. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
+`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. Changes to `[[build.args]]` also need `just docker build` before `just docker stop`. To change the names, run `just docker stop` first, then `just docker setup apply` and `just docker build`. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
 
 | Setting | Default | Description |
 | --- | --- | --- |

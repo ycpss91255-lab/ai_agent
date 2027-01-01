@@ -110,7 +110,7 @@ just docker stop
 
 - それ以外は任意です：[メモリの分離](#メモリとログインを分ける)と[設定](#設定)。
 - 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
-- ターミナルを閉じる前に CLI を終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
+- ターミナルを閉じる前に CLI またはシェルを終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。herdr は pane を表示しますが、CLI を agent として一覧に出しません。
 
 ## ホストと共有する内容
@@ -142,7 +142,7 @@ just docker stop
 
 ## 設定
 
-`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`[[build.args]]` または `[[image.rules]]` を変更した場合は、`just docker stop` の前に `just docker build` も実行します。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
+`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`[[build.args]]` を変更した場合は、`just docker stop` の前に `just docker build` も実行します。名前を変更するには、先に `just docker stop` を実行し、次に `just docker setup apply` と `just docker build` を実行します。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
 
 | 設定 | 既定値 | 説明 |
 | --- | --- | --- |
