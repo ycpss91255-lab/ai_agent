@@ -76,7 +76,7 @@ while IFS=$'\t' read -r mode source target; do
   fi
   if [[ "${mode}" == ro ]]; then add "${source}" "${target}" ro; else add "${source}" "${target}"; fi
 done < <(cat "${root}/mounts" 2>/dev/null || true)
-if [[ -e data/sessions ]]; then
+if [[ -e data/sessions || -e "${root}/sessions" ]]; then
   sockets="${XDG_RUNTIME_DIR:-/tmp}"
   sockets="${sockets%/}/cc-socks"
   if (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; then

@@ -43,7 +43,7 @@ herdr mode:
 sessions mode:
     @./script/local/setup/sessions.sh "$1"
 
-[doc("Use the host's network, Docker, home and herdr, with separate logins: host [no-network] [no-docker]|container.")]
+[doc("Use the host's network, Docker, home, herdr and sessions, with separate logins: host [no-network] [no-docker]|container.")]
 [positional-arguments]
 mode *args:
     @./script/local/setup/mode.sh "$@"

@@ -27,6 +27,7 @@ restore() {
   read -ra settings <<<"$(saved memory)"
   set_up home "$(saved home)"
   set_up herdr "$(saved herdr)"
+  set_up sessions "$(saved sessions)"
   set_up memory "${settings[@]}"
   rm -f "${file}"
 }
@@ -45,12 +46,14 @@ else
     mkdir -p "${root}"
     {
       echo "memory=${memory}"
-      echo "home=$([[ -e "${root}/home" ]] && echo on || echo off)"
-      echo "herdr=$([[ -e "${root}/herdr" ]] && echo on || echo off)"
+      for name in home herdr sessions; do
+        echo "${name}=$([[ -e "${root}/${name}" ]] && echo on || echo off)"
+      done
     } >"${file}"
     trap 'restore || true' EXIT
     set_up home on
     set_up herdr on
+    set_up sessions on
     if [[ "${memory}" != login* ]]; then set_up memory login; fi
     trap - EXIT
   fi

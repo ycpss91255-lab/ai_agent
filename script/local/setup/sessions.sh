@@ -2,9 +2,11 @@
 set -euo pipefail
 
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
+root=data
+if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then root="data/profile/${AI_AGENT_PROFILE}"; fi
 case "${1:-}" in
-  on) mkdir -p data && touch data/sessions ;;
-  off) rm -f data/sessions ;;
+  on) mkdir -p "${root}" && touch "${root}/sessions" ;;
+  off) rm -f "${root}/sessions" ;;
   *)
     echo "usage: just setup sessions on|off" >&2
     exit 2
