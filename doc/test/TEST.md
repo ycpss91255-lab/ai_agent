@@ -1,6 +1,6 @@
 # TEST.md
 
-**192 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**193 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -118,7 +118,7 @@
 | `pid files left by a previous start are removed before dockerd starts` | `docker restart`; dockerd and its containerd |
 | `the pid file of a running dockerd is kept` | |
 
-## test/bats/smoke/devel-test/entrypoint.bats
+## test/bats/smoke/devel-test/container_start.bats
 
 | Test | Description |
 |------|-------------|
@@ -225,6 +225,7 @@
 | `just in asks for a build when the image is missing` | Image is shared |
 | `just in stop removes only the profile's container` | Others keep running |
 | `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
+| `just in asks for a build when the container does not become ready` | Names the profile's stop command |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
 
@@ -232,7 +233,7 @@
 |------|-------------|
 | `just run starts the container first when it is not running` | Arguments are passed on |
 | `just run gives the gh hint when it starts the container and not when it enters` | A failing check does not stop the start |
-| `just run starts the CLI even if the container does not become ready` | It waits at most 5 seconds |
+| `just run asks for a build when the container does not become ready` | The image is older; the CLI starts after 5 seconds |
 | `just run asks for a build when the image is missing` | Docker's own errors stay |
 | `just run asks for a build in a checkout that was never set up` | No `.env.generated` |
 | `just run enters the running container when its image is gone` | No build needed |
@@ -277,7 +278,7 @@ Runs in the `release-archive` CI job, before any release. It packs the release a
 
 ## script/ci/readme_check.sh
 
-Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that `just setup mount` and `just setup home` make the host's files usable without changing any of them, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
+Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. It fails if a test file here has the name of one of base's, which it would replace in the image. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that `just setup mount` and `just setup home` make the host's files usable without changing any of them, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
 
 ## script/ci/release_notes_check.sh
 

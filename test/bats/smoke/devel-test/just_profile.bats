@@ -305,3 +305,11 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   assert_equal "$(cat "${repo}/data/mounts")" $'rw\t/a\t/a'
   assert [ -e "${repo}/data/home" ]
 }
+
+@test "just in asks for a build when the container does not become ready" {
+  profile
+  printf '#!/bin/bash\n[[ "$*" != *ai_agent-ready* ]] || exit 124\n' >"${repo}/script/local/run/compose.sh"
+  run --separate-stderr in_profile abc claude
+  assert_success
+  [[ "${stderr}" == *"just docker build"*"just in abc stop"* ]]
+}

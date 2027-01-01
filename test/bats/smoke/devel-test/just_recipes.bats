@@ -65,11 +65,16 @@ STUB
   assert_success
 }
 
-@test "just run starts the CLI even if the container does not become ready" {
-  printf '#!/bin/bash\nprintf "[%%s]" "$1" >>"${CALLS}"\n[[ "$*" != *ai_agent-ready* ]]\n' >"${repo}/script/local/run/compose.sh"
-  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+@test "just run asks for a build when the container does not become ready" {
+  printf '#!/bin/bash\nprintf "[%%s]" "$1" >>"${CALLS}"\n[[ "$*" != *ai_agent-ready* ]] || exit "${READY_STATUS}"\n' >"${repo}/script/local/run/compose.sh"
+  READY_STATUS=124 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
+  assert_output ""
+  [[ "${stderr}" == *"just docker build"*"just docker stop"* ]]
   assert_equal "$(cat "${CALLS}")" "[down][up][exec][exec]"
+  READY_STATUS=0 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_equal "${stderr}" ""
 }
 
 @test "just run asks for a build when the image is missing" {

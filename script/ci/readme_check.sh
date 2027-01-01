@@ -29,6 +29,9 @@ while read -r command; do
   grep -Eq "^\| \`${command}[ \`]" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
 done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
 
+same="$(find test/bats/smoke .base/dist/test/bats/smoke -name '*.ba*' -printf '%f\n' | sort | uniq -d)"
+[[ -z "${same}" ]] || fail "test/bats/smoke: these files replace base's tests of the same name: ${same}"
+
 mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
 [[ "${#block[@]}" == 12 ]] || fail "README.md: expected 12 bash blocks, found ${#block[@]}"
 

@@ -30,6 +30,8 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 3. Make a new clone and follow the [Quick start](https://github.com/ycpss91255-lab/ai_agent#quick-start). Use `just setup workspace DIR` for the directory that `WS_PATH` named.
 4. Copy what you still need from the old data directory by hand.
 
+After an update of the checkout, also between release candidates, run `just docker build`, then `just docker stop`. With an older image, `just run` waits 5 seconds when it starts the container, and says so.
+
 | v2.0.0 | v3.0.0 |
 | --- | --- |
 | `./build.sh` | `just docker build` |
