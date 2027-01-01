@@ -127,6 +127,7 @@ just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && 
 [[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
 cp script/ci/fake_model.mjs "${HOME}/projects/"
+just run shell -s -- fake_model.mjs <script/ci/three_clis.sh || fail "concurrent CLIs did not commit in their own worktrees"
 echo "be brief" | tee "${HOME}/.codex/AGENTS.md" >"${HOME}/.claude/CLAUDE.md"
 provider='model_providers.fake={name="fake",base_url="http://127.0.0.1:8123/v1",wire_api="responses"}'
 talk() {
