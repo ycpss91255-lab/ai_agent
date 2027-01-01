@@ -13,14 +13,27 @@ git init -q main
 git -C main config user.name fixture
 git -C main config user.email fixture.invalid
 git -C main commit -qm initial --allow-empty
-node "${model}" --worktrees &
+node "${model}" --worktrees >port &
 server=$!
 for i in {1..100}; do
-  if curl -fsS http://127.0.0.1:8123/ >/dev/null 2>&1; then break; fi
+  [[ ! -s port ]] || break
   sleep 0.1
 done
-kill -0 "${server}"
-provider='model_providers.fake={name="fake",base_url="http://127.0.0.1:8123/v1",wire_api="responses"}'
+[[ -s port ]]
+url="http://localhost:$(cat port)"
+provider='model_providers.fake={name="fake",base_url="'"${url}"'/v1",wire_api="responses"}'
+cat >main/.git/hooks/pre-commit <<'HOOK'
+#!/bin/bash
+group="$(git branch --show-current)"
+touch "../ready-${group}"
+for i in {1..200}; do
+  ready=(../ready-"${group%-*}"-*)
+  if (( ${#ready[@]} == 3 )); then exit 0; fi
+  sleep 0.1
+done
+exit 1
+HOOK
+chmod +x main/.git/hooks/pre-commit
 for cli in claude codex; do
   pids=()
   for n in 1 2 3; do
@@ -29,7 +42,7 @@ for cli in claude codex; do
     (
       cd "${branch}"
       if [[ "${cli}" == claude ]]; then
-        ANTHROPIC_API_KEY=fake ANTHROPIC_BASE_URL=http://127.0.0.1:8123 timeout 60 claude -p --allowedTools Bash -- "fixture ${branch}"
+        ANTHROPIC_API_KEY=fake ANTHROPIC_BASE_URL=${url} timeout 60 claude -p --allowedTools Bash -- "fixture ${branch}"
       else
         timeout 60 codex exec -s danger-full-access -c model=fake -c model_provider=fake -c "${provider}" "fixture ${branch}"
       fi

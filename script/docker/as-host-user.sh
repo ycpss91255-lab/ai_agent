@@ -11,12 +11,19 @@ if [[ -n "${TERM:-}" && ( "${TERM}" == */* || ! ( -e "/lib/terminfo/${TERM:0:1}/
   export TERM=xterm-256color
 fi
 read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
-seed='copy() { [ ! -e "$2" ] && [ -s "$1" ] && install -m 0600 "$1" "$2"; }
-  if ! mountpoint -q "${HOME}"; then
-    copy "${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}" "${HOME}/.claude.json"
-    if copy "${HOST_GITCONFIG:-/run/host-claude/gitconfig}" "${HOME}/.gitconfig"; then
-      sed -i "s#!.*gh auth git-credential#!/usr/bin/gh auth git-credential#" "${HOME}/.gitconfig"
+seed='copy() (
+    [ ! -e "$2" ] && [ -s "$1" ] || exit 0
+    tmp="$(mktemp "$2.XXXXXXXX")" || exit 1
+    trap "rm -f -- \"\$tmp\"" EXIT
+    install -m 0600 "$1" "$tmp" || exit 1
+    if [ "$2" = "${HOME}/.gitconfig" ]; then
+      sed -i "s#!.*gh auth git-credential#!/usr/bin/gh auth git-credential#" "$tmp" || exit 1
     fi
+    ln -T -- "$tmp" "$2" 2>/dev/null || [ -e "$2" ]
+  )
+  if ! mountpoint -q "${HOME}"; then
+    copy "${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}" "${HOME}/.claude.json" || exit 1
+    copy "${HOST_GITCONFIG:-/run/host-claude/gitconfig}" "${HOME}/.gitconfig" || exit 1
   fi
   seed-claude-json
   exec "$@"'
