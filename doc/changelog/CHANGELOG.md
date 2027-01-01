@@ -67,6 +67,7 @@ Save any inner Docker data you need before removing containers. Enabling `docker
 
 ### Fixed
 
+- Empty `DOCKER_HOST` values keep the inner Docker data mount. A nonempty value in the container reports the skipped mount on stderr (#137).
 - With separate memory, the pre-run hook leaves the host home untouched unless it needs mount points for the whole home. Explicitly shared Claude sessions still use the host session directory (#135).
 - Concurrent starts copy initial settings atomically and serialize rootless ownership changes. Containers started by `just run` and `just in` now respond to the stop signal. See the [three-worktree tests and authentication limits](../test/TEST.md#concurrent-clis) (#138).
 - Error messages from commands in the container were lost without a terminal (#96). `just` no longer keeps logs of `build` and `stop` in `log/` until base fixes this.

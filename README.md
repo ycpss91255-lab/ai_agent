@@ -185,6 +185,7 @@ With the home directory:
 By default the inner Docker loses its data when the container is removed. To keep it, choose an existing local directory with `just setup docker-data DIR`, then run `just docker stop`. The next `just run shell` mounts `DIR/ai-agent-default` at `/var/lib/docker`. For a profile use `just in NAME docker-data DIR` and `just in NAME stop`. Its directory is `DIR/ai-agent-profile-NAME`.
 
 - Use a private directory on a filesystem that supports `overlay2`, such as ext4. Avoid network storage. Startup fails if the overlay or read-only BuildKit mount fails or another instance holds the lock. Use separate directories for rootful and rootless Docker. If the container has `DOCKER_HOST`, it skips this mount.
+- **Use a different `DIR` for each checkout. Two checkouts that select the same `DIR` share Docker data. Running `clean` in either checkout deletes the images and volumes of both.**
 - `just setup docker-data` shows the selection. `just setup docker-data off` disables it after the next stop and keeps the files. Existing images are never migrated.
 - To **delete all inner Docker data**, including volumes and files owned by root or subordinate UIDs, stop the container and run `just setup docker-data clean DIR` or `just in NAME docker-data clean DIR` before disabling the setting or removing the image. This empties only the selected subdirectory and keeps its marker.
 

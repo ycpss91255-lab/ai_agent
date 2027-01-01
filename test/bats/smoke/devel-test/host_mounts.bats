@@ -416,3 +416,40 @@ docker_data() {
   assert_output --partial nfs4
   assert_output --partial overlay2
 }
+
+@test "an empty Docker host keeps the Docker data mount" {
+  docker_data "${HOME}"
+  printf '      DOCKER_HOST: ""\n' >"${repo}/compose.yaml"
+  run mounts
+  assert_success
+  assert_line "${HOME}/ai-agent-default /var/lib/docker"
+}
+
+@test "an external Docker host explains the skipped mount on stderr" {
+  docker_data "${HOME}"
+  printf '      DOCKER_HOST: unix:///run/host.sock\n' >"${repo}/compose.yaml"
+  run --separate-stderr bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  assert_output ""
+  assert_equal "${#stderr_lines[@]}" 1
+  [[ "${stderr}" == *DOCKER_HOST*docker-data* ]]
+}
+
+@test "clean rejects an unselected parent and a symlink before calling Docker" {
+  mkdir "${HOME}/other" "${HOME}/bin"
+  printf '#!/bin/sh\ntouch "$HOME/called"\n' >"${HOME}/bin/docker"
+  chmod +x "${HOME}/bin/docker"
+  PATH="${HOME}/bin:${PATH}"
+  docker_data "${HOME}/other"
+  touch "${HOME}/other/ai-agent-default/keep"
+  docker_data "${HOME}"
+  run docker_data clean "${HOME}/other"
+  assert_failure
+  assert [ -f "${HOME}/other/ai-agent-default/keep" ]
+  mv "${HOME}/ai-agent-default" "${HOME}/saved"
+  ln -s other/ai-agent-default "${HOME}/ai-agent-default"
+  run docker_data clean "${HOME}"
+  assert_failure
+  assert [ -f "${HOME}/other/ai-agent-default/keep" ]
+  assert [ ! -e "${HOME}/called" ]
+}

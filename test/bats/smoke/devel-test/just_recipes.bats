@@ -420,3 +420,24 @@ STUB
   assert_output --partial "usage: just setup herdr on|off"
   assert [ ! -e "${repo}/data/herdr" ]
 }
+
+@test "just run waits for docker-data and reports startup failure without starting the CLI" {
+  cat >"${repo}/script/local/run/host_mounts.sh" <<'STUB'
+#!/bin/bash
+echo '"/usr/local/bin/docker-data"' >compose.host.yaml
+STUB
+  cat >"${repo}/script/local/run/compose.sh" <<'STUB'
+#!/bin/bash
+echo "$*" >>"${CALLS}"
+if [[ "$*" == *ai-agent-docker-ready* ]]; then exit 124; fi
+if [[ "$1" == logs ]]; then echo "overlay2 cannot mount on overlayfs"; fi
+STUB
+  run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_failure
+  assert_output ""
+  [[ "${stderr}" == *"overlay2 cannot mount on overlayfs"* ]]
+  run cat "${CALLS}"
+  assert_line --partial ai-agent-docker-ready
+  assert_equal "$(tail -1 "${CALLS}")" down
+  refute_output --partial claude
+}

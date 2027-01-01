@@ -1,6 +1,6 @@
 # TEST.md
 
-**226 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**231 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -136,6 +136,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `the inner dockerd keeps its default runtime under rootful Docker` | Entrypoint |
 | `pid files left by a previous start are removed before dockerd starts` | `docker restart`; dockerd and its containerd |
 | `the pid file of a running dockerd is kept` | |
+| `docker-data refuses a ready daemon using the wrong driver` | Simulated vfs daemon |
 
 ## test/bats/smoke/devel-test/container_start.bats
 
@@ -233,6 +234,9 @@ Runs in both `devel-test` and `runtime-test`.
 | `docker-data refuses an unrelated directory or a lost marker` | Protect existing files |
 | `docker-data distinguishes the container Docker host from the outer socket` | Rootless host and external daemon |
 | `docker-data rejects a network filesystem before starting Docker` | Simulated NFS |
+| `an empty Docker host keeps the Docker data mount` | Empty Compose string |
+| `an external Docker host explains the skipped mount on stderr` | One line on stderr |
+| `clean rejects an unselected parent and a symlink before calling Docker` | No cleanup container starts |
 
 ## test/bats/smoke/devel-test/gh_login.bats
 
@@ -305,6 +309,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
 | `just setup sessions turns messages between sessions on and off` | Wrong argument changes nothing |
 | `just setup herdr turns herdr on and off` | Wrong argument changes nothing |
+| `just run waits for docker-data and reports startup failure without starting the CLI` | Timeout, logs and teardown |
 
 ## test/bats/smoke/devel-test/just_mount.bats
 
@@ -318,7 +323,7 @@ Runs in both `devel-test` and `runtime-test`.
 
 ## script/ci/docker_data_check.sh
 
-Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built checkout. Choose a local directory that supports overlay2. It checks the mount and driver, a refused cleanup while in use, the image and BuildKit cache after recreation, ownership after cleanup, and exit on the stop signal. On storage known to reject overlay2 or BuildKit read-only mounts, use `bash script/ci/docker_data_check.sh DIR unsupported` to check that startup fails.
+The `readme` job runs this script after building the image, then repeats it with `unsupported`. Inside the disposable container a tmpfs-backed OverlayFS covers the data directory. The nested overlay mount must fail, the error must identify the mount failure and the container must be removed. It checks that cleanup preserves files under an unselected parent, with missing or invalid markers, behind symlinks, on other filesystems and in locked or unmounted directories. Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built checkout. Choose a local directory that supports overlay2. It checks the mount and driver, a refused cleanup while in use, the image and BuildKit cache after recreation, ownership after cleanup, and exit on the stop signal. On storage known to reject overlay2 or BuildKit read-only mounts, use `bash script/ci/docker_data_check.sh DIR unsupported` to check that startup fails.
 
 ## test/bats/smoke/devel-test/one_directory.bats
 

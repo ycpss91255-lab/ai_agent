@@ -82,3 +82,19 @@ source_entrypoint() {
   assert_success
   refute_output --partial "docker.pid"
 }
+
+@test "docker-data refuses a ready daemon using the wrong driver" {
+  echo "0 0 4294967295" >"${AS_HOST_USER_UID_MAP}"
+  cat >"${BATS_TEST_TMPDIR}/bin/sudo" <<'STUB'
+#!/bin/sh
+if [ "$1" = /usr/local/bin/docker-data ]; then sleep 1; fi
+if [ "$1" = touch ]; then echo ready; fi
+STUB
+  printf '#!/bin/sh\necho "vfs /var/lib/docker"\n' >"${BATS_TEST_TMPDIR}/bin/docker"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/"*
+  unset DOCKER_HOST
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run bash -euo pipefail -c 'source /entrypoint.sh /usr/local/bin/docker-data ai-agent-default'
+  assert_failure
+  assert_output --partial "expected overlay2 /var/lib/docker, got vfs /var/lib/docker"
+  refute_output --partial ready
+}
