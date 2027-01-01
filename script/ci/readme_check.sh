@@ -195,10 +195,25 @@ just docker stop
 [[ "$(cat "${HOME}/.codex/auth.json")" == host-login ]] || fail "host mode changes the host's login"
 just setup mode container
 diff "/tmp/conf.$$" setup.local.toml || fail "just setup mode container does not restore the settings"
+for before in none codex; do
+  rm setup.local.toml
+  if [[ "${before}" == codex ]]; then ./script/setup.sh set --local volumes.mount_4 "${HOME}/extra:/home/\${USER_NAME}/.codex"; cp setup.local.toml "/tmp/own.$$"; fi
+  echo >data/login/enabled
+  just setup mode host
+  just setup mode container
+  if [[ "${before}" == none ]]; then
+    [[ ! -e setup.local.toml ]] || fail "just setup mode container leaves settings behind"
+    touch setup.local.toml
+  else
+    diff "/tmp/own.$$" setup.local.toml || fail "just setup mode container does not restore the user's own mounts"
+  fi
+done
+cp "/tmp/conf.$$" setup.local.toml
+./script/setup.sh apply
 [[ "$(just run shell -c 'docker run --rm hello-world; mountpoint "${HOME}"' 2>/dev/null </dev/null)" == *'Hello from Docker'*'is not a mountpoint'* ]] || fail "just setup mode container does not restore the original mode"
 just docker stop
 kill "${server}"
-rm "/tmp/firewall.$$" "/tmp/mode.$$" "/tmp/conf.$$"
+rm "/tmp/firewall.$$" "/tmp/mode.$$" "/tmp/conf.$$" "/tmp/own.$$"
 rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
 just setup memory shared
 echo host >"${HOME}/.codex/host-mark"
