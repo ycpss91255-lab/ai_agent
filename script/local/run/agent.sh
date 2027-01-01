@@ -20,7 +20,7 @@ running() {
 update_settings() {
   if [[ -z "${AI_AGENT_PROFILE:-}" ]]; then
     [[ -f .env.generated ]] || ./script/setup.sh apply >&2
-  elif [[ ! "${state}/.env.generated" -nt "${state}/setup.local.toml" || ! "${state}/.env.generated" -nt setup.toml ]]; then
+  elif [[ "${state}/setup.local.toml" -nt "${state}/.env.generated" || setup.toml -nt "${state}/.env.generated" ]]; then
     ./script/setup.sh apply --local-conf "${state}/setup.local.toml" -o "${state}" >&2
   fi
 }

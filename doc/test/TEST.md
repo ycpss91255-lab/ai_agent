@@ -1,6 +1,6 @@
 # TEST.md
 
-**99 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**100 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -123,6 +123,7 @@
 | `just in enters the running container of the profile` | Host variables do not change the target |
 | `just in applies edited settings before it starts the container` | Only when the settings changed |
 | `just run uses the checkout's own compose project` | Host variables do not change the target |
+| `just in does not generate the settings again when nothing is newer` | Same time stamp |
 | `just in asks for a build when the image is missing` | Image is shared |
 | `just in stop removes only the profile's container` | Others keep running |
 | `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
