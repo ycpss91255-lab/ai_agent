@@ -39,6 +39,9 @@ cleanup() {
   if [[ -f "${HOME}/ai_agent/.env.generated" ]]; then
     (
       cd "${HOME}/ai_agent"
+      for conf in data/profile/*/setup.local.toml; do
+        [[ ! -e "${conf}" ]] || just in "$(basename "$(dirname "${conf}")")" stop
+      done
       just docker stop
       image="$(sed -n 's/^IMAGE_NAME=//p' .env.generated)"
       [[ "${image}" != ai_agent-* ]] || docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${image}:devel"
@@ -124,7 +127,7 @@ grep -Fxq "${HOME}/projects/work_ws" "${HOME}/profile.log" || fail "a profile do
 if grep -q host-mark "${HOME}/profile.log"; then fail "a separate profile uses the host's logins"; fi
 [[ "$(stat -c %u "${HOME}/projects/work_ws/made")" == "$(id -u)" ]] || fail "a profile writes files as another user"
 just run shell -c true
-[[ "$(just in abc shell -c 'pwd; ls "${HOME}/.codex/host-mark"' 2>/dev/null)" == "${HOME}/projects/abc_ws"$'\n'"${HOME}/.codex/host-mark" ]] || fail "a shared profile does not use its workspace and the host's files"
+[[ "$(just in abc shell -c '[ -e "${HOME}/.codex/host-mark" ] && pwd' 2>/dev/null)" == "${HOME}/projects/abc_ws" ]] || fail "a shared profile does not use its workspace and the host's files"
 just in abc stop
 [[ -n "$(docker ps -q --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")" ]] || fail "stopping a profile stops the default container"
 run_block 5
