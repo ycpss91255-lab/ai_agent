@@ -1,6 +1,6 @@
 # TEST.md
 
-**130 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**131 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -89,6 +89,7 @@
 | Test | Description |
 |------|-------------|
 | `everything but the logins is linked to the host` | Writes reach the host |
+| `settings, memory and history the host does not have yet are created there` | New host |
 | `only the mounted CLIs are linked` | Per-CLI choice |
 | `linking again adds new entries, drops stale ones and keeps the container's files` | Nothing is overwritten |
 | `a directory shared with the host is left alone` | Only the chosen CLIs |

@@ -16,12 +16,10 @@ links() { (cd "${HOME}" && find . -type l | LC_ALL=C sort); }
   run link-host-login
   assert_success
   run links
-  assert_output "./.claude/projects
-./.claude/settings.json
-./.codex/config.toml
-./.codex/state.sqlite
-./.gemini/GEMINI.md
-./.gemini/antigravity-cli/settings.json"
+  for entry in .claude/projects .claude/settings.json .codex/config.toml .codex/state.sqlite .gemini/GEMINI.md .gemini/antigravity-cli/settings.json; do
+    assert_line "./${entry}"
+  done
+  refute_output --regexp '(\.credentials\.json|auth\.(json|lock).*|oauth-token|-wal|-shm|\./\.gemini/antigravity-cli)($|[[:space:]])'
   echo '{"a":1}' >"${HOME}/.claude/settings.json"
   assert_equal "$(cat "${HOST_HOME}/.claude/settings.json")" '{"a":1}'
 }
@@ -47,7 +45,29 @@ links() { (cd "${HOME}" && find . -type l | LC_ALL=C sort); }
   assert [ ! -L "${HOME}/.claude/plans" ]
   assert_equal "$(ls -A "${HOME}/.claude/plans")" ""
   assert [ -L "${HOME}/.claude/skills" ]
-  assert [ ! -L "${HOME}/.codex/config.toml" ]
+  echo 'model = "x"' >"${HOME}/.codex/config.toml"
+  assert_equal "$(cat "${HOST_HOME}/.codex/config.toml")" 'model = "x"'
+  rm -r "${HOST_HOME}/.claude/plans" "${HOST_HOME}/.codex/state.sqlite"
+  run link-host-login
+  assert [ ! -L "${HOME}/.codex/state.sqlite" ]
+}
+
+@test "settings, memory and history the host does not have yet are created there" {
+  rm -r "${HOST_HOME}"/{.claude,.codex,.gemini}
+  mkdir "${HOST_HOME}"/{.claude,.codex,.gemini}
+  for _ in 1 2; do
+    run link-host-login
+    assert_success
+  done
+  assert_equal "$(find "${HOST_HOME}" -type f)" ""
+  for file in .claude/{settings.json,CLAUDE.md,history.jsonl,projects/a} .codex/{config.toml,AGENTS.md,history.jsonl,sessions/a} \
+    .gemini/{GEMINI.md,antigravity-cli/settings.json,antigravity-cli/history.jsonl,antigravity-cli/conversations/a}; do
+    echo new >"${HOME}/${file}"
+    assert_equal "$(cat "${HOST_HOME}/${file}")" "new"
+  done
+  assert_equal "$(stat -c %a "${HOST_HOME}/.claude/projects")" "700"
+  echo own >"${HOME}/.codex/auth.json"
+  assert [ ! -e "${HOST_HOME}/.codex/auth.json" ]
 }
 
 @test "the host's claude.json is copied once and without its account" {
@@ -76,8 +96,6 @@ links() { (cd "${HOME}" && find . -type l | LC_ALL=C sort); }
   rm -r "${HOST_HOME}"/.gemini/antigravity-cli "${HOST_HOME}"/.codex/*
   run link-host-login
   assert_success
-  assert_equal "$(ls -A "${HOME}/.codex")" ""
-  mkdir -p "${HOME}/.gemini/antigravity-cli" "${HOST_HOME}/.gemini/antigravity-cli"
   echo own >"${HOME}/.gemini/antigravity-cli/antigravity-oauth-token"
   touch "${HOST_HOME}"/.gemini/antigravity-cli/{settings.json,antigravity-oauth-token} "${HOST_HOME}/.codex/config.toml"
   run link-host-login
