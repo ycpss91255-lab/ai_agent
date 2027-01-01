@@ -44,7 +44,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
 - `just setup memory login` keeps only the logins apart, for another account with the host's memory, settings and history (#120).
-- `just setup mount DIR` mounts another directory of the host, and `just setup home` the whole home directory (#115).
+- `just setup mount DIR` mounts another directory of the host, and `just setup home` the whole home directory (#115). The container does not start if a mount would create a directory on the host; the message gives the command that helps.
 - `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).

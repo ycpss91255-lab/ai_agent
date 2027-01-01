@@ -12,7 +12,7 @@ if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
 fi
 user="$(sed -n 's/^USER_NAME=//p' "${state}/.env.generated")"
 home="/home/${user}"
-declare -A mounts=() sources=()
+declare -A mounts=() sources=() chosen=()
 targets=()
 add() {
   local path json=()
@@ -37,6 +37,7 @@ while IFS=$'\t' read -r mode source target; do
     echo "just run: the mounted directory ${source} does not exist; remove it with '${setup} mount $(printf '%q' "${source}") off'" >&2
     exit 1
   fi
+  chosen["${target}"]=1
   if [[ "${mode}" == ro ]]; then add "${source}" "${target}" ro; else add "${source}" "${target}"; fi
 done < <(cat "${root}/mounts" 2>/dev/null || true)
 environment=()
@@ -95,13 +96,15 @@ while IFS= read -r mount; do
   [[ -z "${override}" ]] || volumes+=("${mount}")
 done < <(sed -n '/^  devel:$/,/^$/{/^    volumes:$/,/^    [a-z]/s/^      - //p}' "${state}/compose.yaml" 2>/dev/null || true)
 
-declare -A mounted=()
+declare -A mounted=() origin=()
 on_host() {
   local path="$1"
   below=""
   host=""
+  cover=""
   while [[ -n "${path}" ]]; do
     if [[ -n "${mounted["${path}"]+set}" ]]; then
+      cover="${origin["${path}"]}"
       host="${mounted["${path}"]:+${mounted["${path}"]}${below}}"
       return
     fi
@@ -133,10 +136,18 @@ follow() {
 }
 while IFS=$'\t' read -r _ target; do
   if ! follow "${target}"; then
-    echo "just run: ${missing} does not exist, and mounting ${target} would create it on the host; create it first, or remove the mount" >&2
+    hint="create it with 'mkdir -p $(printf '%q' "${missing}")'"
+    for choice in "${target}" "${cover}"; do
+      if [[ -n "${choice}" && -n "${chosen["${choice}"]:-}" ]]; then
+        hint+=", or remove the mount with '${setup} mount $(printf '%q' "${choice}") off'"
+        break
+      fi
+    done
+    echo "just run: ${missing} does not exist, and mounting ${target} would create it on the host; ${hint}" >&2
     exit 1
   fi
   mounted["${reached}"]="${sources["${target}"]}"
+  origin["${reached}"]="${target}"
 done < <(for target in "${!sources[@]}"; do slashes="${target//[^\/]/}"; printf '%s\t%s\n' "${#slashes}" "${target}"; done | LC_ALL=C sort -n)
 for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
 IFS=,
