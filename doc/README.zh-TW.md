@@ -164,6 +164,7 @@ just docker stop
 ```
 
 - 之後 agent 使用 checkout 中 Git 忽略的 `data/memory/`。請從容器重新登入。
+- 預設啟動容器時不會在主機家目錄建立 agent 與 GitHub CLI 的目錄。若啟用 `just setup sessions on`，啟動時仍會視需要建立 `~/.claude/sessions`。
 - 不會複製主機的記憶、設定或登入，包含 GitHub 的登入。agent 需要時，在 `just run shell` 中執行 `gh auth login`。狀態列使用預設設定。仍會帶入 ssh-agent。這不是沙箱：agent 仍可使用工作區的所有檔案。
 - 執行 `just setup memory shared`，再執行 `just docker stop`，就會切回共用。兩個指令都不會刪除檔案。
 

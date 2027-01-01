@@ -164,6 +164,7 @@ just docker stop
 ```
 
 - その後、agent は checkout 内の、Git が無視する `data/memory/` を使います。コンテナからログインし直してください。
+- デフォルトでは、コンテナの起動時にホストのホームディレクトリに agent や GitHub CLI のディレクトリを作成しません。`just setup sessions on` を有効にすると、起動時に必要に応じて `~/.claude/sessions` を作成します。
 - GitHub のログインを含め、ホストのメモリ、設定、ログインはコピーされません。agent に必要な場合は、`just run shell` で `gh auth login` を実行します。ステータスラインは既定の設定を使います。ssh-agent は引き続き渡されます。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
 - `just setup memory shared` と `just docker stop` を実行すると、共有に戻ります。どちらのコマンドもファイルを削除しません。
 
