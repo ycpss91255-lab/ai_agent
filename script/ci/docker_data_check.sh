@@ -10,6 +10,21 @@ fi
 parent="$(mktemp -d "${1:?choose a local directory}/docker-data.XXXXXXXX")"
 dir="${parent}/ai-agent-default"
 just setup docker-data "${parent}"
+if [[ "${2:-}" == unsupported ]]; then
+  status=0
+  output="$(just run shell -c true 2>&1)" || status=$?
+  if (( status == 0 )); then
+    echo "Docker started on unsupported storage" >&2
+    just docker stop
+    just setup docker-data clean "${parent}"
+  fi
+  just setup docker-data off
+  (( status != 0 ))
+  grep -E 'overlay2|BuildKit' <<<"${output}"
+  rm -- "${dir}/.ai-agent-docker"
+  rmdir -- "${dir}" "${parent}"
+  exit
+fi
 just run shell -c 'docker info --format "{{.Driver}} {{.DockerRootDir}}"' | grep -Fx 'overlay2 /var/lib/docker'
 ./script/local/run/compose.sh exec -T -u root devel test -f /var/lib/docker/.ai-agent-docker
 build='set -e
