@@ -59,26 +59,6 @@ agent() { python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys
   assert [ ! -e "${repo}/compose.host.yaml" ]
 }
 
-@test "a separate login gets its own directory over the host's" {
-  mkdir -p "${repo}/data/login"
-  printf 'claude\nagy\n' >"${repo}/data/login/enabled"
-  run mounts
-  assert_success
-  assert_output "${HOME}/.claude /run/host-home/.claude
-${HOME}/.codex /run/host-home/.codex
-${HOME}/.gemini /run/host-home/.gemini
-${HOME}/.agents /run/host-home/.agents
-${repo}/data/login/claude /home/me/.claude
-${repo}/data/login/gemini /home/me/.gemini"
-  assert_equal "$(stat -c %a "${repo}/data/login/claude")" "700"
-  run jq -r .services.devel.environment.CLAUDE_CONFIG_DIR "${repo}/compose.host.yaml"
-  assert_output "/home/me/.claude"
-  echo codex >"${repo}/data/login/enabled"
-  run mounts
-  run jq -r .services.devel.environment.CLAUDE_CONFIG_DIR "${repo}/compose.host.yaml"
-  assert_output "null"
-}
-
 @test "the chosen directories are mounted, read-only if asked" {
   mkdir -p "${repo}/data" "${BATS_TEST_TMPDIR}/a b" "${HOME}/.config/ccstatusline"
   printf '%s\t%s\t%s\n' rw "${BATS_TEST_TMPDIR}/a b" "/x/a b" ro "${HOME}/.config/ccstatusline" /home/me/.config/ccstatusline >"${repo}/data/mounts"
@@ -131,11 +111,11 @@ host_volumes() { sed 's/"volumes": !override /"volumes": /' "${repo}/compose.hos
   run bash "${repo}/script/local/run/host_mounts.sh"
   assert_success
   assert grep -Fq '"volumes": !override [' "${repo}/compose.host.yaml"
-  assert_equal "$(host_volumes '[.services.devel.volumes[] | if type == "string" then . else .target end]')" \
-    '["${WS_PATH}:${WS_PATH}","${HOME}/.claude:/home/${USER_NAME}/.claude","./data/host-claude:/run/host-claude:ro","/home/me","/run/host-home/.claude","/run/host-home/.codex","/run/host-home/.gemini","/run/host-home/.agents","/home/me/.codex"]'
+  assert_equal "$(host_volumes '[.services.devel.volumes[] | if type == "string" then . else .target end | select(startswith("/home/me/.codex/") | not)]')" \
+    '["${WS_PATH}:${WS_PATH}","${HOME}/.claude:/home/${USER_NAME}/.claude","./data/host-claude:/run/host-claude:ro","/home/me","/run/host-home/.codex","/home/me/.codex"]'
   assert_equal "$(host_volumes .services.devel.working_dir)" '"${WS_PATH}"'
   assert_equal "$(host_volumes .services.devel.environment.DOCKER_CONFIG)" '"/tmp/.docker"'
-  assert_equal "$(cd "${HOME}" && find . | LC_ALL=C sort)" "${before}"
+  assert_equal "$(cd "${HOME}" && find . -not -path './.codex/*' | LC_ALL=C sort)" "${before}"
 }
 
 @test "git finds the image's gh when the home is mounted" {

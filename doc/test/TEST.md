@@ -1,6 +1,6 @@
 # TEST.md
 
-**150 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**146 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -87,22 +87,19 @@
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
 | `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
 
-## test/bats/smoke/devel-test/link_host_login.bats
+## test/bats/smoke/devel-test/host_login.bats
 
 | Test | Description |
 |------|-------------|
-| `everything but the logins is linked to the host` | Writes reach the host |
+| `the host's directories are mounted at their own path over a directory with the login` | Paths that the CLIs record stay valid on the host |
+| `nothing but the logins is left out` | Organization settings and MCP logins too |
+| `every Codex database is the host's, whatever its name` | `CODEX_SQLITE_HOME` |
 | `settings, memory and history the host does not have yet are created there` | New host |
-| `only the mounted CLIs are linked` | Per-CLI choice |
-| `linking again adds new entries, drops stale ones and keeps the container's files` | Nothing is overwritten |
-| `a directory shared with the host is left alone` | Only the chosen CLIs |
-| `an empty host directory is filled in later` | New CLI on the host |
-| `files that belong to an account stay apart` | Organization settings, MCP logins |
-| `the host's symbolic links work in the container` | Skills, dotfiles |
-| `CLIs that start at the same time link the same entries and leave nothing else` | Race |
-| `a claude.json that cannot be read stops nothing and leaves nothing` | Bad JSON |
-| `the host's claude.json is copied once and without its account` | No mixed accounts |
-| `every command in the container sees the linked entries` | `as-host-user` |
+| `a symbolic link of the host stays the same link` | Skills, dotfiles |
+| `starting again follows the host and keeps the container's files` | Nothing is overwritten |
+| `an entry that both sides have is reported and not hidden` | Message with the directory |
+| `the host's claude.json is copied once and without its account` | No mixed accounts, race, bad JSON |
+| `codex archive runs where a rename between the host's directories works` | `with-host-codex` |
 
 ## test/bats/smoke/devel-test/runc_rootless.bats
 
@@ -142,7 +139,6 @@
 | `the host's ssh-agent is mounted at the same path` | `SSH_AUTH_SOCK` |
 | `the host's ccstatusline settings are mounted unless the memory is separate` | Status line |
 | `a profile gets its own list of mounts` | Separate profile |
-| `a separate login gets its own directory over the host's` | `data/login/` |
 | `the chosen directories are mounted, read-only if asked` | `just setup mount` |
 | `a chosen directory that is gone stops the start and is not created` | Host side |
 | `the whole home is mounted under the agent directories and without ~/work` | `just setup home` |

@@ -18,7 +18,7 @@ seed='copy() { [ ! -e "$2" ] && [ -s "$1" ] && install -m 0600 "$1" "$2"; }
       sed -i "s#!.*gh auth git-credential#!/usr/bin/gh auth git-credential#" "${HOME}/.gitconfig"
     fi
   fi
-  link-host-login
+  seed-claude-json
   exec "$@"'
 if [[ "${EUID}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
   exec "$@"
