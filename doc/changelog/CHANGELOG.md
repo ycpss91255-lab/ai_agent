@@ -30,6 +30,8 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 3. Make a new clone and follow the [Quick start](https://github.com/ycpss91255-lab/ai_agent#quick-start). Use `just setup workspace DIR` for the directory that `WS_PATH` named.
 4. Copy what you still need from the old data directory by hand.
 
+After an update of the checkout, also between release candidates, run `just docker build`, then `just docker stop`. With an older image, `just run` waits 5 seconds when it starts the container, and says so.
+
 | v2.0.0 | v3.0.0 |
 | --- | --- |
 | `./build.sh` | `just docker build` |
@@ -44,8 +46,11 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
 - `just setup memory login` keeps only the logins apart, for another account with the host's memory, settings and history (#120).
-- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
+- `just setup mount DIR` mounts another directory of the host, and `just setup home` the whole home directory (#115). The container does not start if a mount would create a directory on the host; the message gives the command that helps.
+- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105). `just run` tells when the host keeps that login in its keyring, which the container cannot read (#118).
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
+- `just setup herdr on` lets the agents in the container use the host's herdr, and herdr lists them as agents (#122). Off by default: it gives the container control of the host's panes.
+- `just setup sessions on` lets Claude Code sessions in the containers and on the host list and message each other (#124). Off by default.
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).
@@ -53,11 +58,13 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 ### Changed
 
 - The CLIs are pinned to exact versions and do not update themselves.
+- The image no longer keeps npm's download cache, so it is about 0.7 GB smaller. The Dockerfile also has a `runtime` stage without build tools; the commands still use `devel` (#114).
 
 ### Fixed
 
 - Error messages from commands in the container were lost without a terminal (#96). `just` no longer keeps logs of `build` and `stop` in `log/` until base fixes this.
 - Codex in the container replaced the state of the host's Codex daemon. It no longer starts the daemon by itself, and no longer offers an update that the next container would lose (#99).
+- Claude Code sessions in two containers could overwrite each other in the shared session list, because their pids were the same (#124).
 - The container uses the host's terminal type and colours (#116).
 - The Codex sandbox could not start on hosts whose AppArmor limits user namespaces (#119).
 - `just run` stops when the chosen workspace does not exist, instead of creating an empty directory (#117).

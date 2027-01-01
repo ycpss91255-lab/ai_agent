@@ -20,8 +20,11 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - [Log in](#log-in)
 - [Daily use](#daily-use)
 - [What is shared with the host](#what-is-shared-with-the-host)
+- [Mount more directories](#mount-more-directories)
 - [Separate memory and logins](#separate-memory-and-logins)
 - [Several workspaces](#several-workspaces)
+- [herdr](#herdr)
+- [Messages between sessions](#messages-between-sessions)
 - [Configuration](#configuration)
 - [Rootless Docker](#rootless-docker)
 - [Update the CLIs](#update-the-clis)
@@ -112,7 +115,7 @@ These are the commands you need:
 - Everything else is optional: [separate memory](#separate-memory-and-logins), [several workspaces](#several-workspaces) and [configuration](#configuration).
 - To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
 - Exit a CLI or shell before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
-- In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
+- In a [herdr](https://herdr.dev) pane, use the same `just run` commands. To let the agents use herdr too, see [herdr](#herdr).
 
 ## What is shared with the host
 
@@ -122,15 +125,34 @@ These are the commands you need:
 | The workspace | The same absolute path, and `~/work` | Read-write |
 | `~/.config/ccstatusline` | Same path under the home directory | Read-write; only if it exists |
 | The ssh-agent in `SSH_AUTH_SOCK` | Same path | Only if it is running |
+| Claude Code's session list and sockets | `~/.claude/sessions` and `$XDG_RUNTIME_DIR/cc-socks` | Read-write; the sockets only after `just setup sessions on` |
+| herdr and its socket | `/usr/local/bin/herdr`; the socket at the same path | Read-only; only after `just setup herdr on` |
 | `~/.claude.json`, `~/.gitconfig` | Same path | Copied when the container is created |
 
 - The agents look up memory, trust and history by absolute path, so the workspace keeps its host path. A CLI started in `~/work` moves there; under rootless Docker, shells do too.
 - A token refreshed in the container is refreshed for the host.
 - Changes to `~/.claude.json` and `~/.gitconfig` in the container do not reach the host.
-- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host.
-- SSH uses the host's ssh-agent, so the agents can use every key in it. Key files are not shared, and the container has its own `~/.ssh/known_hosts`. To keep the ssh-agent out, start the container with `SSH_AUTH_SOCK= just run shell`. If the host's ssh-agent was restarted or `SSH_AUTH_SOCK` changed, for example after you logged in to the host again over SSH, run `just docker stop` first.
+- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, the container cannot read it, and `just run` says so when it starts the container. Run `gh auth login --insecure-storage` on the host to share the login. The token is then stored in plain text in `~/.config/gh/hosts.yml`.
+- SSH uses the host's ssh-agent, so the agents can use every key in it. Key files are not shared unless you [mount them](#mount-more-directories), and the container has its own `~/.ssh/known_hosts`. To keep the ssh-agent out, start the container with `SSH_AUTH_SOCK= just run shell`. If the host's ssh-agent was restarted or `SSH_AUTH_SOCK` changed, for example after you logged in to the host again over SSH, run `just docker stop` first.
 - The first SSH connection to a server asks to accept its key, so it fails without a terminal; make it once in `just run shell`. Git cannot sign if `user.signingkey` is the path of a key file; use `key::<public key>` instead.
 - Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
+
+## Mount more directories
+
+To give the agents another directory of the host, name it, for example `just setup mount ~/.ssh`. To give them your whole home directory, run `just setup home`. Then run `just docker stop`. Both are off by default.
+
+- **With the home directory, the agents can read and change all your keys, passwords and personal files**, and files the host runs, such as `~/.bashrc`.
+- A directory keeps its absolute path and is read-write. For another path, or read-only, use `just setup mount DIR TARGET ro`; `TARGET` is an absolute path. Read-only prevents mistakes, but it is not a security boundary: an agent can use `sudo` in the privileged container to make the mount writable.
+- `just setup mount` lists the mounts. `just setup mount DIR off` and `just setup home off` undo them, and delete no files.
+- For a profile, use `just in NAME mount` and `just in NAME home`. A new profile starts with the directories of the checkout, but without the home directory.
+
+With the home directory:
+
+- `~/.claude.json`, `~/.gitconfig` and `~/.ssh` are the host's files, not copies, so changes reach the host. The workspace is only at its absolute path, not at `~/work`.
+- [Separate memory and logins](#separate-memory-and-logins) still work: their directories cover the host's.
+- Shells read the host's `~/.bashrc` and can use `~/.local/bin`, if its programs run in the container. `claude`, `codex` and `agy` typed in a shell are still the image's. The inner Docker does not use `~/.docker`, whose contexts and credential helpers belong to the host: `DOCKER_CONFIG` points elsewhere. `GIT_CONFIG_*` variables add the image's `gh`, because the path of `gh` in `~/.gitconfig` may not exist in the container.
+- The container cannot see the Wi-Fi name or the VPN, so `Match exec` rules in `~/.ssh/config` that check them do not apply. Add a fixed rule for the container before them, which starts with `Match host NAME exec "test -e /.dockerenv"`.
+- It needs Docker Compose 2.24.4 or newer.
 
 ## Separate memory and logins
 
@@ -174,6 +196,29 @@ just in work stop
 - The settings are in `data/profile/NAME/setup.local.toml`, which starts as a copy of `setup.local.toml`. You can edit it; the changes apply after `just in NAME stop`.
 - Run `just setup profile` again to change the directory or the memory. After `just setup slug`, run `just in NAME stop` first, then `just setup profile`.
 - To remove a profile, stop it, then delete `data/profile/NAME/`. Separate logins and memory are in there.
+
+## herdr
+
+With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout. `just setup herdr off` turns it off.
+
+> [!WARNING]
+> The agents can then open panes on the host, type into every pane and read its output. They can run any command on the host as you, outside the container. The directory of herdr's socket is mounted too; for the default session it holds herdr's settings and logs, and the sockets of all named sessions.
+
+- herdr lists `just run claude`, `just run codex` and `just run agy`, and `just in NAME` with a CLI, with their state: `working`, `blocked` when the agent waits for approval, `idle` or `done`. Use `herdr agent list`, `herdr agent get` or `herdr agent wait` in scripts.
+- herdr does not list a CLI that you start inside `just run shell`.
+- A pane that herdr opens is a shell on the host. To start an agent in the container from there, use `just run` in the checkout.
+- If the container was started outside herdr, or from another herdr session, `just run` says so and starts the CLI without herdr. Run `just docker stop`, then start it from the pane. Do the same after an update of herdr.
+- When herdr restarts, its Claude Code and Codex integrations resume the conversation on the host, not in the container. To prevent this, set `resume_agents_on_restore = false` under `[session]` in the configuration of herdr.
+
+## Messages between sessions
+
+With `just setup sessions on`, then `just docker stop`, Claude Code sessions in the container, in other containers of this checkout and on the host can list each other and send messages, also with separate memory. This applies to every profile of the checkout. `just setup sessions off` turns it off.
+
+> [!WARNING]
+> The agents in the container can then send messages to your sessions on the host, and learn their names and directories. A session on the host may act on such a message with its own permissions, outside the container.
+
+- Containers of another checkout take part once it is turned on there too.
+- The container uses the host's `XDG_RUNTIME_DIR`. If the host has none, the sockets are in `/tmp/cc-socks`.
 
 ## Configuration
 

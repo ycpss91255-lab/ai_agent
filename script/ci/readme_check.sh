@@ -29,6 +29,9 @@ while read -r command; do
   grep -Eq "^\| \`${command}[ \`]" doc/test/COMMANDS.md || fail "doc/test/COMMANDS.md does not list: ${command}"
 done < <(grep -oE '`(just|docker) [^`]+`' README.md | tr -d '`')
 
+same="$(find test/bats/smoke .base/dist/test/bats/smoke -name '*.ba*' -printf '%f\n' | sort | uniq -d)"
+[[ -z "${same}" ]] || fail "test/bats/smoke: these files replace base's tests of the same name: ${same}"
+
 mapfile -d '' -t block < <(blocks README.md | awk 'BEGIN { RS = "--\n"; ORS = "\0" } { print }')
 [[ "${#block[@]}" == 12 ]] || fail "README.md: expected 12 bash blocks, found ${#block[@]}"
 
@@ -162,6 +165,37 @@ grep -q 'mcp_servers.shared' "${HOME}/.codex/config.toml" || fail "settings chan
 just docker stop
 [[ "$(just run shell -c 'cat "${HOME}/.claude/.credentials.json"' 2>/dev/null </dev/null)" == own-login ]] || fail "the container's login is lost when it stops"
 just docker stop
+mkdir -p "${HOME}/.ssh" "${HOME}/extra" "${HOME}/.local/state/gh"
+chmod 0700 "${HOME}/.ssh"
+printf 'Host target\n  HostName from-host\n' >"${HOME}/.ssh/config"
+echo extra >"${HOME}/extra/file"
+just setup mount "${HOME}/.ssh" "/home/$(id -un)/.ssh"
+just setup mount "${HOME}/extra" /mnt/extra ro
+just setup mount | grep -Fxq "${HOME}/extra -> /mnt/extra (ro)" || fail "just setup mount does not list the mounts"
+just run shell -c 'ssh -G target | grep -Fx "hostname from-host" && cat /mnt/extra/file && ! touch /mnt/extra/new' </dev/null || fail "just setup mount does not mount the directories"
+just docker stop
+just setup mount "${HOME}/.ssh" off
+inventory() {
+  (
+    cd "${HOME}"
+    find . \( -path ./ai_agent -o -path ./.claude -o -path ./.codex -o -path ./.gemini -o -path ./.local/state/gh/device-id \) -prune \
+      -o -type f -printf '%p %U:%G %m ' -exec sha256sum {} \; -o -printf '%p %U:%G %m %l\n'
+    sha256sum .codex/auth.json .claude/.credentials.json
+  ) | sort
+}
+just setup home
+inventory >"/tmp/inventory.$$"
+just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
+for line in "${HOME}/projects" fromHost token-of-host password=token-of-host 'hostname from-host' extra own-login; do
+  grep -Fxq -- "${line}" "/tmp/home.$$" || fail "with the home mounted, there is no: ${line}"
+done
+grep -Fq 'Hello from Docker' "/tmp/home.$$" || fail "the inner Docker does not work with the home mounted"
+just docker stop
+inventory | diff "/tmp/inventory.$$" - || fail "just setup home changes the host's files"
+rm "/tmp/inventory.$$" "/tmp/home.$$"
+just setup home off
+just setup mount "${HOME}/extra" off
+[[ -z "$(just setup mount)" ]] || fail "the mounts are not removed"
 rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
 just setup memory shared
 echo host >"${HOME}/.codex/host-mark"
@@ -170,6 +204,21 @@ grep -Fq '(Claude Code)' "${HOME}/profile.log" || fail "just in does not start C
 grep -Fxq "${HOME}/projects/work_ws" "${HOME}/profile.log" || fail "a profile does not start in its own workspace"
 if grep -q host-mark "${HOME}/profile.log"; then fail "a separate profile uses the host's logins"; fi
 [[ "$(stat -c %u "${HOME}/projects/work_ws/made")" == "$(id -u)" ]] || fail "a profile writes files as another user"
+just setup herdr on
+output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr/herdr.sock" just run claude --version 2>&1 </dev/null)"
+[[ "${output}" == *'without this herdr'*'(Claude Code)'* ]] || fail "just run does not start a CLI when herdr is missing in the container"
+just setup herdr off
+output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr/herdr.sock" just run claude --version 2>&1 </dev/null)"
+[[ "${output}" != *herdr* ]] || fail "just setup herdr off does not turn herdr off"
+just docker stop
+mkdir -m 0700 "${HOME}/runtime"
+just setup sessions on
+[[ "$(XDG_RUNTIME_DIR="${HOME}/runtime" just run shell -c 'touch "${XDG_RUNTIME_DIR}/cc-socks/made"; (( $$ > 1000 )) && echo "${XDG_RUNTIME_DIR}"' 2>/dev/null </dev/null)" == "${HOME}/runtime" ]] || fail "just setup sessions does not share the host's runtime directory, or the pids start at 1"
+[[ "$(stat -c %u "${HOME}/runtime/cc-socks/made")" == "$(id -u)" ]] || fail "the container writes sockets as another user"
+printf 'hello:\n    #!/bin/sh\n    echo shebang\n' >"${HOME}/projects/justfile"
+[[ "$(XDG_RUNTIME_DIR="${HOME}/runtime" just run shell -c 'just hello' 2>/dev/null </dev/null)" == shebang ]] || fail "just cannot use the runtime directory in the container"
+just setup sessions off
+just docker stop
 just run shell -c true
 [[ "$(just in abc shell -c '[ -e "${HOME}/.codex/host-mark" ] && pwd' 2>/dev/null)" == "${HOME}/projects/abc_ws" ]] || fail "a shared profile does not use its workspace and the host's files"
 just in abc stop

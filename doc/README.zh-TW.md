@@ -20,8 +20,11 @@
 - [登入](#登入)
 - [日常使用](#日常使用)
 - [與主機共用的內容](#與主機共用的內容)
+- [掛入更多目錄](#掛入更多目錄)
 - [分開記憶與登入](#分開記憶與登入)
 - [多個工作區](#多個工作區)
+- [herdr](#herdr)
+- [Session 之間的訊息](#session-之間的訊息)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [更新 CLI](#更新-cli)
@@ -112,7 +115,7 @@ just docker stop
 - 其他都是選用：[分開記憶](#分開記憶與登入)、[多個工作區](#多個工作區)與[設定](#設定)。
 - 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
 - 先離開 CLI 或 shell，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
-- 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
+- 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。要讓 agent 也能使用 herdr，請見 [herdr](#herdr)。
 
 ## 與主機共用的內容
 
@@ -122,15 +125,34 @@ just docker stop
 | 工作區 | 相同的絕對路徑，以及 `~/work` | 可讀寫 |
 | `~/.config/ccstatusline` | 家目錄下的相同路徑 | 可讀寫；存在時才掛入 |
 | `SSH_AUTH_SOCK` 的 ssh-agent | 相同路徑 | 正在執行時才帶入 |
+| Claude Code 的 session 名單與 socket | `~/.claude/sessions` 與 `$XDG_RUNTIME_DIR/cc-socks` | 可讀寫；執行 `just setup sessions on` 後才帶入 socket |
+| herdr 與它的 socket | `/usr/local/bin/herdr`；socket 為相同路徑 | 唯讀；執行 `just setup herdr on` 後才帶入 |
 | `~/.claude.json`、`~/.gitconfig` | 相同路徑 | 建立容器時複製 |
 
 - agent 以絕對路徑查找記憶、信任設定與歷史，所以工作區保留主機的路徑。在 `~/work` 啟動的 CLI 會切換過去；rootless Docker 下，shell 也會。
 - 在容器內更新的 token，主機也會同步更新。
 - 容器內對 `~/.claude.json` 與 `~/.gitconfig` 的修改不會寫回主機。
-- `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，請在主機執行 `gh auth login --insecure-storage`。
-- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。不共用金鑰檔案，容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動，或 `SSH_AUTH_SOCK` 改變（例如重新以 SSH 登入主機）時，請先執行 `just docker stop`。
+- `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，容器無法讀取，`just run` 會在啟動容器時提示。要共用登入，請在主機執行 `gh auth login --insecure-storage`。之後 token 會以明文存在 `~/.config/gh/hosts.yml`。
+- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。除非你[掛入金鑰檔案](#掛入更多目錄)，否則不共用；容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動，或 `SSH_AUTH_SOCK` 改變（例如重新以 SSH 登入主機）時，請先執行 `just docker stop`。
 - 第一次以 SSH 連線到某台伺服器時，會要求確認它的金鑰，所以沒有終端機時會失敗；請先在 `just run shell` 中連線一次。`user.signingkey` 是金鑰檔案的路徑時，Git 無法簽署；請改用 `key::<public key>`。
 - 容器內的 Codex 不會自動啟動背景 daemon。不要在容器內執行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它們會啟動 daemon，而 daemon 的狀態放在 `~/.codex`，會覆蓋主機 daemon 的狀態。請改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
+
+## 掛入更多目錄
+
+要讓 agent 使用主機的其他目錄，就指定它，例如 `just setup mount ~/.ssh`。要掛入整個家目錄，執行 `just setup home`。接著執行 `just docker stop`。兩者預設都不啟用。
+
+- **掛入家目錄後，agent 可以讀取和修改你所有的金鑰、密碼與個人檔案**，也包含主機會執行的檔案，例如 `~/.bashrc`。
+- 目錄保留相同的絕對路徑，可讀寫。要換路徑或設為唯讀，使用 `just setup mount DIR TARGET ro`；`TARGET` 是絕對路徑。唯讀可以避免誤寫，但不是安全界線：agent 可以在 privileged 容器中用 `sudo` 把掛載改成可寫。
+- `just setup mount` 列出掛載。`just setup mount DIR off` 與 `just setup home off` 取消掛載，不會刪除檔案。
+- profile 使用 `just in NAME mount` 與 `just in NAME home`。新的 profile 一開始沿用 checkout 指定的目錄，但不沿用家目錄。
+
+掛入家目錄時：
+
+- `~/.claude.json`、`~/.gitconfig` 與 `~/.ssh` 是主機的檔案，不是副本，所以修改會寫回主機。工作區只在它的絕對路徑，不在 `~/work`。
+- [分開記憶與登入](#分開記憶與登入)仍然有效：分開的目錄會蓋住主機的目錄。
+- shell 會讀取主機的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器執行的程式。在 shell 中輸入的 `claude`、`codex` 與 `agy` 仍是 image 的版本。內層 Docker 不使用 `~/.docker`，因為其中的 context 與 credential helper 屬於主機；`DOCKER_CONFIG` 會指向別處。`GIT_CONFIG_*` 變數會加上 image 的 `gh`，因為 `~/.gitconfig` 中 `gh` 的路徑在容器內可能不存在。
+- 容器偵測不到 Wi-Fi 名稱或 VPN，所以 `~/.ssh/config` 中檢查它們的 `Match exec` 規則不會生效。請在這些規則之前加上容器用的固定規則，以 `Match host NAME exec "test -e /.dockerenv"` 開頭。
+- 需要 Docker Compose 2.24.4 以上。
 
 ## 分開記憶與登入
 
@@ -174,6 +196,29 @@ just in work stop
 - 設定在 `data/profile/NAME/setup.local.toml`，一開始是 `setup.local.toml` 的副本。可以直接編輯，執行 `just in NAME stop` 後生效。
 - 要更換目錄或記憶的方式，就再執行一次 `just setup profile`。執行過 `just setup slug` 時，先執行 `just in NAME stop`，再執行 `just setup profile`。
 - 要移除 profile，先停止它，再刪除 `data/profile/NAME/`。分開的登入與記憶也在裡面。
+
+## herdr
+
+執行 `just setup herdr on` 後，容器中的 agent 可以使用啟動它的 pane 的 `herdr`，herdr 也會把它們列為 agent。接著執行 `just docker stop`，再從 herdr 的 pane 啟動容器。這會套用到此 checkout 的所有 profile。`just setup herdr off` 可以關閉。
+
+> [!WARNING]
+> 開啟後，agent 可以在主機上開啟 pane、對每個 pane 輸入並讀取其輸出。它們能以你的身分在主機上、容器之外執行任何指令。herdr 的 socket 所在目錄也會掛入；預設 session 的目錄包含 herdr 的設定與 log，以及所有具名 session 的 socket。
+
+- herdr 會列出 `just run claude`、`just run codex`、`just run agy`，以及 `just in NAME` 啟動的 CLI，並顯示狀態：`working`；`blocked` 表示 agent 正在等待核准；`idle` 或 `done`。腳本可使用 `herdr agent list`、`herdr agent get` 或 `herdr agent wait`。
+- 在 `just run shell` 中啟動的 CLI，herdr 不會列出。
+- herdr 開啟的 pane 是主機上的 shell。要從那裡啟動容器中的 agent，請在 checkout 中使用 `just run`。
+- 容器若在 herdr 之外或從另一個 herdr session 啟動，`just run` 會提示，並在沒有 herdr 的情況下啟動 CLI。請執行 `just docker stop`，再從該 pane 啟動。herdr 更新後也要這樣做。
+- herdr 重新啟動時，它的 Claude Code 與 Codex integration 會在主機上接續對話，而不是在容器中。若不要這樣，請在 herdr 設定檔的 `[session]` 下設定 `resume_agents_on_restore = false`。
+
+## Session 之間的訊息
+
+執行 `just setup sessions on`，再執行 `just docker stop` 後，容器中、此 checkout 的其他容器中與主機上的 Claude Code session 可以互相列出並傳送訊息，記憶分開時也可以。這會套用到此 checkout 的所有 profile。`just setup sessions off` 可以關閉。
+
+> [!WARNING]
+> 開啟後，容器中的 agent 可以傳訊息給你在主機上的 session，並得知它們的名稱與目錄。主機上的 session 可能依訊息行動，使用的是它自己的權限，而且在容器之外。
+
+- 其他 checkout 的容器，也要在那裡開啟後才會加入。
+- 容器使用主機的 `XDG_RUNTIME_DIR`。主機沒有設定時，socket 在 `/tmp/cc-socks`。
 
 ## 設定
 

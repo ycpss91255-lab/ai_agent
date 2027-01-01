@@ -4,6 +4,7 @@ set -euo pipefail
 name="${1:-}"
 command="${2:-}"
 shift "$(( $# < 2 ? $# : 2 ))"
+from="${PWD}"
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
 if [[ ! "${name}" =~ ^[a-z0-9][a-z0-9_-]*$ || ! -f "data/profile/${name}/setup.local.toml" ]]; then
   {
@@ -18,7 +19,13 @@ export AI_AGENT_PROFILE="${name}"
 case "${command}" in
   claude | codex | agy) exec ./script/local/run/agent.sh "${command}" "$@" ;;
   shell) exec ./script/local/run/agent.sh as-host-user bash "$@" ;;
+  mount)
+    script="${PWD}/script/local/setup/mount.sh"
+    cd -- "${from}"
+    exec "${script}" "$@"
+    ;;
+  home) exec ./script/local/setup/home.sh "$@" ;;
   stop) exec ./script/local/run/compose.sh down ;;
 esac
-echo "usage: just in ${name} claude|codex|agy|shell|stop" >&2
+echo "usage: just in ${name} claude|codex|agy|shell|stop|mount|home" >&2
 exit 2

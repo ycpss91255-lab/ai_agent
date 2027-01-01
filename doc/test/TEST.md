@@ -1,10 +1,10 @@
 # TEST.md
 
-**128 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**184 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
-### AI tools (13)
+### AI tools (14)
 
 | Test | Description |
 |------|-------------|
@@ -19,6 +19,7 @@
 | `just is available at the pinned version` | The version base pins |
 | `git uses gh's login for GitHub` | HTTPS only |
 | `the directory above gh's login is writable` | Docker would create it as root |
+| `the directories above common mounts are writable` | Docker would create them as root |
 | `node is available` | Node.js runtime |
 | `npm is available` | npm package manager |
 
@@ -65,6 +66,25 @@
 | `terminator is NOT installed` | Agent containers exclude terminator |
 | `gemini is NOT installed` | Replaced by agy |
 
+## test/bats/smoke/shared/image_content.bats
+
+Runs in both `devel-test` and `runtime-test`.
+
+| Test | Description |
+|------|-------------|
+| `npm's download cache is not in the image` | Image size |
+
+## test/bats/smoke/runtime-test/runtime_env.bats
+
+| Test | Description |
+|------|-------------|
+| `the three CLIs run` | `claude`, `codex`, `agy` |
+| `the agents' tools are installed` | Everything the scripts and agents call |
+| `the build tools are not installed` | They stay in `devel` |
+| `the CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
+| `an interactive shell has the host user drop-in` | bashrc drop-in |
+| `user is not root and can sudo` | Non-root user |
+
 ## test/bats/smoke/devel-test/as_host_user.bats
 
 | Test | Description |
@@ -75,14 +95,16 @@
 | `as-host-user does not enter the namespace twice` | Nested calls run directly |
 | `as-host-user replaces a terminal type the container does not know` | Falls back to `xterm-256color` |
 | `agent CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
-| `an interactive shell moves to the host user under rootless Docker` | bashrc drop-in |
+| `an interactive shell moves to the host user under rootless Docker` | `/etc/bash.bashrc` |
 | `an interactive shell keeps its command, arguments and status under rootless Docker` | `bash -ic` |
 | `a root shell stays root under rootless Docker` | `docker exec -u root` |
 | `as-host-user runs the command unchanged for root` | No sudo |
 | `an interactive shell keeps its script and arguments under rootless Docker` | `bash -i <script>` |
 | `a login shell finds the agent CLI wrappers` | `/etc/profile` resets PATH |
-| `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
+| `an interactive shell stays as it is under rootful Docker` | `/etc/bash.bashrc` |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
+| `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
+| `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
 
 ## test/bats/smoke/devel-test/host_login.bats
 
@@ -96,6 +118,7 @@
 | `starting again follows the host and keeps the container's files` | Nothing is overwritten |
 | `an entry that both sides have is reported and not hidden` | Message with the directory |
 | `the host's claude.json is copied once and without its account` | No mixed accounts, race, bad JSON |
+| `messages between sessions use the host's session list even if the login has one` | `just setup sessions on` |
 | `codex archive runs where a rename between the host's directories works` | `with-host-codex` |
 | `codex archive sees the host's directory without its login` | `bwrap`, which AppArmor allows |
 
@@ -112,6 +135,17 @@
 | `pid files left by a previous start are removed before dockerd starts` | `docker restart`; dockerd and its containerd |
 | `the pid file of a running dockerd is kept` | |
 
+## test/bats/smoke/devel-test/container_start.bats
+
+| Test | Description |
+|------|-------------|
+| `every container starts its pids at a place of its own` | Claude Code names its session list entries after them |
+| `the host's pids are left alone when the container shares them` | `pid: host` |
+| `a container that cannot choose its pids uses some up instead` | Not privileged |
+| `the container is ready once its pids are spread` | The first CLI waits for it |
+| `the user owns the runtime directory Docker made for the sockets` | `just` writes to it |
+| `a runtime directory of the host or of somebody else stays as it is` | Mounted, or not as Docker makes it |
+
 ## test/bats/smoke/devel-test/host_settings.bats
 
 | Test | Description |
@@ -127,6 +161,8 @@
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
 | `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
+| `nothing in a mounted home is copied, chowned or taken for the workspace` | Rootful and rootless |
+| `a command in ~/work still moves when the workspace is the home` | Agents find the host's memory |
 
 ## test/bats/smoke/devel-test/host_mounts.bats
 
@@ -136,6 +172,33 @@
 | `the host's ssh-agent is mounted at the same path` | `SSH_AUTH_SOCK` |
 | `the host's ccstatusline settings are mounted unless the memory is separate` | Status line |
 | `a profile gets its own list of mounts` | Separate profile |
+| `the chosen directories are mounted, read-only if asked` | `just setup mount` |
+| `a chosen directory that is gone stops the start and is not created` | Host side |
+| `the whole home is mounted under the agent directories and without ~/work` | `just setup home` |
+| `git finds the image's gh when the home is mounted` | The host's `gh` may be elsewhere |
+| `nothing is created in the home for a mount inside it` | Docker would create it |
+| `nothing is created in a mounted directory for a mount inside it` | Default and chosen mounts |
+| `a symlink in a mounted directory is followed as in the container` | Relative, absolute, dangling and looping |
+| `the command that removes a mount is quoted` | Paths with spaces |
+| `a mount that is refused comes with the commands that help` | `mkdir`, and `off` only for chosen mounts |
+| `a separate login works with the home, and a chosen directory wins inside it` | Nested mounts are not refused |
+| `herdr is mounted read-only in a herdr pane once the user turned it on` | Off by default |
+| `a socket directory of somebody else is not mounted` | Claude Code could not use it |
+| `herdr is not mounted when its socket is directly in a directory others use` | Home, its parents, `/tmp`, runtime directory |
+| `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
+| `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
+| `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
+
+## test/bats/smoke/devel-test/gh_login.bats
+
+| Test | Description |
+|------|-------------|
+| `a gh login in the keyring gives a hint on stderr only` | The container cannot read the keyring |
+| `a gh login in the file gives no hint` | Current and older format |
+| `only the active gh account counts` | Several accounts |
+| `an expiring gh login in the file gives no hint` | `refreshable_oauth_token` |
+| `the gh hint names only the hosts whose login is in the keyring` | GitHub Enterprise |
+| `there is no gh hint without gh, without a login or with separate memory` | Nothing to share |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
@@ -154,23 +217,31 @@
 | `just run uses the checkout's own compose project` | Host variables do not change the target |
 | `just in refuses to start without the profile's workspace` | No empty or wrong directory |
 | `just in generates the settings again after the checkout moved` | Separate logins stay visible |
+| `just in chooses the mounts of the profile, which start as a copy without the home` | `just in NAME mount` and `home` |
 | `just setup profile asks to stop a container whose name would change` | No container is left behind |
 | `just in does not generate the settings again when nothing is newer` | Same time stamp |
 | `just in asks for a build when the image is missing` | Image is shared |
 | `just in stop removes only the profile's container` | Others keep running |
 | `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
+| `just in asks for a build when the container does not become ready` | Names the profile's stop command |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
 
 | Test | Description |
 |------|-------------|
 | `just run starts the container first when it is not running` | Arguments are passed on |
+| `just run asks for a build when the container does not become ready` | The image is older; the CLI starts after 5 seconds |
+| `just run gives the gh hint when it starts the container and not when it enters` | A failing check does not stop the start |
 | `just run asks for a build when the image is missing` | Docker's own errors stay |
 | `just run asks for a build in a checkout that was never set up` | No `.env.generated` |
 | `just run enters the running container when its image is gone` | No build needed |
 | `just run enters the running container` | No second container |
 | `just run passes the host's terminal type and colours on` | Only with a terminal |
 | `just run passes the host's ssh-agent on` | Same name and path |
+| `just run passes the pane's herdr variables on once the user turned it on` | Different for every pane |
+| `just run says how to get herdr into a container started without it` | The CLI still starts |
+| `just run refuses to share a directory that holds more than herdr` | The CLI still starts |
+| `herdr sees the CLI's name instead of docker` | Listed as an agent |
 | `just run refuses to start without the chosen workspace` | No empty directory |
 | `just run applies edited settings before it starts the container` | Like a profile |
 | `just run writes compose.yaml again when it is missing` | Only `.env.generated` is left |
@@ -186,6 +257,18 @@
 | `just setup memory refuses a CLI it does not know` | Nothing changes |
 | `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
+| `just setup sessions turns messages between sessions on and off` | Wrong argument changes nothing |
+| `just setup herdr turns herdr on and off` | Wrong argument changes nothing |
+
+## test/bats/smoke/devel-test/just_mount.bats
+
+| Test | Description |
+|------|-------------|
+| `just setup mount keeps the path by default and can be repeated, listed and undone` | Nothing else changes |
+| `just setup mount keeps the path of a symlink` | `~/.ssh` may be one |
+| `just setup mount refuses what it cannot mount` | Nothing is saved |
+| `just setup home is off until it is chosen and can be undone` | States the risk |
+| `just setup home needs a Compose that can replace the list of mounts` | `!override` |
 
 ## script/ci/release_archive_check.sh
 
@@ -193,7 +276,7 @@ Runs in the `release-archive` CI job, before any release. It packs the release a
 
 ## script/ci/readme_check.sh
 
-Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
+Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. It fails if a test file here has the name of one of base's, which it would replace in the image. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that `just setup mount` and `just setup home` make the host's files usable without changing any of them, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
 
 ## script/ci/release_notes_check.sh
 

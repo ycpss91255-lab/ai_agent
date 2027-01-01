@@ -6,7 +6,7 @@ setup() {
   mkdir -p "${BATS_TEST_TMPDIR}/bin"
   export CALLS="${BATS_TEST_TMPDIR}/calls"
   export RUNNING=""
-  unset SSH_AUTH_SOCK
+  unset SSH_AUTH_SOCK "${!HERDR_@}"
   cat >"${BATS_TEST_TMPDIR}/bin/docker" <<'STUB'
 #!/bin/bash
 [[ "$*" == *"project=me-ai_agent"* && "$*" == *"service=devel"* ]] && echo "${RUNNING}"
@@ -45,7 +45,36 @@ STUB
   assert_success
   assert_equal "$(cat "${CALLS}")" "[down]
 [up][-d][devel]
+[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /run/ai_agent-ready ]; do sleep 0.05; done]
 [exec][-T][devel][claude][-p][a b]"
+}
+
+@test "just run asks for a build when the container does not become ready" {
+  printf '#!/bin/bash\nprintf "[%%s]" "$1" >>"${CALLS}"\n[[ "$*" != *ai_agent-ready* ]] || exit "${READY_STATUS}"\n' >"${repo}/script/local/run/compose.sh"
+  READY_STATUS=124 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_output ""
+  [[ "${stderr}" == *"just docker build"*"just docker stop"* ]]
+  assert_equal "$(cat "${CALLS}")" "[down][up][exec][exec]"
+  READY_STATUS=0 run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_equal "${stderr}" ""
+}
+
+@test "just run gives the gh hint when it starts the container and not when it enters" {
+  export HOME="${BATS_TEST_TMPDIR}/host"
+  mkdir -p "${HOME}/.config/gh"
+  printf 'github.com:\n    users:\n        me:\n    user: me\n' >"${HOME}/.config/gh/hosts.yml"
+  run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_output "exec-output"
+  [[ "${stderr}" == *"gh auth login --insecure-storage"* ]]
+  RUNNING=1 run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  refute_output --partial "insecure-storage"
+  printf '#!/bin/bash\nexit 1\n' >"${repo}/script/local/run/gh_login.sh"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
 }
 
 @test "just run asks for a build when the image is missing" {
@@ -106,6 +135,58 @@ STUB
   assert_equal "$(cat "${CALLS}")" "[exec][-T][-e][SSH_AUTH_SOCK][devel][claude]"
 }
 
+@test "just run passes the pane's herdr variables on once the user turned it on" {
+  export RUNNING=abc123 HERDR_ENV=1 HERDR_PANE_ID=w1:p2 HERDR_SOCKET_PATH=/h/herdr.sock HERDR_BIN_PATH=/h/herdr
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  mkdir "${repo}/data"
+  touch "${repo}/data/herdr"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  HERDR_ENV="" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][claude]
+[exec][-T][-u][root][devel][test][-S][/h/herdr.sock]
+[--process-name][claude][exec][-T][-e][HERDR_BIN_PATH=/usr/local/bin/herdr][-e][HERDR_ENV][-e][HERDR_PANE_ID][-e][HERDR_SOCKET_PATH][devel][claude]
+[exec][-T][devel][claude]"
+}
+
+@test "just run says how to get herdr into a container started without it" {
+  printf '#!/bin/bash\nprintf "[%%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"\n[[ "$*" != *" test -S "* ]]\n' >"${repo}/script/local/run/compose.sh"
+  mkdir "${repo}/data"
+  touch "${repo}/data/herdr"
+  RUNNING=abc123 HERDR_ENV=1 HERDR_SOCKET_PATH=/h/herdr.sock run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_output ""
+  [[ "${stderr}" == *"herdr"*"just docker stop"* ]]
+  assert_equal "$(tail -n 1 "${CALLS}")" "[--process-name][claude][exec][-T][devel][claude]"
+}
+
+@test "just run refuses to share a directory that holds more than herdr" {
+  mkdir "${repo}/data"
+  touch "${repo}/data/herdr"
+  RUNNING=abc123 HERDR_ENV=1 HERDR_SOCKET_PATH="/tmp/herdr.sock" run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  [[ "${stderr}" == *"HERDR_SOCKET_PATH"*"/tmp,"* && "${stderr}" != *"just docker stop"* ]]
+  assert_equal "$(cat "${CALLS}")" "[--process-name][claude][exec][-T][devel][claude]"
+}
+
+@test "herdr sees the CLI's name instead of docker" {
+  cp /lint/local/run/compose.sh "${repo}/script/local/run/compose.sh"
+  ln -sf /bin/bash "${BATS_TEST_TMPDIR}/bin/docker"
+  echo 'echo abc123' >"${repo}/ps"
+  echo 'head -z -n 1 "/proc/$$/cmdline" | tr -d "\0"' >"${repo}/compose"
+  mkdir "${repo}/data"
+  export HERDR_ENV=1 HERDR_SOCKET_PATH=/h/herdr.sock
+  PROCESS_NAME=claude run bash "${repo}/script/local/run/agent.sh" codex </dev/null
+  assert_output "docker"
+  touch "${repo}/data/herdr"
+  run bash "${repo}/script/local/run/agent.sh" codex </dev/null
+  assert_output "codex"
+  run bash "${repo}/script/local/run/agent.sh" as-host-user bash </dev/null
+  assert_output "docker"
+}
+
 @test "just run refuses to start without the chosen workspace" {
   WORKSPACE="${BATS_TEST_TMPDIR}/gone" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_failure
@@ -139,7 +220,7 @@ STUB
 cat "${CALLS}.up" 2>/dev/null
 exit 0
 STUB
-  printf '#!/bin/bash\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
+  printf '#!/bin/bash\n[[ "$*" != *ai_agent-ready* ]] || exit 0\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
   bash "${repo}/script/local/run/agent.sh" claude </dev/null >/dev/null 2>&1 &
   bash "${repo}/script/local/run/agent.sh" codex </dev/null >/dev/null 2>&1
   wait
@@ -311,4 +392,31 @@ STUB
   assert_failure
   assert_output --partial "shared|separate"
   assert [ ! -e "${CALLS}" ]
+}
+
+@test "just setup sessions turns messages between sessions on and off" {
+  run bash "${repo}/script/local/setup/sessions.sh" on
+  assert_success
+  assert_output --partial "just docker stop"
+  assert [ -e "${repo}/data/sessions" ]
+  run bash "${repo}/script/local/setup/sessions.sh" off
+  assert_success
+  assert [ ! -e "${repo}/data/sessions" ]
+  run bash "${repo}/script/local/setup/sessions.sh" maybe
+  assert_failure 2
+  assert_output --partial "usage: just setup sessions on|off"
+}
+
+@test "just setup herdr turns herdr on and off" {
+  run bash "${repo}/script/local/setup/herdr.sh" on
+  assert_success
+  assert_output --partial "just docker stop"
+  assert [ -e "${repo}/data/herdr" ]
+  run bash "${repo}/script/local/setup/herdr.sh" off
+  assert_success
+  assert [ ! -e "${repo}/data/herdr" ]
+  run bash "${repo}/script/local/setup/herdr.sh" maybe
+  assert_failure 2
+  assert_output --partial "usage: just setup herdr on|off"
+  assert [ ! -e "${repo}/data/herdr" ]
 }
