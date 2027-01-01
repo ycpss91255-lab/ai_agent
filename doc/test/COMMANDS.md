@@ -30,7 +30,9 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup mode container` | ai_agent | `readme` | 檢查恢復原本的模式 |
 | `just in NAME mode host` | ai_agent | `docker-build` | 單元測試 |
 | `just in NAME herdr on` | ai_agent | `docker-build` | 單元測試 |
+| `just in NAME herdr off` | ai_agent | `docker-build` | 單元測試 |
 | `just in NAME sessions on` | ai_agent | `docker-build` | 單元測試 |
+| `just in NAME sessions off` | ai_agent | `docker-build` | 單元測試 |
 | `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |

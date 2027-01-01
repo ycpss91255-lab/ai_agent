@@ -197,7 +197,7 @@ just in work stop
 
 ## herdr
 
-`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME herdr on` を使います。`just setup herdr off` で無効にします。
+`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME herdr on` または `just in NAME herdr off` を使います。`just setup herdr off` で無効にします。
 
 > [!WARNING]
 > 有効にすると、agent はホスト上で pane を開き、すべての pane に入力し、その出力を読めます。コンテナの外で、あなたの権限でホストの任意のコマンドを実行できます。herdr のソケットがあるディレクトリもマウントされます。既定のセッションのディレクトリには、herdr の設定とログ、およびすべての名前付きセッションのソケットが含まれます。
@@ -210,7 +210,7 @@ just in work stop
 
 ## セッション間のメッセージ
 
-`just setup sessions on` を実行し、続けて `just docker stop` を実行すると、コンテナ内、この checkout の他のコンテナ内、ホスト上の Claude Code セッションが互いを一覧に出し、メッセージを送れるようになります。メモリを分けている場合も同じです。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME sessions on` を使います。`just setup sessions off` で無効にします。
+`just setup sessions on` を実行し、続けて `just docker stop` を実行すると、コンテナ内、この checkout の他のコンテナ内、ホスト上の Claude Code セッションが互いを一覧に出し、メッセージを送れるようになります。メモリを分けている場合も同じです。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME sessions on` または `just in NAME sessions off` を使います。`just setup sessions off` で無効にします。
 
 > [!WARNING]
 > 有効にすると、コンテナ内の agent はホスト上のセッションにメッセージを送り、その名前とディレクトリを知ることができます。ホスト上のセッションは、コンテナの外で、自身の権限でそのメッセージに従って動作する可能性があります。
@@ -232,14 +232,14 @@ just in work stop
 | ssh-agent、`gh`、ターミナルの色 | ホストのもの | ホストのもの |
 
 > [!WARNING]
-> ホストの Docker socket を使えることは、ホストの管理者権限を持つことと同じです。agent は、すべてのファイルを読み書きできるコンテナを起動できます。rootless Docker では、あなた自身の権限だけです。[ホームディレクトリ全体](#ほかのディレクトリをマウントする)、[herdr](#herdr)、[セッション間のメッセージ](#セッション間のメッセージ)のリスクもあります。
+> ホストの Docker socket を使えることは、ホストの管理者権限を持つことと同じです。agent は、すべてのファイルを読み書きできるコンテナを起動できます。rootless Docker では、あなた自身の権限だけです。[ホームディレクトリ全体](#ほかのディレクトリをマウントする)、[herdr](#herdr)、[セッション間のメッセージ](#セッション間のメッセージ)のリスクもあります。`/tmp` には `tmux` などほかのプログラムの socket があり、agent はそれを通じてホストでコマンドを実行できます。
 
 - ネットワークを分けるには `just setup mode host no-network` を、Docker をまったく使わない場合は `just setup mode host no-docker` を実行します。2 つの語は同時に指定できます。ほかの項目は、その後に `just setup memory separate`、`just setup home off`、`just setup herdr off`、`just setup sessions off` を使います。`just setup mode host` をもう一度実行しても、変わるのはネットワークと Docker だけです。
-- ほかの人と共有するホストでは `no-docker` を勧めます。コンテナは socket も privileged も持ちません。この場合 `docker` は使えず、Codex のサンドボックス内のコマンドは `/proc` を使えないことがあります。例えば `ps` です。
+- `no-docker` だけではセキュリティ境界になりません。agent は herdr、セッション、ホームディレクトリのファイルを通じて、ホストに影響を与えられます。ほかの人と共有するホストでは、`just setup herdr off`、`just setup sessions off`、`just setup home off` も実行してください。するとコンテナは socket も privileged もホストの `/tmp` も持ちません。`docker` は使えず、rootful Docker では `sudo` も使えません。Codex のサンドボックス内のコマンドは `/proc` を使えないことがあります。例えば `ps` です。
 - ワークスペース、ホームディレクトリ、`/tmp` では、`docker run -v` にホストと同じパスを使えます。ほかのディレクトリは `just setup mount` で追加します。ホストのホームディレクトリが `/home/USER` でない場合は、ワークスペースの絶対パスを使ってください。
 - コンテナはホストの `docker` と、`docker compose` などの plugin を実行します。credential helper が保存している場合を除き、`~/.docker` のログインを使います。Docker はローカルの socket である必要があり、`DOCKER_HOST` と現在の context で決まります。
-- rootless Docker では、ネットワークはホストではなく Docker のものです。`ip addr` は異なり、ホストの `127.0.0.1` のサービスには接続できません。
-- profile では `just in NAME mode host` を使います。新しい profile は元のモードで始まります。ホストモードは `[network] mode` と `[security] privileged` より優先され、Docker Compose 2.24.4 以降が必要です。
+- 29.5 より前の rootless Docker、または `DOCKERD_ROOTLESS_ROOTLESSKIT_DETACH_NETNS=false` を設定した rootless Docker は、独自のネットワークを持ちます。`ip addr` は異なり、ホストの `127.0.0.1` のサービスには接続できません。判断できる場合は、`just setup mode host` がその旨を表示します。
+- このモードは checkout 自体にだけ適用されます。profile では `just in NAME mode host` を使います。新しい profile は元のモードで始まります。ホストモードは `[network] mode` と `[security] privileged` より優先され、Docker Compose 2.24.4 以降が必要です。
 
 ## 設定
 

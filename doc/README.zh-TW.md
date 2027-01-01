@@ -197,7 +197,7 @@ just in work stop
 
 ## herdr
 
-執行 `just setup herdr on` 後，容器中的 agent 可以使用啟動它的 pane 的 `herdr`，herdr 也會把它們列為 agent。接著執行 `just docker stop`，再從 herdr 的 pane 啟動容器。這會套用到此 checkout 的所有 profile；只用在一個 profile 時，使用 `just in NAME herdr on`。`just setup herdr off` 可以關閉。
+執行 `just setup herdr on` 後，容器中的 agent 可以使用啟動它的 pane 的 `herdr`，herdr 也會把它們列為 agent。接著執行 `just docker stop`，再從 herdr 的 pane 啟動容器。這會套用到此 checkout 的所有 profile；只用在一個 profile 時，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以關閉。
 
 > [!WARNING]
 > 開啟後，agent 可以在主機上開啟 pane、對每個 pane 輸入並讀取其輸出。它們能以你的身分在主機上、容器之外執行任何指令。herdr 的 socket 所在目錄也會掛入；預設 session 的目錄包含 herdr 的設定與 log，以及所有具名 session 的 socket。
@@ -210,7 +210,7 @@ just in work stop
 
 ## Session 之間的訊息
 
-執行 `just setup sessions on`，再執行 `just docker stop` 後，容器中、此 checkout 的其他容器中與主機上的 Claude Code session 可以互相列出並傳送訊息，記憶分開時也可以。這會套用到此 checkout 的所有 profile；只用在一個 profile 時，使用 `just in NAME sessions on`。`just setup sessions off` 可以關閉。
+執行 `just setup sessions on`，再執行 `just docker stop` 後，容器中、此 checkout 的其他容器中與主機上的 Claude Code session 可以互相列出並傳送訊息，記憶分開時也可以。這會套用到此 checkout 的所有 profile；只用在一個 profile 時，使用 `just in NAME sessions on` 或 `just in NAME sessions off`。`just setup sessions off` 可以關閉。
 
 > [!WARNING]
 > 開啟後，容器中的 agent 可以傳訊息給你在主機上的 session，並得知它們的名稱與目錄。主機上的 session 可能依訊息行動，使用的是它自己的權限，而且在容器之外。
@@ -232,14 +232,14 @@ just in work stop
 | ssh-agent、`gh`、終端機顏色 | 主機的 | 主機的 |
 
 > [!WARNING]
-> 能使用主機的 Docker socket，就等於有主機的管理權限：agent 可以啟動一個能讀取和修改所有檔案的容器。rootless Docker 下，則只有你自己的權限。[整個家目錄](#掛入更多目錄)、[herdr](#herdr) 與 [session 之間的訊息](#session-之間的訊息)的風險也同樣存在。
+> 能使用主機的 Docker socket，就等於有主機的管理權限：agent 可以啟動一個能讀取和修改所有檔案的容器。rootless Docker 下，則只有你自己的權限。[整個家目錄](#掛入更多目錄)、[herdr](#herdr) 與 [session 之間的訊息](#session-之間的訊息)的風險也同樣存在；`/tmp` 中有其他程式的 socket，例如 `tmux`，agent 可以透過它們在主機上執行指令。
 
 - 不共用網路時，執行 `just setup mode host no-network`。完全不使用 Docker 時，執行 `just setup mode host no-docker`。兩個字可以一起使用。其他項目則在之後使用 `just setup memory separate`、`just setup home off`、`just setup herdr off` 與 `just setup sessions off`。再執行一次 `just setup mode host`，只會改變網路與 Docker。
-- 主機與其他人共用時，建議使用 `no-docker`：容器沒有 socket，也沒有 privileged。此時不能使用 `docker`，Codex 沙箱中的指令也可能無法使用 `/proc`，例如 `ps`。
+- 只有 `no-docker` 不是安全界線：agent 仍可透過 herdr、session 與家目錄中的檔案影響主機。主機與其他人共用時，還要執行 `just setup herdr off`、`just setup sessions off` 與 `just setup home off`。此時容器沒有 socket 與 privileged，也沒有主機的 `/tmp`。不能使用 `docker`；rootful Docker 下也不能使用 `sudo`；Codex 沙箱中的指令可能無法使用 `/proc`，例如 `ps`。
 - 在工作區、家目錄與 `/tmp` 中，`docker run -v` 使用的路徑與主機相同。其他目錄以 `just setup mount` 加入。主機的家目錄不是 `/home/USER` 時，請改用工作區的絕對路徑。
 - 容器執行主機的 `docker` 與它的 plugin，例如 `docker compose`。除非登入由 credential helper 保存，否則會使用 `~/.docker` 的登入。Docker 必須是本機的 socket，由 `DOCKER_HOST` 與目前的 context 決定。
-- rootless Docker 下，網路是 Docker 的，不是主機的：`ip addr` 不同，也連不到主機 `127.0.0.1` 的服務。
-- profile 使用 `just in NAME mode host`。新的 profile 一開始是原本的模式。主機模式會取代 `[network] mode` 與 `[security] privileged`，並需要 Docker Compose 2.24.4 以上。
+- rootless Docker 早於 29.5，或設定了 `DOCKERD_ROOTLESS_ROOTLESSKIT_DETACH_NETNS=false` 時，有自己的網路：`ip addr` 不同，也連不到主機 `127.0.0.1` 的服務。能夠判斷時，`just setup mode host` 會提示。
+- 這個模式只用在 checkout 本身。profile 使用 `just in NAME mode host`。新的 profile 一開始是原本的模式。主機模式會取代 `[network] mode` 與 `[security] privileged`，並需要 Docker Compose 2.24.4 以上。
 
 ## 設定
 

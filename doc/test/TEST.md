@@ -1,6 +1,6 @@
 # TEST.md
 
-**193 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**199 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -125,6 +125,7 @@
 | `every container starts its pids at a place of its own` | Claude Code names its session list entries after them |
 | `the host's pids are left alone when the container shares them` | `pid: host` |
 | `a container that cannot choose its pids uses some up instead` | Not privileged |
+| `the container is ready without sudo` | `no-docker` under rootful Docker |
 | `the container is ready once its pids are spread` | The first CLI waits for it |
 | `the user owns the runtime directory Docker made for the sockets` | `just` writes to it |
 | `a runtime directory of the host or of somebody else stays as it is` | Mounted, or not as Docker makes it |
@@ -134,8 +135,10 @@
 | Test | Description |
 |------|-------------|
 | `just setup mode host shares everything but the logins, and can be undone` | One command |
-| `just setup mode host says what differs under rootless Docker` | Network and rights |
-| `just setup mode container restores the earlier settings` | `login codex`, `separate`; twice |
+| `just setup mode host says so when a rootless Docker has a network of its own` | Before 29.5; silent if unknown |
+| `just setup mode container restores the earlier settings` | `login codex`, home, herdr; twice |
+| `just setup mode container leaves no settings behind in a checkout without its own` | No `[[volumes]]` |
+| `just setup mode container restores the user's own mounts and env_90` | Keeps a workspace changed since |
 | `changing the options keeps what was turned off` | `no-network`, `no-docker` |
 | `a failing just setup mode host changes nothing` | Old Compose, `setup.sh` fails |
 | `just setup mode refuses what it does not know` | Nothing is saved |
@@ -144,6 +147,9 @@
 | `host mode stops when the Docker is not a local socket` | TCP, missing socket |
 | `host mode uses the host's Docker login unless a helper program keeps it` | `DOCKER_CONFIG` |
 | `the original mode sets no network, privileges or Docker` | Unchanged |
+| `a container without sudo gets a runtime directory of its own` | `no-docker` under rootful Docker |
+| `host mode of the checkout changes nothing for its profiles` | `compose.host.yaml` |
+| `a profile can turn off what the checkout turned on` | herdr and sessions |
 | `a profile has its own mode and herdr setting` | `just in NAME mode`, `herdr`, `sessions` |
 | `messages between sessions turned on in a profile are for that profile only` | Other containers unchanged |
 | `herdr turned on in a profile is mounted in that profile only` | Other containers unchanged |

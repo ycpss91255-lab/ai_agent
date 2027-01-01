@@ -197,7 +197,7 @@ just in work stop
 
 ## herdr
 
-With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout; for one profile, use `just in NAME herdr on`. `just setup herdr off` turns it off.
+With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout; for one profile, use `just in NAME herdr on` or `just in NAME herdr off`. `just setup herdr off` turns it off.
 
 > [!WARNING]
 > The agents can then open panes on the host, type into every pane and read its output. They can run any command on the host as you, outside the container. The directory of herdr's socket is mounted too; for the default session it holds herdr's settings and logs, and the sockets of all named sessions.
@@ -210,7 +210,7 @@ With `just setup herdr on`, the agents in the container can use the `herdr` of t
 
 ## Messages between sessions
 
-With `just setup sessions on`, then `just docker stop`, Claude Code sessions in the container, in other containers of this checkout and on the host can list each other and send messages, also with separate memory. This applies to every profile of the checkout; for one profile, use `just in NAME sessions on`. `just setup sessions off` turns it off.
+With `just setup sessions on`, then `just docker stop`, Claude Code sessions in the container, in other containers of this checkout and on the host can list each other and send messages, also with separate memory. This applies to every profile of the checkout; for one profile, use `just in NAME sessions on` or `just in NAME sessions off`. `just setup sessions off` turns it off.
 
 > [!WARNING]
 > The agents in the container can then send messages to your sessions on the host, and learn their names and directories. A session on the host may act on such a message with its own permissions, outside the container.
@@ -232,14 +232,14 @@ To use the container only for its separate logins, run `just setup mode host`, t
 | ssh-agent, `gh`, terminal colours | The host's | The host's |
 
 > [!WARNING]
-> Whoever can use the host's Docker socket has administrator rights on the host: an agent can start a container that reads and changes every file. Under rootless Docker, it has only your own rights. The risks of [the whole home directory](#mount-more-directories), [herdr](#herdr) and [messages between sessions](#messages-between-sessions) apply too.
+> Whoever can use the host's Docker socket has administrator rights on the host: an agent can start a container that reads and changes every file. Under rootless Docker, it has only your own rights. The risks of [the whole home directory](#mount-more-directories), [herdr](#herdr) and [messages between sessions](#messages-between-sessions) apply too, and `/tmp` holds sockets of other programs, such as `tmux`, through which an agent can run commands on the host.
 
 - To keep the network apart, run `just setup mode host no-network`. To use no Docker at all, run `just setup mode host no-docker`. The two words can be combined. For the rest, use `just setup memory separate`, `just setup home off`, `just setup herdr off` and `just setup sessions off` afterwards. Running `just setup mode host` again changes only the network and Docker.
-- On a host that you share with others, prefer `no-docker`: the container then has neither the socket nor privileges. `docker` does not work in it, and commands in the Codex sandbox may not be able to use `/proc`, for example `ps`.
+- `no-docker` alone is not a security boundary: an agent can still act on the host through herdr, the sessions and the files in your home directory. On a host that you share with others, also run `just setup herdr off`, `just setup sessions off` and `just setup home off`. The container then has neither the socket nor privileges, nor `/tmp` of the host. `docker` does not work in it, nor `sudo` under rootful Docker, and commands in the Codex sandbox may not be able to use `/proc`, for example `ps`.
 - `docker run -v` takes the same paths as on the host for the workspace, the home directory and `/tmp`. Add other directories with `just setup mount`. If your home directory on the host is not `/home/USER`, use absolute paths of the workspace instead.
 - The container runs the host's `docker` and its plugins, such as `docker compose`. It uses the logins in `~/.docker`, unless a credential helper keeps them. Docker has to be a local socket; `DOCKER_HOST` and the current context select it.
-- Under rootless Docker, the network is that of Docker, not of the host: `ip addr` differs, and services on the host's `127.0.0.1` are out of reach.
-- For a profile, use `just in NAME mode host`. A new profile starts in the original mode. Host mode overrides `[network] mode` and `[security] privileged`, and needs Docker Compose 2.24.4 or newer.
+- Rootless Docker before 29.5, or with `DOCKERD_ROOTLESS_ROOTLESSKIT_DETACH_NETNS=false`, has a network of its own: `ip addr` differs, and services on the host's `127.0.0.1` are out of reach. `just setup mode host` says so when it can tell.
+- The mode applies only to the checkout itself. For a profile, use `just in NAME mode host`. A new profile starts in the original mode. Host mode overrides `[network] mode` and `[security] privileged`, and needs Docker Compose 2.24.4 or newer.
 
 ## Configuration
 
