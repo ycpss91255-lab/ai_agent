@@ -81,6 +81,15 @@ in_profile() { bash "${repo}/script/local/run/in.sh" "$@" </dev/null; }
   assert_line '[set][--base-path][./data/profile/abc][--local][environment.env_90][CLAUDE_CONFIG_DIR=/home/${USER_NAME}/.claude]'
 }
 
+@test "just setup profile login keeps only the logins inside the profile" {
+  run profile login codex
+  assert_success
+  assert_equal "$(cat "${state}/login/enabled")" "codex"
+  assert [ ! -e "${repo}/data/login" ]
+  run cat "${CALLS}"
+  refute_line --partial 'memory/'
+}
+
 @test "just setup profile again keeps the user's settings and logins" {
   run profile separate
   echo '# edited' >>"${state}/setup.local.toml"

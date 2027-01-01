@@ -57,3 +57,21 @@ agent() { python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys
   assert_output ""
   assert [ ! -e "${repo}/compose.host.yaml" ]
 }
+
+@test "a separate login gets its own directory over the host's" {
+  mkdir -p "${repo}/data/login"
+  printf 'claude\nagy\n' >"${repo}/data/login/enabled"
+  run mounts
+  assert_success
+  assert_output "${HOME}/.claude /run/host-home/.claude
+${repo}/data/login/claude /home/me/.claude
+${HOME}/.gemini /run/host-home/.gemini
+${repo}/data/login/gemini /home/me/.gemini"
+  assert_equal "$(stat -c %a "${repo}/data/login/claude")" "700"
+  run jq -r .services.devel.environment.CLAUDE_CONFIG_DIR "${repo}/compose.host.yaml"
+  assert_output "/home/me/.claude"
+  echo codex >"${repo}/data/login/enabled"
+  run mounts
+  run jq -r .services.devel.environment.CLAUDE_CONFIG_DIR "${repo}/compose.host.yaml"
+  assert_output "null"
+}

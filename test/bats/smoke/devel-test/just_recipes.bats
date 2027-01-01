@@ -245,6 +245,38 @@ STUB
   assert_line '[remove][--local][environment.env_90]'
 }
 
+@test "just setup memory login separates only the chosen logins" {
+  memory_checkout
+  run bash "${repo}/script/local/setup/memory.sh" login claude codex
+  assert_success
+  assert_equal "$(cat "${repo}/data/login/enabled")" $'claude\ncodex'
+  assert_equal "$(stat -c %a "${repo}/data/login")" "700"
+  run cat "${CALLS}"
+  assert_line '[set][--local][volumes.mount_2][${HOME}/.claude:/home/${USER_NAME}/.claude]'
+  assert_line "[apply]"
+  run bash "${repo}/script/local/setup/memory.sh" login
+  assert_equal "$(cat "${repo}/data/login/enabled")" $'claude\ncodex\nagy'
+  touch "${repo}/data/login/keep"
+  for mode in shared separate; do
+    echo claude >"${repo}/data/login/enabled"
+    run bash "${repo}/script/local/setup/memory.sh" "${mode}"
+    assert_success
+    assert [ ! -e "${repo}/data/login/enabled" ]
+  done
+  assert [ -e "${repo}/data/login/keep" ]
+}
+
+@test "just setup memory refuses a CLI it does not know" {
+  memory_checkout
+  run bash "${repo}/script/local/setup/memory.sh" login claude gemini
+  assert_failure
+  assert_output --partial "claude|codex|agy"
+  run bash "${repo}/script/local/setup/memory.sh" shared claude
+  assert_failure
+  assert [ ! -e "${CALLS}" ]
+  assert [ ! -e "${repo}/data/login" ]
+}
+
 @test "just setup memory leaves the user's own env_90 alone" {
   memory_checkout
   ENV_90=MYVAR=keep run bash "${repo}/script/local/setup/memory.sh" separate

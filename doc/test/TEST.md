@@ -1,6 +1,6 @@
 # TEST.md
 
-**113 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**122 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -84,6 +84,16 @@
 | `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 
+## test/bats/smoke/devel-test/link_host_login.bats
+
+| Test | Description |
+|------|-------------|
+| `everything but the logins is linked to the host` | Writes reach the host |
+| `only the mounted CLIs are linked` | Per-CLI choice |
+| `linking again adds new entries, drops stale ones and keeps the container's files` | Nothing is overwritten |
+| `the host's claude.json is copied once and without its account` | No mixed accounts |
+| `every command in the container sees the linked entries` | `as-host-user` |
+
 ## test/bats/smoke/devel-test/runc_rootless.bats
 
 | Test | Description |
@@ -121,6 +131,7 @@
 | `the host's ssh-agent is mounted at the same path` | `SSH_AUTH_SOCK` |
 | `the host's ccstatusline settings are mounted unless the memory is separate` | Status line |
 | `a profile gets its own list of mounts` | Separate profile |
+| `a separate login gets its own directory over the host's` | `data/login/` |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
@@ -128,6 +139,7 @@
 |------|-------------|
 | `just setup profile gives a workspace its own settings and shares the image` | One checkout, several workspaces |
 | `just setup profile separate keeps the logins inside the profile` | Accounts are kept apart |
+| `just setup profile login keeps only the logins inside the profile` | Second account |
 | `just setup profile again keeps the user's settings and logins` | Edits and logins stay |
 | `just setup profile refuses bad input and leaves nothing behind` | Name, directory and mode |
 | `just in starts the profile's own container and passes arguments and exit code` | Usable in scripts |
@@ -164,6 +176,8 @@
 | `just setup workspace rejects a path base cannot mount` | Spaces and colons |
 | `just setup memory separate keeps logins and memory in the checkout` | Other mounts stay |
 | `just setup memory shared goes back to the host's logins and memory` | Nothing is deleted |
+| `just setup memory login separates only the chosen logins` | Memory stays shared |
+| `just setup memory refuses a CLI it does not know` | Nothing changes |
 | `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
 
