@@ -1,10 +1,10 @@
 # TEST.md
 
-**122 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**136 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
-### AI tools (13)
+### AI tools (14)
 
 | Test | Description |
 |------|-------------|
@@ -19,6 +19,7 @@
 | `just is available at the pinned version` | The version base pins |
 | `git uses gh's login for GitHub` | HTTPS only |
 | `the directory above gh's login is writable` | Docker would create it as root |
+| `the directories above common mounts are writable` | Docker would create them as root |
 | `node is available` | Node.js runtime |
 | `npm is available` | npm package manager |
 
@@ -83,6 +84,7 @@
 | `a login shell finds the agent CLI wrappers` | `/etc/profile` resets PATH |
 | `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
+| `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
 
 ## test/bats/smoke/devel-test/link_host_login.bats
 
@@ -122,6 +124,7 @@
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
 | `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
+| `nothing in a mounted home is copied, chowned or taken for the workspace` | Rootful and rootless |
 
 ## test/bats/smoke/devel-test/host_mounts.bats
 
@@ -132,6 +135,11 @@
 | `the host's ccstatusline settings are mounted unless the memory is separate` | Status line |
 | `a profile gets its own list of mounts` | Separate profile |
 | `a separate login gets its own directory over the host's` | `data/login/` |
+| `the chosen directories are mounted, read-only if asked` | `just setup mount` |
+| `a chosen directory that is gone stops the start and is not created` | Host side |
+| `the whole home is mounted under the agent directories and without ~/work` | `just setup home` |
+| `git finds the image's gh when the home is mounted` | The host's `gh` may be elsewhere |
+| `nothing is created in the home for a mount inside it` | Docker would create it |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
@@ -149,6 +157,7 @@
 | `just run uses the checkout's own compose project` | Host variables do not change the target |
 | `just in refuses to start without the profile's workspace` | No empty or wrong directory |
 | `just in generates the settings again after the checkout moved` | Separate logins stay visible |
+| `just in chooses the mounts of the profile, which start as a copy` | `just in NAME mount` and `home` |
 | `just setup profile asks to stop a container whose name would change` | No container is left behind |
 | `just in does not generate the settings again when nothing is newer` | Same time stamp |
 | `just in asks for a build when the image is missing` | Image is shared |
@@ -180,6 +189,16 @@
 | `just setup memory refuses a CLI it does not know` | Nothing changes |
 | `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
+
+## test/bats/smoke/devel-test/just_mount.bats
+
+| Test | Description |
+|------|-------------|
+| `just setup mount keeps the path by default and can be repeated, listed and undone` | Nothing else changes |
+| `just setup mount keeps the path of a symlink` | `~/.ssh` may be one |
+| `just setup mount refuses what it cannot mount` | Nothing is saved |
+| `just setup home is off until it is chosen and can be undone` | States the risk |
+| `just setup home needs a Compose that can replace the list of mounts` | `!override` |
 
 ## script/ci/release_archive_check.sh
 

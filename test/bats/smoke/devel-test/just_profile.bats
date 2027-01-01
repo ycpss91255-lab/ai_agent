@@ -250,3 +250,26 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   assert_failure
   assert_output --partial "claude|codex|agy|shell|stop"
 }
+
+@test "just in chooses the mounts of the profile, which start as a copy" {
+  mkdir -p "${repo}/data" "${BATS_TEST_TMPDIR}/dir"
+  printf 'rw\t/a\t/a\n' >"${repo}/data/mounts"
+  touch "${repo}/data/home"
+  run profile
+  assert_success
+  assert [ -e "${state}/home" ]
+  assert_equal "$(cat "${state}/mounts")" $'rw\t/a\t/a'
+  run in_profile abc mount "${BATS_TEST_TMPDIR}/dir" ro
+  assert_success
+  assert_output --partial "just in abc stop"
+  run in_profile abc home off
+  assert_success
+  run in_profile abc mount /a off
+  assert_success
+  run profile
+  assert_success
+  assert_equal "$(cat "${state}/mounts")" $'ro\t'"${BATS_TEST_TMPDIR}/dir"$'\t'"${BATS_TEST_TMPDIR}/dir"
+  assert [ ! -e "${state}/home" ]
+  assert_equal "$(cat "${repo}/data/mounts")" $'rw\t/a\t/a'
+  assert [ -e "${repo}/data/home" ]
+}

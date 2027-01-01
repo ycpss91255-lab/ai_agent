@@ -130,3 +130,21 @@ rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
   assert_success
   assert_line "argv: as-host-user claude --resume"
 }
+
+@test "an interactive shell with the host's startup files still moves and starts the image's CLIs" {
+  export HOME="${BATS_TEST_TMPDIR}/home"
+  mkdir -p "${HOME}/.local/bin"
+  echo 'PATH="${HOME}/.local/bin:${PATH}"' >"${HOME}/.bashrc"
+  printf '#!/bin/sh\necho "the host'"'"'s"\n' | tee "${HOME}/.local/bin/claude" "${HOME}/.local/bin/codex" >"${HOME}/.local/bin/agy"
+  chmod +x "${HOME}"/.local/bin/*
+  rootful
+  for cli in claude codex agy; do
+    run bash -ic "${cli} --version"
+    assert_success
+    refute_output --partial "the host's"
+  done
+  rootless
+  stub as-host-user 'echo "as-host-user $*"'
+  run bash -i </dev/null
+  assert_output --partial "as-host-user bash"
+}

@@ -75,3 +75,85 @@ ${repo}/data/login/gemini /home/me/.gemini"
   run jq -r .services.devel.environment.CLAUDE_CONFIG_DIR "${repo}/compose.host.yaml"
   assert_output "null"
 }
+
+@test "the chosen directories are mounted, read-only if asked" {
+  mkdir -p "${repo}/data" "${BATS_TEST_TMPDIR}/a b" "${HOME}/.config/ccstatusline"
+  printf '%s\t%s\t%s\n' rw "${BATS_TEST_TMPDIR}/a b" "/x/a b" ro "${HOME}/.config/ccstatusline" /home/me/.config/ccstatusline >"${repo}/data/mounts"
+  run mounts
+  assert_success
+  assert_line "${BATS_TEST_TMPDIR}/a b /x/a b"
+  assert_equal "$(jq -c '[.services.devel.volumes[] | [.target, .read_only]]' "${repo}/compose.host.yaml")" \
+    '[["/home/me/.config/ccstatusline",true],["/x/a b",null]]'
+}
+
+@test "a chosen directory that is gone stops the start and is not created" {
+  mkdir -p "${repo}/data"
+  printf 'rw\t%s\t/x\n' "${BATS_TEST_TMPDIR}/gone" >"${repo}/data/mounts"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial "just setup mount ${BATS_TEST_TMPDIR}/gone off"
+  assert [ ! -e "${BATS_TEST_TMPDIR}/gone" ]
+}
+
+home_checkout() {
+  mkdir -p "${repo}/data/login" "${HOME}/.claude" "${HOME}/.codex" "${BATS_TEST_TMPDIR}/ws"
+  printf 'USER_NAME=me\nWS_PATH=%s\n' "${BATS_TEST_TMPDIR}/ws" >"${repo}/.env.generated"
+  touch "${repo}/data/home"
+  cat >"${repo}/compose.yaml" <<'YAML'
+services:
+  devel:
+    ports:
+      - 1:2
+    volumes:
+      - ${WS_PATH}:/home/${USER_NAME}/work
+      - ${WS_PATH}:${WS_PATH}
+      - ${HOME}/.claude:/home/${USER_NAME}/.claude
+      - ${HOME}/.codex:/home/${USER_NAME}/.codex
+      - ./data/host-claude:/run/host-claude:ro
+    logging:
+      driver: json-file
+
+  test:
+    volumes:
+      - /other:/other
+YAML
+}
+
+host_volumes() { sed 's/"volumes": !override /"volumes": /' "${repo}/compose.host.yaml" | jq -c "$1"; }
+
+@test "the whole home is mounted under the agent directories and without ~/work" {
+  home_checkout
+  echo codex >"${repo}/data/login/enabled"
+  before="$(cd "${HOME}" && find . | LC_ALL=C sort)"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  assert grep -Fq '"volumes": !override [' "${repo}/compose.host.yaml"
+  assert_equal "$(host_volumes '[.services.devel.volumes[] | if type == "string" then . else .target end]')" \
+    '["${WS_PATH}:${WS_PATH}","${HOME}/.claude:/home/${USER_NAME}/.claude","./data/host-claude:/run/host-claude:ro","/home/me","/run/host-home/.codex","/home/me/.codex"]'
+  assert_equal "$(host_volumes .services.devel.working_dir)" '"${WS_PATH}"'
+  assert_equal "$(host_volumes .services.devel.environment.DOCKER_CONFIG)" '"/tmp/.docker"'
+  assert_equal "$(cd "${HOME}" && find . | LC_ALL=C sort)" "${before}"
+}
+
+@test "git finds the image's gh when the home is mounted" {
+  home_checkout
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  printf '[credential "https://github.com"]\n\thelper =\n\thelper = !/opt/brew/bin/gh auth git-credential\n' >"${HOME}/.gitconfig"
+  mapfile -t variables < <(host_volumes .services.devel.environment | jq -r 'to_entries[] | select(.key | startswith("GIT_")) | "\(.key)=\(.value)"')
+  GH_TOKEN=token-of-gh run env "${variables[@]}" git credential fill <<<$'protocol=https\nhost=github.com\n'
+  assert_success
+  assert_line "password=token-of-gh"
+}
+
+@test "nothing is created in the home for a mount inside it" {
+  home_checkout
+  mkdir -p "${BATS_TEST_TMPDIR}/extra"
+  printf 'rw\t%s\t/home/me/extra\n' "${BATS_TEST_TMPDIR}/extra" >"${repo}/data/mounts"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial "${HOME}/extra does not exist"
+  mkdir "${HOME}/extra"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+}
