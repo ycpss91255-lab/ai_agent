@@ -92,7 +92,9 @@ done
 status=0
 output="$(just run shell -c 'echo lost >&2; exit 3' 2>&1 </dev/null)" || status=$?
 [[ "${status}" == 3 && "${output}" == *lost* && "${output}" != *recipe* ]] || fail "just run shell does not pass on only the command's own failure"
-if [[ "$(just run codex --no-such-flag 2>&1 </dev/null)" == *recipe* ]]; then fail "just run codex adds its own error message"; fi
+for cli in claude codex agy; do
+  if [[ "$(just run "${cli}" --no-such-flag 2>&1 </dev/null)" == *recipe* ]]; then fail "just run ${cli} adds its own error message"; fi
+done
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 
 mkdir -p "${HOME}/.config/gh"
@@ -118,6 +120,8 @@ run_block 5
 project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
 image="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${project}:devel"
 run_block 8
+if output="$(just run shell -c true 2>&1 </dev/null)"; then fail "just run works without an image"; fi
+[[ "${output}" == *'just docker build'* ]] || fail "just run does not ask for a build when the image is missing"
 run_block 9
 [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${project}")" ]] || fail "the cleanup left a container"
 if docker image inspect "${image}" >/dev/null 2>&1; then fail "the cleanup left the image"; fi

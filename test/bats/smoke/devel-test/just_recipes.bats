@@ -35,6 +35,23 @@ checkout() {
 [exec][-T][--][claude][-p][a b]"
 }
 
+@test "just run asks for a build when the image is missing" {
+  printf 'DOCKER_HUB_USER=me\nIMAGE_NAME=ai_agent\n' >>"${repo}/.env.generated"
+  cat >"${BATS_TEST_TMPDIR}/bin/docker" <<'STUB'
+#!/bin/bash
+[[ "$*" == "image inspect me/ai_agent:devel" ]] || exit 0
+echo "${INSPECT_ERROR}" >&2
+exit 1
+STUB
+  INSPECT_ERROR="Error response from daemon: No such image: me/ai_agent:devel" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_failure
+  assert_output --partial "just docker build"
+  assert [ ! -e "${CALLS}" ]
+  INSPECT_ERROR="failed to connect to the docker API" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  refute_output --partial "just docker build"
+  assert_equal "$(head -n 1 "${CALLS}")" "[run][-d]"
+}
+
 @test "just run enters the running container" {
   RUNNING=abc123 run bash "${repo}/script/local/run/agent.sh" agy </dev/null
   assert_success
