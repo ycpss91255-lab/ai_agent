@@ -32,3 +32,8 @@ mount *args:
 [positional-arguments]
 home *args:
     @./script/local/setup/home.sh "$@"
+
+[doc('Let the container control the host herdr it was started from: on|off.')]
+[positional-arguments]
+herdr mode:
+    @./script/local/setup/herdr.sh "$1"

@@ -23,6 +23,7 @@
 - [掛入更多目錄](#掛入更多目錄)
 - [分開記憶與登入](#分開記憶與登入)
 - [多個工作區](#多個工作區)
+- [herdr](#herdr)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [更新 CLI](#更新-cli)
@@ -113,7 +114,7 @@ just docker stop
 - 其他都是選用：[分開記憶](#分開記憶與登入)、[多個工作區](#多個工作區)與[設定](#設定)。
 - 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
 - 先離開 CLI 或 shell，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
-- 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
+- 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。要讓 agent 也能使用 herdr，請見 [herdr](#herdr)。
 
 ## 與主機共用的內容
 
@@ -123,6 +124,7 @@ just docker stop
 | 工作區 | 相同的絕對路徑，以及 `~/work` | 可讀寫 |
 | `~/.config/ccstatusline` | 家目錄下的相同路徑 | 可讀寫；存在時才掛入 |
 | `SSH_AUTH_SOCK` 的 ssh-agent | 相同路徑 | 正在執行時才帶入 |
+| herdr 與它的 socket | `/usr/local/bin/herdr`；socket 為相同路徑 | 唯讀；執行 `just setup herdr on` 後才帶入 |
 | `~/.claude.json`、`~/.gitconfig` | 相同路徑 | 建立容器時複製 |
 
 - agent 以絕對路徑查找記憶、信任設定與歷史，所以工作區保留主機的路徑。在 `~/work` 啟動的 CLI 會切換過去；rootless Docker 下，shell 也會。
@@ -189,6 +191,19 @@ just in work stop
 - 設定在 `data/profile/NAME/setup.local.toml`，一開始是 `setup.local.toml` 的副本。可以直接編輯，執行 `just in NAME stop` 後生效。
 - 要更換目錄或記憶的方式，就再執行一次 `just setup profile`。執行過 `just setup slug` 時，先執行 `just in NAME stop`，再執行 `just setup profile`。
 - 要移除 profile，先停止它，再刪除 `data/profile/NAME/`。分開的登入與記憶也在裡面。
+
+## herdr
+
+執行 `just setup herdr on` 後，容器中的 agent 可以使用啟動它的 pane 的 `herdr`，herdr 也會把它們列為 agent。接著執行 `just docker stop`，再從 herdr 的 pane 啟動容器。這會套用到此 checkout 的所有 profile。`just setup herdr off` 可以關閉。
+
+> [!WARNING]
+> 開啟後，agent 可以在主機上開啟 pane、對每個 pane 輸入並讀取其輸出。它們能以你的身分在主機上、容器之外執行任何指令。
+
+- herdr 會列出 `just run claude`、`just run codex`、`just run agy`，以及 `just in NAME` 啟動的 CLI，並顯示狀態：`working`；`blocked` 表示 agent 正在等待核准；`idle` 或 `done`。腳本可使用 `herdr agent list`、`herdr agent get` 或 `herdr agent wait`。
+- 在 `just run shell` 中啟動的 CLI，herdr 不會列出。
+- herdr 開啟的 pane 是主機上的 shell。要從那裡啟動容器中的 agent，請在 checkout 中使用 `just run`。
+- 容器若在 herdr 之外或從另一個 herdr session 啟動，`just run` 會提示，並在沒有 herdr 的情況下啟動 CLI。請執行 `just docker stop`，再從該 pane 啟動。herdr 更新後也要這樣做。
+- herdr 重新啟動時，它的 Claude Code 與 Codex integration 會在主機上接續對話，而不是在容器中。若不要這樣，請在 herdr 設定檔的 `[session]` 下設定 `resume_agents_on_restore = false`。
 
 ## 設定
 

@@ -20,6 +20,8 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup home off` | ai_agent | `readme` | |
 | `just in NAME mount` | ai_agent | `docker-build` | 單元測試 |
 | `just in NAME home` | ai_agent | `docker-build` | 單元測試 |
+| `just setup herdr on` | ai_agent | `readme` | CI 沒有 herdr；檢查 CLI 照常啟動並提示，實機以獨立的 herdr session 手動驗證 |
+| `just setup herdr off` | ai_agent | `readme` | 檢查恢復原本的行為 |
 | `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |

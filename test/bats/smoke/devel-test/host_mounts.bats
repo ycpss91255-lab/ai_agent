@@ -7,7 +7,7 @@ setup() {
   mkdir -p "${repo}/script" "${HOME}"
   cp -r /lint/local "${repo}/script/local"
   echo "USER_NAME=me" >"${repo}/.env.generated"
-  unset SSH_AUTH_SOCK
+  unset SSH_AUTH_SOCK "${!HERDR_@}"
 }
 
 mounts() {
@@ -18,7 +18,7 @@ import json, sys
 for volume in json.load(open(sys.argv[1]))["services"]["devel"]["volumes"]:
     assert volume["type"] == "bind"
     assert volume["bind"] == {"create_host_path": False}
-    print(volume["source"], volume["target"])
+    print(volume["source"], volume["target"], *(["ro"] if volume.get("read_only") else []))
 PY
 }
 
@@ -159,4 +159,26 @@ host_volumes() { sed 's/"volumes": !override /"volumes": /' "${repo}/compose.hos
   mkdir "${HOME}/extra"
   run bash "${repo}/script/local/run/host_mounts.sh"
   assert_success
+}
+
+@test "herdr is mounted read-only in a herdr pane once the user turned it on" {
+  mkdir "${HOME}/herdr"
+  agent "${HOME}/herdr/herdr.sock"
+  install -m 0755 /dev/null "${HOME}/bin-herdr"
+  export HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr/herdr.sock" HERDR_BIN_PATH="${HOME}/bin-herdr"
+  run mounts
+  assert_success
+  assert_output ""
+  mkdir -p "${repo}/data"
+  touch "${repo}/data/herdr"
+  run mounts
+  assert_success
+  assert_output "${HOME}/herdr ${HOME}/herdr ro
+${HOME}/bin-herdr /usr/local/bin/herdr ro"
+  HERDR_ENV="" run mounts
+  assert_output ""
+  rm "${HERDR_SOCKET_PATH}"
+  run mounts
+  assert_success
+  assert_output ""
 }

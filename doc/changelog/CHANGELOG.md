@@ -47,6 +47,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - `just setup mount DIR` mounts another directory of the host, and `just setup home` the whole home directory (#115).
 - `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
+- `just setup herdr on` lets the agents in the container use the host's herdr, and herdr lists them as agents (#122). Off by default: it gives the container control of the host's panes.
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).

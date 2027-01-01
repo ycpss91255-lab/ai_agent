@@ -23,6 +23,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - [ほかのディレクトリをマウントする](#ほかのディレクトリをマウントする)
 - [メモリとログインを分ける](#メモリとログインを分ける)
 - [複数のワークスペース](#複数のワークスペース)
+- [herdr](#herdr)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [CLI の更新](#cli-の更新)
@@ -113,7 +114,7 @@ just docker stop
 - それ以外は任意です：[メモリの分離](#メモリとログインを分ける)、[複数のワークスペース](#複数のワークスペース)、[設定](#設定)。
 - 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
 - ターミナルを閉じる前に CLI またはシェルを終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
-- [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。herdr は pane を表示しますが、CLI を agent として一覧に出しません。
+- [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。agent にも herdr を使わせるには、[herdr](#herdr) を参照してください。
 
 ## ホストと共有する内容
 
@@ -123,6 +124,7 @@ just docker stop
 | ワークスペース | 同じ絶対パスと `~/work` | 読み書き可 |
 | `~/.config/ccstatusline` | ホームディレクトリ下の同じパス | 読み書き可。存在する場合のみ |
 | `SSH_AUTH_SOCK` の ssh-agent | 同じパス | 実行中の場合のみ |
+| herdr とそのソケット | `/usr/local/bin/herdr`。ソケットは同じパス | 読み取り専用。`just setup herdr on` を実行した場合のみ |
 | `~/.claude.json`、`~/.gitconfig` | 同じパス | コンテナ作成時にコピー |
 
 - agent はメモリ、信頼設定、履歴を絶対パスで探すため、ワークスペースはホストのパスのままです。`~/work` で起動した CLI はそのパスに移動します。rootless Docker ではシェルも移動します。
@@ -189,6 +191,19 @@ just in work stop
 - 設定は `data/profile/NAME/setup.local.toml` にあり、最初は `setup.local.toml` のコピーです。直接編集でき、`just in NAME stop` の後に反映されます。
 - ディレクトリやメモリの方式を変えるときは、`just setup profile` をもう一度実行します。`just setup slug` を実行した後は、先に `just in NAME stop`、次に `just setup profile` を実行します。
 - profile を削除するには、停止してから `data/profile/NAME/` を削除します。分けたログインとメモリもその中にあります。
+
+## herdr
+
+`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。`just setup herdr off` で無効にします。
+
+> [!WARNING]
+> 有効にすると、agent はホスト上で pane を開き、すべての pane に入力し、その出力を読めます。コンテナの外で、あなたの権限でホストの任意のコマンドを実行できます。
+
+- herdr は `just run claude`、`just run codex`、`just run agy` と、`just in NAME` で起動した CLI を状態とともに一覧に出します。状態は `working`、承認待ちの `blocked`、`idle`、`done` です。スクリプトでは `herdr agent list`、`herdr agent get`、`herdr agent wait` を使えます。
+- `just run shell` の中で起動した CLI は、herdr の一覧に出ません。
+- herdr が開く pane はホストのシェルです。そこからコンテナ内の agent を起動するには、checkout で `just run` を使います。
+- コンテナが herdr の外、または別の herdr セッションから起動されていた場合、`just run` はその旨を表示し、herdr なしで CLI を起動します。`just docker stop` を実行してから、その pane で起動してください。herdr を更新した後も同じです。
+- herdr を再起動すると、Claude Code と Codex の integration は、コンテナ内ではなくホスト上で会話を再開します。これを防ぐには、herdr の設定ファイルの `[session]` に `resume_agents_on_restore = false` を設定します。
 
 ## 設定
 
