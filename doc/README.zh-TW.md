@@ -21,6 +21,7 @@
 - [日常使用](#日常使用)
 - [與主機共用的內容](#與主機共用的內容)
 - [分開記憶與登入](#分開記憶與登入)
+- [多個工作區](#多個工作區)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [更新 CLI](#更新-cli)
@@ -108,7 +109,7 @@ just docker stop
 | `just docker stop` | 停止並移除容器；共用目錄以外的檔案會消失 |
 | `just docker build` | 更新後重新建置 image；執行中的容器在 `just docker stop` 之前仍使用舊的 |
 
-- 其他都是選用：[分開記憶](#分開記憶與登入)與[設定](#設定)。
+- 其他都是選用：[分開記憶](#分開記憶與登入)、[多個工作區](#多個工作區)與[設定](#設定)。
 - 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
 - 先離開 CLI 或 shell，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
@@ -139,6 +140,26 @@ just docker stop
 - 之後 agent 使用 checkout 中 Git 忽略的 `data/memory/`。請從容器重新登入。
 - 不會複製主機的記憶、設定或登入，包含 GitHub 的登入。agent 需要時，在 `just run shell` 中執行 `gh auth login`。這不是沙箱：agent 仍可使用工作區的所有檔案。
 - 執行 `just setup memory shared`，再執行 `just docker stop`，就會切回共用。兩個指令都不會刪除檔案。
+
+## 多個工作區
+
+一份 checkout 可以同時用於多個工作區。替每個工作區取名並指定目錄，再把 `just in NAME` 放在指令前面：
+
+```bash
+just setup profile abc ~/projects/abc_ws
+just setup profile work ~/projects/work_ws separate
+just in abc claude
+just in work shell
+just in abc stop
+just in work stop
+```
+
+- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell` 與 `stop`。參數會傳給 CLI。
+- 每個 profile 有自己的容器，全部使用這個 checkout 的 image，所以只要建置一次。
+- 加上 `separate`，profile 就有自己的記憶與登入，例如使用第二個帳號。不加則與主機共用。
+- 設定在 `data/profile/NAME/setup.local.toml`，一開始是 `setup.local.toml` 的副本。可以直接編輯，執行 `just in NAME stop` 後生效。
+- 要更換目錄或記憶的方式，就再執行一次 `just setup profile`。執行過 `just setup slug` 時，先執行 `just in NAME stop`，再執行 `just setup profile`。
+- 要移除 profile，先停止它，再刪除 `data/profile/NAME/`。分開的登入與記憶也在裡面。
 
 ## 設定
 
@@ -177,7 +198,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-接著刪除 checkout。**如果工作區就是 checkout 或在其中，先把專案移出，否則會一起刪除。** `data/memory/` 中分開的登入與記憶也會刪除。`grep ^WS_PATH= .env.generated` 會顯示工作區。
+接著刪除 checkout。**如果工作區就是 checkout 或在其中，先把專案移出，否則會一起刪除。** `data/memory/` 與 `data/profile/` 中分開的登入與記憶也會刪除。請先以 `just in NAME stop` 停止每個 profile。`grep ^WS_PATH= .env.generated` 會顯示工作區。
 
 ```bash
 cd .. && rm -rf ai_agent

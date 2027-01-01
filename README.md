@@ -21,6 +21,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - [Daily use](#daily-use)
 - [What is shared with the host](#what-is-shared-with-the-host)
 - [Separate memory and logins](#separate-memory-and-logins)
+- [Several workspaces](#several-workspaces)
 - [Configuration](#configuration)
 - [Rootless Docker](#rootless-docker)
 - [Update the CLIs](#update-the-clis)
@@ -108,7 +109,7 @@ These are the commands you need:
 | `just docker stop` | Stop and remove the container; files outside the shared directories are lost |
 | `just docker build` | Build the image again after an update; a running container keeps the old one until `just docker stop` |
 
-- Everything else is optional: [separate memory](#separate-memory-and-logins) and [configuration](#configuration).
+- Everything else is optional: [separate memory](#separate-memory-and-logins), [several workspaces](#several-workspaces) and [configuration](#configuration).
 - To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
 - Exit a CLI or shell before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
 - In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
@@ -139,6 +140,26 @@ just docker stop
 - The agents then use `data/memory/` in the checkout, which Git ignores. Log in again from the container.
 - Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. This is not a sandbox: the agents can still use every file in the workspace.
 - `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
+
+## Several workspaces
+
+One checkout can serve several workspaces at the same time. Give each a name and a directory, then put `just in NAME` before the command:
+
+```bash
+just setup profile abc ~/projects/abc_ws
+just setup profile work ~/projects/work_ws separate
+just in abc claude
+just in work shell
+just in abc stop
+just in work stop
+```
+
+- `just in NAME` takes `claude`, `codex`, `agy`, `shell` and `stop`. Arguments go to the CLI.
+- Every profile has its own container. All use the image of this checkout, so build it once.
+- Add `separate` to give a profile its own memory and logins, for example for a second account. Without it, the profile shares them with the host.
+- The settings are in `data/profile/NAME/setup.local.toml`, which starts as a copy of `setup.local.toml`. You can edit it; the changes apply after `just in NAME stop`.
+- Run `just setup profile` again to change the directory or the memory. After `just setup slug`, run `just in NAME stop` first, then `just setup profile`.
+- To remove a profile, stop it, then delete `data/profile/NAME/`. Separate logins and memory are in there.
 
 ## Configuration
 
@@ -177,7 +198,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-Then delete the checkout. **If the workspace is the checkout or inside it, move your projects out first; they are deleted too.** So are separate logins and memory in `data/memory/`. `grep ^WS_PATH= .env.generated` shows the workspace.
+Then delete the checkout. **If the workspace is the checkout or inside it, move your projects out first; they are deleted too.** So are separate logins and memory in `data/memory/` and `data/profile/`. Stop every profile first, with `just in NAME stop`. `grep ^WS_PATH= .env.generated` shows the workspace.
 
 ```bash
 cd .. && rm -rf ai_agent

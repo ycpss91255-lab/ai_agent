@@ -19,3 +19,9 @@
 
 mod? run 'run/justfile.run'
 mod? setup 'setup/justfile.setup'
+
+[doc('Use a profile: just in NAME claude|codex|agy|shell|stop.')]
+[no-exit-message]
+[positional-arguments]
+in profile command *args:
+    @exec ./script/local/run/in.sh "$@"

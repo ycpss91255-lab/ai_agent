@@ -21,6 +21,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - [日常の使い方](#日常の使い方)
 - [ホストと共有する内容](#ホストと共有する内容)
 - [メモリとログインを分ける](#メモリとログインを分ける)
+- [複数のワークスペース](#複数のワークスペース)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [CLI の更新](#cli-の更新)
@@ -108,7 +109,7 @@ just docker stop
 | `just docker stop` | コンテナを停止して削除。共有ディレクトリ以外のファイルは失われる |
 | `just docker build` | 更新後に image を再ビルド。実行中のコンテナは `just docker stop` まで古いまま |
 
-- それ以外は任意です：[メモリの分離](#メモリとログインを分ける)と[設定](#設定)。
+- それ以外は任意です：[メモリの分離](#メモリとログインを分ける)、[複数のワークスペース](#複数のワークスペース)、[設定](#設定)。
 - 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
 - ターミナルを閉じる前に CLI またはシェルを終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。herdr は pane を表示しますが、CLI を agent として一覧に出しません。
@@ -139,6 +140,26 @@ just docker stop
 - その後、agent は checkout 内の、Git が無視する `data/memory/` を使います。コンテナからログインし直してください。
 - GitHub のログインを含め、ホストのメモリ、設定、ログインはコピーされません。agent に必要な場合は、`just run shell` で `gh auth login` を実行します。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
 - `just setup memory shared` と `just docker stop` を実行すると、共有に戻ります。どちらのコマンドもファイルを削除しません。
+
+## 複数のワークスペース
+
+1 つの checkout で、複数のワークスペースを同時に使えます。それぞれに名前とディレクトリを指定し、コマンドの前に `just in NAME` を付けます：
+
+```bash
+just setup profile abc ~/projects/abc_ws
+just setup profile work ~/projects/work_ws separate
+just in abc claude
+just in work shell
+just in abc stop
+just in work stop
+```
+
+- `just in NAME` には `claude`、`codex`、`agy`、`shell`、`stop` を指定できます。引数は CLI に渡されます。
+- profile ごとに専用のコンテナがあります。すべてこの checkout の image を使うため、ビルドは 1 回で済みます。
+- `separate` を付けると、profile 専用のメモリとログインになります。2 つ目のアカウントなどに使えます。付けない場合はホストと共有します。
+- 設定は `data/profile/NAME/setup.local.toml` にあり、最初は `setup.local.toml` のコピーです。直接編集でき、`just in NAME stop` の後に反映されます。
+- ディレクトリやメモリの方式を変えるときは、`just setup profile` をもう一度実行します。`just setup slug` を実行した後は、先に `just in NAME stop`、次に `just setup profile` を実行します。
+- profile を削除するには、停止してから `data/profile/NAME/` を削除します。分けたログインとメモリもその中にあります。
 
 ## 設定
 
@@ -177,7 +198,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-次に checkout を削除します。**ワークスペースが checkout 自体またはその中にある場合は、先にプロジェクトを移動してください。一緒に削除されます。** `data/memory/` に分けて保存したログインとメモリも削除されます。`grep ^WS_PATH= .env.generated` でワークスペースを確認できます。
+次に checkout を削除します。**ワークスペースが checkout 自体またはその中にある場合は、先にプロジェクトを移動してください。一緒に削除されます。** `data/memory/` と `data/profile/` に分けて保存したログインとメモリも削除されます。先に `just in NAME stop` ですべての profile を停止してください。`grep ^WS_PATH= .env.generated` でワークスペースを確認できます。
 
 ```bash
 cd .. && rm -rf ai_agent
