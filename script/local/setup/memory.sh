@@ -34,7 +34,7 @@ for i in "${!mounts[@]}"; do
 done
 for target in "${!source[@]}"; do
   if [[ -z "${found["${target}"]:-}" ]]; then
-    echo "setup memory: no mount for ${target}; restore it from setup.toml first" >&2
+    echo "setup memory: no mount for ${target}; copy its [[volumes]] entry from setup.toml to setup.local.toml first" >&2
     exit 1
   fi
 done
