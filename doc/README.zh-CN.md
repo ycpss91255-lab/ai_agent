@@ -12,7 +12,7 @@
 在同一个容器中使用 Claude Code、OpenAI Codex 与 Antigravity CLI（`agy`），并共用主机的记忆、设置与登录。
 
 > [!WARNING]
-> 这不是沙箱。容器内的 agent 可以读写你的工作区，以及主机的 agent 设置与 hooks，而主机会执行这些 hooks；也可以使用你的 GitHub 登录。容器内有自己的 Docker daemon，所以以 privileged 模式运行。
+> 这不是沙箱。容器内的 agent 可以读写你的工作区，以及主机的 agent 设置与 hooks，而主机会执行这些 hooks；也可以使用你的 GitHub 登录。容器内有自己的 Docker daemon，所以以 privileged 模式运行；[主机模式](#主机模式)两者都没有，但可以使用主机的 Docker。
 
 ## 目录
 
@@ -25,6 +25,7 @@
 - [多个工作区](#多个工作区)
 - [herdr](#herdr)
 - [Session 之间的消息](#session-之间的消息)
+- [主机模式](#主机模式)
 - [设置](#设置)
 - [Rootless Docker](#rootless-docker)
 - [更新 CLI](#更新-cli)
@@ -112,7 +113,7 @@ just docker stop
 | `just docker stop` | 停止并移除容器；共用目录以外的文件会丢失 |
 | `just docker build` | 更新后重新构建 image；运行中的容器在 `just docker stop` 之前仍使用旧的 |
 
-- 其他都是可选的：[分开记忆](#分开记忆与登录)、[多个工作区](#多个工作区)与[设置](#设置)。
+- 其他都是可选的：[分开记忆](#分开记忆与登录)、[多个工作区](#多个工作区)、[主机模式](#主机模式)与[设置](#设置)。
 - 要在某个项目中启动，先用 `just run shell` 打开 shell，再执行 `cd my-project` 与 `claude`。
 - 先退出 CLI 或 shell，再关闭终端。否则它会继续在容器中运行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同样的 `just run` 命令。要让 agent 也能使用 herdr，请见 [herdr](#herdr)。
@@ -196,7 +197,7 @@ just in work stop
 
 ## herdr
 
-执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。这会应用到此 checkout 的所有 profile。`just setup herdr off` 可以关闭。
+执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME herdr on`。`just setup herdr off` 可以关闭。
 
 > [!WARNING]
 > 开启后，agent 可以在主机上打开 pane、对每个 pane 输入并读取其输出。它们能以你的身份在主机上、容器之外执行任何命令。
@@ -209,13 +210,36 @@ just in work stop
 
 ## Session 之间的消息
 
-执行 `just setup sessions on`，再执行 `just docker stop` 后，容器中、此 checkout 的其他容器中与主机上的 Claude Code session 可以互相列出并发送消息，记忆分开时也可以。这会应用到此 checkout 的所有 profile。`just setup sessions off` 可以关闭。
+执行 `just setup sessions on`，再执行 `just docker stop` 后，容器中、此 checkout 的其他容器中与主机上的 Claude Code session 可以互相列出并发送消息，记忆分开时也可以。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME sessions on`。`just setup sessions off` 可以关闭。
 
 > [!WARNING]
 > 开启后，容器中的 agent 可以发消息给你在主机上的 session，并得知它们的名称与目录。主机上的 session 可能按消息行动，使用的是它自己的权限，而且在容器之外。
 
 - 其他 checkout 的容器，也要在那里开启后才会加入。
 - 容器使用主机的 `XDG_RUNTIME_DIR`。主机没有设置时，socket 在 `/tmp/cc-socks`。
+
+## 主机模式
+
+只想用容器切换登录时，执行 `just setup mode host`，再执行 `just docker stop`，并从容器重新登录。其他部分会尽量和主机相同。`just setup mode container` 切回原本的模式，并还原先前的设置。
+
+| | 原本的模式 | 主机模式 |
+| --- | --- | --- |
+| 登录 | 与主机共用 | 分开，与 `just setup memory login` 相同 |
+| 网络与主机名 | 容器自己的 | 主机的 |
+| Docker | 自己的 daemon，容器使用 privileged | 通过 socket 使用主机的；不使用 privileged |
+| 文件 | 工作区与 agent 目录 | 整个主目录与 `/tmp` |
+| [herdr](#herdr)、[session 之间的消息](#session-之间的消息) | 关闭 | 开启 |
+| ssh-agent、`gh`、终端颜色 | 主机的 | 主机的 |
+
+> [!WARNING]
+> 能使用主机的 Docker socket，就等于有主机的管理权限：agent 可以启动一个能读取和修改所有文件的容器。rootless Docker 下，则只有你自己的权限。[整个主目录](#挂载更多目录)、[herdr](#herdr) 与 [session 之间的消息](#session-之间的消息)的风险也同样存在。
+
+- 不共用网络时，执行 `just setup mode host no-network`。完全不使用 Docker 时，执行 `just setup mode host no-docker`。两个词可以一起使用。其他项目则在之后使用 `just setup memory separate`、`just setup home off`、`just setup herdr off` 与 `just setup sessions off`。再执行一次 `just setup mode host`，只会改变网络与 Docker。
+- 主机与其他人共用时，建议使用 `no-docker`：容器没有 socket，也没有 privileged。此时不能使用 `docker`，Codex 沙箱中的命令也可能无法使用 `/proc`，例如 `ps`。
+- 在工作区、主目录与 `/tmp` 中，`docker run -v` 使用的路径与主机相同。其他目录以 `just setup mount` 加入。主机的主目录不是 `/home/USER` 时，请改用工作区的绝对路径。
+- 容器执行主机的 `docker` 与它的 plugin，例如 `docker compose`。除非登录由 credential helper 保存，否则会使用 `~/.docker` 的登录。Docker 必须是本机的 socket，由 `DOCKER_HOST` 与当前的 context 决定。
+- rootless Docker 下，网络是 Docker 的，不是主机的：`ip addr` 不同，也连不到主机 `127.0.0.1` 的服务。
+- profile 使用 `just in NAME mode host`。新的 profile 一开始是原本的模式。主机模式会取代 `[network] mode` 与 `[security] privileged`，并需要 Docker Compose 2.24.4 以上。
 
 ## 设置
 

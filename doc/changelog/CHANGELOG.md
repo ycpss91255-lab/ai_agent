@@ -49,6 +49,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
 - `just setup herdr on` lets the agents in the container use the host's herdr, and herdr lists them as agents (#122). Off by default: it gives the container control of the host's panes.
 - `just setup sessions on` lets Claude Code sessions in the containers and on the host list and message each other (#124). Off by default.
+- `just setup mode host` uses the container only for its separate logins: the network, Docker, home directory, herdr and sessions are the host's, and the container is not privileged (#123). `no-network` and `no-docker` keep those out, and `just setup mode container` goes back.
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).

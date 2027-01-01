@@ -12,7 +12,7 @@
 Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナで使います。ホストのメモリ、設定、ログインを共有します。
 
 > [!WARNING]
-> サンドボックスではありません。コンテナ内の agent は、ワークスペースと、ホストの agent 設定および hooks を読み書きできます。その hooks はホストで実行されます。あなたの GitHub ログインも使えます。コンテナ内で独自の Docker daemon が動くため、privileged で実行します。
+> サンドボックスではありません。コンテナ内の agent は、ワークスペースと、ホストの agent 設定および hooks を読み書きできます。その hooks はホストで実行されます。あなたの GitHub ログインも使えます。コンテナ内で独自の Docker daemon が動くため、privileged で実行します。[ホストモード](#ホストモード)ではどちらも使いませんが、ホストの Docker を使えます。
 
 ## 目次
 
@@ -25,6 +25,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - [複数のワークスペース](#複数のワークスペース)
 - [herdr](#herdr)
 - [セッション間のメッセージ](#セッション間のメッセージ)
+- [ホストモード](#ホストモード)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [CLI の更新](#cli-の更新)
@@ -112,7 +113,7 @@ just docker stop
 | `just docker stop` | コンテナを停止して削除。共有ディレクトリ以外のファイルは失われる |
 | `just docker build` | 更新後に image を再ビルド。実行中のコンテナは `just docker stop` まで古いまま |
 
-- それ以外は任意です：[メモリの分離](#メモリとログインを分ける)、[複数のワークスペース](#複数のワークスペース)、[設定](#設定)。
+- それ以外は任意です：[メモリの分離](#メモリとログインを分ける)、[複数のワークスペース](#複数のワークスペース)、[ホストモード](#ホストモード)、[設定](#設定)。
 - 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
 - ターミナルを閉じる前に CLI またはシェルを終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。agent にも herdr を使わせるには、[herdr](#herdr) を参照してください。
@@ -196,7 +197,7 @@ just in work stop
 
 ## herdr
 
-`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。`just setup herdr off` で無効にします。
+`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME herdr on` を使います。`just setup herdr off` で無効にします。
 
 > [!WARNING]
 > 有効にすると、agent はホスト上で pane を開き、すべての pane に入力し、その出力を読めます。コンテナの外で、あなたの権限でホストの任意のコマンドを実行できます。
@@ -209,13 +210,36 @@ just in work stop
 
 ## セッション間のメッセージ
 
-`just setup sessions on` を実行し、続けて `just docker stop` を実行すると、コンテナ内、この checkout の他のコンテナ内、ホスト上の Claude Code セッションが互いを一覧に出し、メッセージを送れるようになります。メモリを分けている場合も同じです。この設定は checkout のすべての profile に適用されます。`just setup sessions off` で無効にします。
+`just setup sessions on` を実行し、続けて `just docker stop` を実行すると、コンテナ内、この checkout の他のコンテナ内、ホスト上の Claude Code セッションが互いを一覧に出し、メッセージを送れるようになります。メモリを分けている場合も同じです。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME sessions on` を使います。`just setup sessions off` で無効にします。
 
 > [!WARNING]
 > 有効にすると、コンテナ内の agent はホスト上のセッションにメッセージを送り、その名前とディレクトリを知ることができます。ホスト上のセッションは、コンテナの外で、自身の権限でそのメッセージに従って動作する可能性があります。
 
 - 他の checkout のコンテナは、そちらでも有効にすると参加します。
 - コンテナはホストの `XDG_RUNTIME_DIR` を使います。ホストにない場合、ソケットは `/tmp/cc-socks` にあります。
+
+## ホストモード
+
+ログインの切り替えだけにコンテナを使うには、`just setup mode host` を実行し、続けて `just docker stop` を実行して、コンテナからログインし直します。ほかの部分は、できるだけホストと同じになります。`just setup mode container` で元のモードに戻り、以前の設定も復元されます。
+
+| | 元のモード | ホストモード |
+| --- | --- | --- |
+| ログイン | ホストと共有 | 分ける。`just setup memory login` と同じ |
+| ネットワークとホスト名 | コンテナ独自 | ホストのもの |
+| Docker | 独自の daemon。コンテナは privileged | socket 経由でホストのもの。privileged ではない |
+| ファイル | ワークスペースと agent のディレクトリ | ホームディレクトリ全体と `/tmp` |
+| [herdr](#herdr)、[セッション間のメッセージ](#セッション間のメッセージ) | オフ | オン |
+| ssh-agent、`gh`、ターミナルの色 | ホストのもの | ホストのもの |
+
+> [!WARNING]
+> ホストの Docker socket を使えることは、ホストの管理者権限を持つことと同じです。agent は、すべてのファイルを読み書きできるコンテナを起動できます。rootless Docker では、あなた自身の権限だけです。[ホームディレクトリ全体](#ほかのディレクトリをマウントする)、[herdr](#herdr)、[セッション間のメッセージ](#セッション間のメッセージ)のリスクもあります。
+
+- ネットワークを分けるには `just setup mode host no-network` を、Docker をまったく使わない場合は `just setup mode host no-docker` を実行します。2 つの語は同時に指定できます。ほかの項目は、その後に `just setup memory separate`、`just setup home off`、`just setup herdr off`、`just setup sessions off` を使います。`just setup mode host` をもう一度実行しても、変わるのはネットワークと Docker だけです。
+- ほかの人と共有するホストでは `no-docker` を勧めます。コンテナは socket も privileged も持ちません。この場合 `docker` は使えず、Codex のサンドボックス内のコマンドは `/proc` を使えないことがあります。例えば `ps` です。
+- ワークスペース、ホームディレクトリ、`/tmp` では、`docker run -v` にホストと同じパスを使えます。ほかのディレクトリは `just setup mount` で追加します。ホストのホームディレクトリが `/home/USER` でない場合は、ワークスペースの絶対パスを使ってください。
+- コンテナはホストの `docker` と、`docker compose` などの plugin を実行します。credential helper が保存している場合を除き、`~/.docker` のログインを使います。Docker はローカルの socket である必要があり、`DOCKER_HOST` と現在の context で決まります。
+- rootless Docker では、ネットワークはホストではなく Docker のものです。`ip addr` は異なり、ホストの `127.0.0.1` のサービスには接続できません。
+- profile では `just in NAME mode host` を使います。新しい profile は元のモードで始まります。ホストモードは `[network] mode` と `[security] privileged` より優先され、Docker Compose 2.24.4 以降が必要です。
 
 ## 設定
 

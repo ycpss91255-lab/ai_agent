@@ -1,6 +1,6 @@
 # TEST.md
 
-**157 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**181 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -40,6 +40,7 @@
 | `bwrap is available` | Codex sandbox |
 | `ssh is available` | Git and other hosts |
 | `rsync is available` | File transfer |
+| `ip is available` | Shows the network in host mode |
 | `docker is available` | Container runtime |
 | `gpg is available` | Encryption tool |
 
@@ -123,6 +124,27 @@
 | `every container starts its pids at a place of its own` | Claude Code names its session list entries after them |
 | `the host's pids are left alone when the container shares them` | `pid: host` |
 | `a container that cannot choose its pids uses some up instead` | Not privileged |
+
+## test/bats/smoke/devel-test/host_mode.bats
+
+| Test | Description |
+|------|-------------|
+| `just setup mode host shares everything but the logins, and can be undone` | One command |
+| `just setup mode host says what differs under rootless Docker` | Network and rights |
+| `just setup mode container restores the earlier settings` | `login codex`, `separate`; twice |
+| `changing the options keeps what was turned off` | `no-network`, `no-docker` |
+| `a failing just setup mode host changes nothing` | Old Compose, `setup.sh` fails |
+| `just setup mode refuses what it does not know` | Nothing is saved |
+| `host mode uses the host's network and Docker without privileges` | `compose.host.yaml` |
+| `host mode without Docker gets no socket and no writable /proc/sys` | Shared hosts |
+| `host mode stops when the Docker is not a local socket` | TCP, missing socket |
+| `host mode uses the host's Docker login unless a helper program keeps it` | `DOCKER_CONFIG` |
+| `the original mode sets no network, privileges or Docker` | Unchanged |
+| `a profile has its own mode and herdr setting` | `just in NAME mode`, `herdr`, `sessions` |
+| `messages between sessions turned on in a profile are for that profile only` | Other containers unchanged |
+| `herdr turned on in a profile is mounted in that profile only` | Other containers unchanged |
+| `the container uses the Docker that DOCKER_HOST names instead of its own` | No inner `dockerd`, no wait |
+| `just docker run refuses a checkout in host mode` | It would ignore the mode |
 
 ## test/bats/smoke/devel-test/host_settings.bats
 

@@ -164,6 +164,35 @@ rm "/tmp/inventory.$$" "/tmp/home.$$"
 just setup home off
 just setup mount "${HOME}/extra" off
 [[ -z "$(just setup mount)" ]] || fail "the mounts are not removed"
+echo from-host >"${HOME}/projects/served"
+echo host-login >"${HOME}/.codex/auth.json"
+python3 -m http.server 18123 --bind 127.0.0.1 --directory "${HOME}/projects" >/dev/null 2>&1 &
+server=$!
+devel="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+firewall() { docker run --rm -u root --network host --cap-add NET_ADMIN --entrypoint iptables-save "${devel}" | grep '^-' | sort; }
+firewall >"/tmp/firewall.$$"
+[[ -s "/tmp/firewall.$$" ]] || fail "cannot read the firewall rules"
+just setup mode host
+just run shell -c 'set -e; ! grep -x host-login "${HOME}/.codex/auth.json"; hostname; docker ps --format "{{.Names}}"; docker compose version; docker run --rm -v "${PWD}:/w:ro" hello-world; docker run --rm --entrypoint cat -v "${PWD}:/w:ro" "$1" /w/served; codex sandbox -c "sandbox_mode=\"workspace-write\"" -- sh -c "echo sandbox-ok; ps -e | wc -l; ! touch \"\${HOME}/outside\""; cat "${HOME}/.claude/.credentials.json"' bash "${devel}" </dev/null 2>&1 | tee "/tmp/mode.$$" || fail "a command fails in host mode"
+container="$(docker ps -q --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")"
+for line in "$(hostname)" "$(docker inspect --format '{{slice .Name 1}}' "${container}")" from-host sandbox-ok own-login; do
+  grep -Fxq -- "${line}" "/tmp/mode.$$" || fail "in host mode, there is no: ${line}"
+done
+[[ "$(docker inspect --format '{{.HostConfig.Privileged}} {{.HostConfig.CapAdd}}' "${container}")" == 'false []' ]] || fail "host mode gives the container privileges"
+if [[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]]; then
+  [[ "$(just run shell -c 'curl -sS http://127.0.0.1:18123/served; ip -o link | cut -d " " -f 2' 2>/dev/null </dev/null)" == "$(echo from-host; ip -o link | cut -d ' ' -f 2)" ]] || fail "host mode does not use the host's network"
+fi
+firewall | diff "/tmp/firewall.$$" - || fail "host mode changes the host's firewall"
+just docker stop
+just setup mode host no-docker
+just run shell -c '! docker ps && codex sandbox -c "sandbox_mode=\"workspace-write\"" -- sh -c "echo sandbox-ok"' </dev/null | grep -Fxq sandbox-ok || fail "host mode without Docker reaches a Docker, or the Codex sandbox does not start"
+just docker stop
+[[ "$(cat "${HOME}/.codex/auth.json")" == host-login ]] || fail "host mode changes the host's login"
+just setup mode container
+[[ "$(just run shell -c 'docker run --rm hello-world; mountpoint "${HOME}"' 2>/dev/null </dev/null)" == *'Hello from Docker'*'is not a mountpoint'* ]] || fail "just setup mode container does not restore the original mode"
+just docker stop
+kill "${server}"
+rm "/tmp/firewall.$$" "/tmp/mode.$$"
 rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
 just setup memory shared
 echo host >"${HOME}/.codex/host-mark"

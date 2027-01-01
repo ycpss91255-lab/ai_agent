@@ -24,6 +24,13 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup herdr off` | ai_agent | `readme` | 檢查恢復原本的行為 |
 | `just setup sessions on` | ai_agent | `readme` | 檢查共用 socket 目錄與容器的 pid 起點；訊息以假的 API 手動驗證 |
 | `just setup sessions off` | ai_agent | `docker-build` | |
+| `just setup mode host` | ai_agent | `readme` | 檢查主機的網路、Docker 與路徑，不使用 privileged，Codex 沙箱能啟動；主機的登入不變 |
+| `just setup mode host no-network` | ai_agent | `docker-build` | 單元測試 |
+| `just setup mode host no-docker` | ai_agent | `readme` | 檢查沒有 Docker，Codex 沙箱能啟動 |
+| `just setup mode container` | ai_agent | `readme` | 檢查恢復原本的模式 |
+| `just in NAME mode host` | ai_agent | `docker-build` | 單元測試 |
+| `just in NAME herdr on` | ai_agent | `docker-build` | 單元測試 |
+| `just in NAME sessions on` | ai_agent | `docker-build` | 單元測試 |
 | `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
@@ -46,3 +53,5 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just docker stop` | base | `readme` | 檢查沒有留下容器 |
 | `docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"` | Docker | `readme` | 檢查 image 已移除 |
 | `docker exec -it -u root <container> bash` | Docker | 無 | 只有手動驗證 |
+| `docker run -v` | Docker | `readme` | 主機模式中，檢查工作區的路徑與主機相同 |
+| `docker compose` | Docker | `readme` | 主機模式中，檢查使用主機的 plugin |
