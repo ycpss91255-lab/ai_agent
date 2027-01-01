@@ -19,12 +19,18 @@ const worktrees = process.argv[2] === '--worktrees';
 
 function toolEvents(body, codex) {
   const branch = body.match(/fixture ((?:claude|codex)-[123])\b/)?.[1];
-  if (!branch || body.includes('call_fixture')) return;
+  if (!branch) return;
   const command = `echo ${branch} >result && git add result && git commit -m ${branch}`;
   if (codex) {
-    const item = { type: 'function_call', name: 'exec_command', call_id: 'call_fixture', arguments: JSON.stringify({ cmd: command, yield_time_ms: 300000 }) };
+    const outputs = JSON.parse(body).input.filter(entry => entry.type === 'function_call_output');
+    const session = outputs.at(-1)?.output.match(/Process running with session ID (\d+)/i);
+    if (outputs.length && !session) return;
+    const name = session ? 'write_stdin' : 'exec_command';
+    const args = session ? { session_id: Number(session[1]), chars: '', yield_time_ms: 10000 } : { cmd: command, yield_time_ms: 100 };
+    const item = { type: 'function_call', name, call_id: `call_fixture_${outputs.length}`, arguments: JSON.stringify(args) };
     return [responses[0], { type: 'response.output_item.done', output_index: 0, item }, responses[2]];
   }
+  if (body.includes('call_fixture')) return;
   return [
     messages[0],
     { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'call_fixture', name: 'Bash', input: {} } },
