@@ -18,23 +18,38 @@ fi
 current="$(show "${base[@]}")"
 [[ -n "${current}" ]] || exit 1
 mapfile -t mounts <<<"${current}"
-declare -A seen=()
+source ./script/local/setup/mount_paths.sh
+declare -A added=(["${mount_home}/.config/gh"]=1) seen=()
+custom=0
 separate=0
+inspect_mount() {
+  local target="$1" path="$2" name="${1##*/}"
+  seen["${target}"]=1
+  case "${target}" in
+    "${mount_home}"/.claude | "${mount_home}"/.codex | "${mount_home}"/.gemini | "${mount_home}"/.agents)
+      case "$(mount_path "${path}")" in
+        "${root}/memory/${name#.}" | "./data/memory/${name#.}") separate=1 ;;
+        "${HOME}/${name}") ;;
+        *) custom=1 ;;
+      esac ;;
+    /run/host-claude)
+      if [[ "${path}" == "${root}/memory/host-claude" || "${path}" == ./data/memory/host-claude ]]; then separate=1; fi ;;
+  esac
+}
 for mount in "${mounts[@]}"; do
   rest="${mount#*:}"
-  target="${rest%%:*}"
+  target="$(mount_path "${rest%%:*}")"
   if [[ -n "${seen["${target}"]:-}" ]]; then
     echo "setup: duplicate mount target ${target} in ${conf}" >&2
     exit 1
   fi
-  seen["${target}"]=1
-  case "${target}" in
-    '/home/${USER_NAME}/.'* | /run/host-claude)
-      name="${target##*/}"
-      if [[ "${mount%%:*}" == "${root}/memory/${name#.}" ]]; then separate=1; fi
-      ;;
-  esac
+  inspect_mount "${target}" "${mount%%:*}"
 done
+if [[ -f "${root}/mounts" ]]; then
+  while IFS=$'\t' read -r _ path target; do
+    inspect_mount "$(mount_path "${target}")" "${path}"
+  done <"${root}/mounts"
+fi
 dir="$(mktemp -d)"
 trap 'rm -f -- "${dir}/setup.toml"; rmdir -- "${dir}"' EXIT
 ln -s "${PWD}/setup.toml" "${dir}/setup.toml"
@@ -43,7 +58,15 @@ while IFS= read -r mount; do
   [[ -n "${mount}" ]] || continue
   rest="${mount#*:}"
   target="${rest%%:*}"
-  if [[ -n "${seen["${target}"]:-}" ]] || grep -Fxq "# omit-mount ${target}" "${conf}"; then continue; fi
+  key="$(mount_path "${target}")"
+  [[ -n "${added["${key}"]:-}" ]] || continue
+  if [[ -n "${seen["${key}"]:-}" ]] || grep -Fxq "# omit-mount ${target}" "${conf}"; then continue; fi
+  if (( custom )); then
+    command="just setup"
+    if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then command="just in ${AI_AGENT_PROFILE}"; fi
+    echo "setup: custom memory, skipping ${key}. To share the host login, run '${command} mount ~/.config/gh ${key}'." >&2
+    continue
+  fi
   source="${mount%%:*}"
   if [[ "${source}" == ./data/host-claude ]]; then source="${root}/host-claude"; fi
   if [[ "${separate}" == 1 && ( "${source}" == '${HOME}/'* || "${target}" == /run/host-claude ) ]]; then

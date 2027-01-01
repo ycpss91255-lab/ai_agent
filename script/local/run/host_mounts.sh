@@ -198,6 +198,13 @@ expand() {
 volumes=()
 override=""
 if [[ -e "${root}/home" ]]; then
+  if [[ -d "${HOME}/.ai-agent-one-directory" ]]; then
+    workspace="$(sed -n 's/^WS_PATH=//p' "${state}/.env.generated")"
+    if [[ "${workspace}" == "${home}/"* ]]; then
+      echo "just run: mounting the private home hides ${workspace}. This combination is unsupported. Run '${setup} home off' or use a workspace outside ${home}." >&2
+      exit 1
+    fi
+  fi
   override='!override '
   service+=',"working_dir":"${WS_PATH}"'
   [[ -z "${docker_config}" ]] || environment+=("\"DOCKER_CONFIG\":\"${docker_config}\"")

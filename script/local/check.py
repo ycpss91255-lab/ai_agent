@@ -76,7 +76,11 @@ def check(root, refresh):
         return 1
 
     print("daemon exception", output("docker", "info", "--format", "{{.DockerRootDir}}"))
-    states = [repo] + sorted(p.parent for p in repo.glob("data/profile/*/setup.local.toml"))
+    if refresh:
+        selected = os.getenv("AI_AGENT_PROFILE")
+        states = [repo / "data/profile" / selected if selected else repo]
+    else:
+        states = [repo] + sorted(p.parent for p in repo.glob("data/profile/*/setup.local.toml"))
     for state in states:
         profile = "" if state == repo else state.name
         env = dict(os.environ, AI_AGENT_PROFILE=profile)
@@ -92,7 +96,7 @@ def check(root, refresh):
             stale = stale or any(path.stat().st_mtime_ns > generated.stat().st_mtime_ns
                                  for path in (repo / "setup.toml", local))
             apply.extend(["--local-conf", str(local.relative_to(repo)), "-o", str(state.relative_to(repo))])
-            hint = f"just in {profile} shell"
+            hint = f"just setup profile {profile} DIR"
         elif not stale:
             stale = subprocess.run(["./script/setup.sh", "check-drift"], stdout=subprocess.DEVNULL).returncode != 0
         if stale:
