@@ -79,7 +79,8 @@ if [[ "${1:-}" == /usr/local/bin/docker-data ]]; then
   [[ -z "${DOCKER_HOST:-}" ]] || exit 1
   _start_dockerd "$2" || exit 1
   sudo touch /run/ai-agent-docker-ready
-  set -- bash
+  shift 2
+  if (( ! $# )); then set -- bash; fi
 else
   if [[ -z "${DOCKER_HOST:-}" ]]; then _start_dockerd; fi
 fi
