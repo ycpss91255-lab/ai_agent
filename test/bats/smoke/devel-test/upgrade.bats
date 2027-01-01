@@ -128,3 +128,13 @@ MOUNT
   assert_output --partial 'just setup mount'
   assert_equal "${#lines[@]}" 1
 }
+
+@test "absolute host sources and targets switch to private memory" {
+  fixture shared
+  export HOME=/home/me
+  echo USER_NAME=me >.env.generated
+  sed -i 's|${HOME}/.codex|/home/me/.codex|;s|/home/${USER_NAME}/.codex|/home/me/.codex/|' setup.local.toml
+  run bash script/local/setup/memory.sh separate
+  assert_success
+  assert_line 'volumes.mount_4 ./data/memory/codex:/home/me/.codex/'
+}
