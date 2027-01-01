@@ -43,6 +43,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - `just run claude`, `just run codex` and `just run agy` start a CLI, and `just run shell` a shell (#102). Each starts the container if needed. `just setup slug` gives a checkout its own image and container names (#82).
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
+- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).

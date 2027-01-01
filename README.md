@@ -117,13 +117,14 @@ These are the commands you need:
 
 | Host | Container | Mode |
 | --- | --- | --- |
-| `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` | Same path under the home directory | Read-write; created if missing |
+| `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.config/gh` | Same path under the home directory | Read-write; created if missing |
 | The workspace | The same absolute path, and `~/work` | Read-write |
-| `~/.claude.json` | `~/.claude.json` | Copied when the container is created |
+| `~/.claude.json`, `~/.gitconfig` | Same path | Copied when the container is created |
 
 - The agents look up memory, trust and history by absolute path, so the workspace keeps its host path. A CLI started in `~/work` moves there; under rootless Docker, shells do too.
 - A token refreshed in the container is refreshed for the host.
-- Changes Claude makes to `~/.claude.json` in the container do not reach the host.
+- Changes to `~/.claude.json` and `~/.gitconfig` in the container do not reach the host.
+- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host. SSH keys are not shared, so use `https://` remotes.
 - Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
 
 ## Separate memory and logins
@@ -136,7 +137,7 @@ just docker stop
 ```
 
 - The agents then use `data/memory/` in the checkout, which Git ignores. Log in again from the container.
-- Nothing of the host's memory, settings or logins is copied. This is not a sandbox: the agents can still use every file in the workspace.
+- Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. This is not a sandbox: the agents can still use every file in the workspace.
 - `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
 
 ## Configuration
@@ -182,7 +183,7 @@ Then delete the checkout. **If the workspace is the checkout or inside it, move 
 cd .. && rm -rf ai_agent
 ```
 
-These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` with shared logins and memory, projects outside the checkout, `just`, the `:test` image if you built it, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
+These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.config/gh` with shared logins and memory, projects outside the checkout, `just`, the `:test` image if you built it, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
 
 ## Development and tests
 

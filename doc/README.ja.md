@@ -117,13 +117,14 @@ just docker stop
 
 | ホスト | コンテナ | モード |
 | --- | --- | --- |
-| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents` | ホームディレクトリ下の同じパス | 読み書き可。なければ作成 |
+| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh` | ホームディレクトリ下の同じパス | 読み書き可。なければ作成 |
 | ワークスペース | 同じ絶対パスと `~/work` | 読み書き可 |
-| `~/.claude.json` | `~/.claude.json` | コンテナ作成時にコピー |
+| `~/.claude.json`、`~/.gitconfig` | 同じパス | コンテナ作成時にコピー |
 
 - agent はメモリ、信頼設定、履歴を絶対パスで探すため、ワークスペースはホストのパスのままです。`~/work` で起動した CLI はそのパスに移動します。rootless Docker ではシェルも移動します。
 - コンテナ内で更新された token は、ホストにも反映されます。
-- コンテナ内の Claude が `~/.claude.json` に加えた変更は、ホストに反映されません。
+- コンテナ内で `~/.claude.json` と `~/.gitconfig` に加えた変更は、ホストに反映されません。
+- `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合は、ホストで `gh auth login --insecure-storage` を実行してください。SSH 鍵は共有しないため、remote には `https://` を使います。
 - コンテナ内の Codex は、バックグラウンドの daemon を自動では起動しません。コンテナ内で `codex agents`、`codex app-server daemon`、`codex remote-control` を実行しないでください。これらは daemon を起動し、その状態は `~/.codex` にあるため、ホストの daemon の状態を上書きします。代わりに `codex agents --no-daemon` を使うか、Codex で `←` を押してください。
 
 ## メモリとログインを分ける
@@ -136,7 +137,7 @@ just docker stop
 ```
 
 - その後、agent は checkout 内の、Git が無視する `data/memory/` を使います。コンテナからログインし直してください。
-- ホストのメモリ、設定、ログインはコピーされません。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
+- GitHub のログインを含め、ホストのメモリ、設定、ログインはコピーされません。agent に必要な場合は、`just run shell` で `gh auth login` を実行します。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
 - `just setup memory shared` と `just docker stop` を実行すると、共有に戻ります。どちらのコマンドもファイルを削除しません。
 
 ## 設定
@@ -182,7 +183,7 @@ docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE
 cd .. && rm -rf ai_agent
 ```
 
-次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、checkout の外にあるプロジェクト、`just`、ビルドした場合は `:test` image、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
+次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh`、checkout の外にあるプロジェクト、`just`、ビルドした場合は `:test` image、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
 
 ## 開発とテスト
 

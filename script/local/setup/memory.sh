@@ -13,6 +13,7 @@ declare -A source=(
   ["${home}/.codex"]='${HOME}/.codex'
   ["${home}/.gemini"]='${HOME}/.gemini'
   ["${home}/.agents"]='${HOME}/.agents'
+  ["${home}/.config/gh"]='${HOME}/.config/gh'
   [/run/host-claude]='./data/host-claude'
 )
 if [[ "${mode}" == separate ]]; then
@@ -46,7 +47,7 @@ if [[ "${mode}" == separate && -n "${env_90}" && "${env_90}" != "${config_dir}" 
 fi
 
 if [[ "${mode}" == separate ]]; then
-  mkdir -p data/memory/{claude,codex,gemini,agents,host-claude}
+  mkdir -p data/memory/{claude,codex,gemini,agents,gh,host-claude}
   chmod 0700 data/memory
 fi
 for i in "${!mounts[@]}"; do
@@ -54,7 +55,7 @@ for i in "${!mounts[@]}"; do
 done
 if [[ "${mode}" == separate ]]; then
   ./script/setup.sh set --local environment.env_90 "${config_dir}"
-  rm -f data/host-claude/claude.json
+  rm -f data/host-claude/claude.json data/host-claude/gitconfig
 elif [[ "${env_90}" == "${config_dir}" ]]; then
   ./script/setup.sh remove --local environment.env_90
 fi
