@@ -1,6 +1,6 @@
 # TEST.md
 
-**85 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**96 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -108,6 +108,22 @@
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
 | `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
+
+## test/bats/smoke/devel-test/just_profile.bats
+
+| Test | Description |
+|------|-------------|
+| `just setup profile gives a workspace its own settings and shares the image` | One checkout, several workspaces |
+| `just setup profile separate keeps the logins inside the profile` | Accounts are kept apart |
+| `just setup profile again keeps the user's settings and logins` | Edits and logins stay |
+| `just setup profile refuses bad input and leaves nothing behind` | Name, directory and mode |
+| `just in starts the profile's own container and passes arguments and exit code` | Usable in scripts |
+| `just in never copies the host's settings into a separate profile` | `~/.claude.json` and `~/.gitconfig` |
+| `just in enters the running container of the profile` | Host variables do not change the target |
+| `just in applies edited settings before it starts the container` | Only when the settings changed |
+| `just in asks for a build when the image is missing` | Image is shared |
+| `just in stop removes only the profile's container` | Others keep running |
+| `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
 
