@@ -154,6 +154,15 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   assert_equal "$(grep -c '\[up\]' "${CALLS}")" "2"
 }
 
+@test "just in does not generate the settings again when nothing is newer" {
+  run profile
+  touch -d 2024-01-01 "${repo}/setup.toml" "${state}/setup.local.toml" "${state}/.env.generated"
+  rm "${CALLS}"
+  run in_profile abc agy
+  assert_success
+  refute grep -q '^\[apply\]' "${CALLS}"
+}
+
 @test "just in asks for a build when the image is missing" {
   run profile
   rm "${CALLS}"
