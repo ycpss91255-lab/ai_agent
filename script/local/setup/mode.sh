@@ -38,7 +38,7 @@ restore() {
     target="${target%%:*}"
     case "${target}" in
       */.claude | */.codex | */.gemini | */.agents | */.config/gh | /run/host-claude)
-        for mount in "${old[@]}"; do
+        for mount in "${old[@]}" "${old[i]:-}"; do
           if [[ "${mount#*:}:" == "${target}:"* ]]; then want[i]="${mount}"; fi
         done
         ;;
@@ -46,7 +46,14 @@ restore() {
   done
   if [[ "$(saved own_mounts)" == no && "${want[*]}" == "${old[*]}" ]]; then
     if own_mounts; then
-      for (( i = ${#now[@]}; i > 0; i-- )); do change remove "volumes.mount_${i}"; done
+      awk '
+        /^\[\[volumes\]\]$/ { blank = ""; inside = 1; next }
+        /^$/ { blank = blank "\n"; next }
+        inside && !/^[[#]/ { next }
+        { printf "%s", blank; blank = ""; inside = 0; print }
+      ' "${conf}" >"${conf}.new"
+      cat "${conf}.new" >"${conf}"
+      rm -- "${conf}.new"
     fi
   else
     for i in "${!now[@]}"; do

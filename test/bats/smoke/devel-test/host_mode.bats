@@ -189,6 +189,14 @@ rootless_daemon() {
   assert_failure
   assert_output --partial "2.24.4"
   assert_equal "$(states)" ""
+  {
+    echo '[[volumes]]'
+    sed 's|^mount_2 = .*|mount_2 = /twice:/home/${USER_NAME}/.codex|' "${repo}/default_mounts"
+  } >"${repo}/setup.local.toml"
+  cp "${repo}/setup.local.toml" "${BATS_TEST_TMPDIR}/before"
+  run mode host
+  assert_failure
+  assert_equal "$(cat "${repo}/setup.local.toml")" "$(cat "${BATS_TEST_TMPDIR}/before")"
 }
 
 @test "just setup mode refuses what it does not know" {
