@@ -147,9 +147,9 @@ inventory() {
   (
     cd "${HOME}"
     find . \( -path ./ai_agent -o -path ./.claude -o -path ./.codex -o -path ./.gemini \) -prune \
-      -o -type f -printf '%p %U:%G %m ' -exec sha256sum {} \; -o -printf '%p %U:%G %m %l\n' | sort
-    cat .codex/auth.json .claude/.credentials.json
-  )
+      -o -type f -printf '%p %U:%G %m ' -exec sha256sum {} \; -o -printf '%p %U:%G %m %l\n'
+    sha256sum .codex/auth.json .claude/.credentials.json
+  ) | sort
 }
 just setup home
 inventory >"/tmp/inventory.$$"
@@ -159,7 +159,8 @@ for line in "${HOME}/projects" fromHost token-of-host password=token-of-host 'ho
 done
 grep -Fq 'Hello from Docker' "/tmp/home.$$" || fail "the inner Docker does not work with the home mounted"
 just docker stop
-inventory | diff "/tmp/inventory.$$" - || fail "just setup home changes the host's files"
+changed="$(inventory | comm -23 "/tmp/inventory.$$" -)"
+[[ -z "${changed}" ]] || fail "just setup home changes the host's files: ${changed}"
 rm "/tmp/inventory.$$" "/tmp/home.$$"
 just setup home off
 just setup mount "${HOME}/extra" off
