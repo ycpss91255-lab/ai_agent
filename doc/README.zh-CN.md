@@ -166,7 +166,7 @@ just docker stop
 要使用另一个账号，但沿用主机的记忆、设置与历史，请执行 `just setup memory login`，再执行 `just docker stop`。只有登录会分开。要指定 CLI 时，加上名称：`just setup memory login codex`。
 
 - 请从容器重新登录。登录存放在 `data/login/`；在容器登录或登出，不会改变主机的登录。这只是分开存放，并未隐藏：agent 仍可读取主机的登录。
-- 请先在主机使用过每个 CLI 一次。只存在于容器的最上层文件与目录，会留在 `data/login/`。
+- 主机还没有的设置、记忆与历史，会创建在主机。其他新增的最上层文件与目录，会留在 `data/login/`。
 - `~/.claude.json` 只复制一次，不含账号。之后任何一边对它的变更，例如 `claude mcp add --scope user`，都不会传到另一边。
 - 使用另一个账号执行 `claude -r` 时，会要求确认，并把对话复制成新的 session。之后请接续新的；接续旧的会再复制一次。这是 Claude Code 的行为。
 
