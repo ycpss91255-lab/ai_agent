@@ -38,7 +38,7 @@ STUB
 }
 
 mode() { bash "${repo}/script/local/setup/mode.sh" "$@"; }
-states() { (cd "${repo}/${1:-data}" && ls -d home herdr mode login/enabled 2>/dev/null | xargs); }
+states() { (cd "${repo}/${1:-data}" && ls -d home herdr mode sessions login/enabled 2>/dev/null | xargs); }
 start() { bash "${repo}/script/local/run/host_mounts.sh"; }
 service() { sed 's/!override //; s/!reset //g' "${repo}/compose.host.yaml" | jq -c ".services.devel | $1"; }
 
@@ -48,7 +48,7 @@ service() { sed 's/!override //; s/!reset //g' "${repo}/compose.host.yaml" | jq 
   assert_output --partial "root on the host"
   assert_output --partial "${HOME}"
   assert_output --partial "just docker stop"
-  assert_equal "$(states)" "herdr home login/enabled mode"
+  assert_equal "$(states)" "herdr home login/enabled mode sessions"
   assert_equal "$(cat "${repo}/data/login/enabled")" "agy
 claude
 codex"
@@ -95,7 +95,7 @@ codex"
 
 @test "changing the options keeps what was turned off" {
   mode host
-  rm "${repo}/data/home" "${repo}/data/herdr"
+  rm "${repo}/data/home" "${repo}/data/herdr" "${repo}/data/sessions"
   run mode host no-docker no-network
   assert_success
   refute_output --partial "root on the host"
@@ -190,12 +190,26 @@ codex"
   assert_success
   assert_output --partial "just in abc stop"
   assert_equal "$(states)" ""
-  assert_equal "$(states data/profile/abc)" "herdr home login/enabled mode"
+  assert_equal "$(states data/profile/abc)" "herdr home login/enabled mode sessions"
   AI_AGENT_PROFILE=abc start
   assert grep -Fq '"network_mode":"host"' "${profile}/compose.host.yaml"
   run bash "${repo}/script/local/run/in.sh" abc herdr off
   assert_success
+  assert_equal "$(states data/profile/abc)" "home login/enabled mode sessions"
+  run bash "${repo}/script/local/run/in.sh" abc sessions off
+  assert_success
   assert_equal "$(states data/profile/abc)" "home login/enabled mode"
+}
+
+@test "messages between sessions turned on in a profile are for that profile only" {
+  mkdir -p "${repo}/data/profile/abc" "${HOME}/run"
+  cp "${repo}/compose.yaml" "${repo}/.env.generated" "${repo}/data/profile/abc"
+  touch "${repo}/data/profile/abc/sessions"
+  export XDG_RUNTIME_DIR="${HOME}/run"
+  AI_AGENT_PROFILE=abc start
+  start
+  assert grep -Fq "${HOME}/run/cc-socks" "${repo}/data/profile/abc/compose.host.yaml"
+  refute grep -Fq "${HOME}/run/cc-socks" "${repo}/compose.host.yaml"
 }
 
 @test "herdr turned on in a profile is mounted in that profile only" {
