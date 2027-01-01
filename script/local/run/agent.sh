@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
 state=.
 lock=script/local/run/agent.sh
 if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
@@ -17,10 +17,25 @@ running() {
     --filter "label=com.docker.compose.project=${project}" \
     --filter "label=com.docker.compose.service=devel")" ]]
 }
+require_workspace() {
+  local mount dir
+  [[ -n "${AI_AGENT_PROFILE:-}" ]] || return 0
+  mount="$(./script/setup.sh show volumes --base-path "./${state}" | sed -n 's/^mount_1 = //p')"
+  dir="${mount%%:*}"
+  dir="${dir/#\$\{HOME\}/${HOME}}"
+  if [[ "${dir}" == /* && ! -d "${dir}" ]]; then
+    echo "just in: the workspace ${dir} does not exist; choose one with 'just setup profile ${AI_AGENT_PROFILE} DIR'" >&2
+    exit 1
+  fi
+}
+outdated() {
+  [[ "${state}/setup.local.toml" -nt "${state}/.env.generated" || setup.toml -nt "${state}/.env.generated" ]] ||
+    ! grep -Fqs -- " ${PWD}/${state}/" "${state}/compose.yaml"
+}
 update_settings() {
   if [[ -z "${AI_AGENT_PROFILE:-}" ]]; then
     [[ -f .env.generated ]] || ./script/setup.sh apply >&2
-  elif [[ "${state}/setup.local.toml" -nt "${state}/.env.generated" || setup.toml -nt "${state}/.env.generated" ]]; then
+  elif outdated; then
     ./script/setup.sh apply --local-conf "${state}/setup.local.toml" -o "${state}" >&2
   fi
 }
@@ -44,6 +59,7 @@ start() {
 {
   flock 9
   if ! running; then
+    require_workspace
     update_settings
     require_image
     start 9<&-

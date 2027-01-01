@@ -158,7 +158,7 @@ just in work stop
 - profile ごとに専用のコンテナがあります。すべてこの checkout の image を使うため、ビルドは 1 回で済みます。
 - `separate` を付けると、profile 専用のメモリとログインになります。2 つ目のアカウントなどに使えます。付けない場合はホストと共有します。
 - 設定は `data/profile/NAME/setup.local.toml` にあり、最初は `setup.local.toml` のコピーです。直接編集でき、`just in NAME stop` の後に反映されます。
-- ディレクトリやメモリの方式を変えるとき、または `just setup slug` を実行した後は、`just setup profile` をもう一度実行します。
+- ディレクトリやメモリの方式を変えるときは、`just setup profile` をもう一度実行します。`just setup slug` を実行した後は、先に `just in NAME stop`、次に `just setup profile` を実行します。
 - profile を削除するには、停止してから `data/profile/NAME/` を削除します。分けたログインとメモリもその中にあります。
 
 ## 設定

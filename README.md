@@ -158,7 +158,7 @@ just in work stop
 - Every profile has its own container. All use the image of this checkout, so build it once.
 - Add `separate` to give a profile its own memory and logins, for example for a second account. Without it, the profile shares them with the host.
 - The settings are in `data/profile/NAME/setup.local.toml`, which starts as a copy of `setup.local.toml`. You can edit it; the changes apply after `just in NAME stop`.
-- Run `just setup profile` again to change the directory or the memory, and after `just setup slug`.
+- Run `just setup profile` again to change the directory or the memory. After `just setup slug`, run `just in NAME stop` first, then `just setup profile`.
 - To remove a profile, stop it, then delete `data/profile/NAME/`. Separate logins and memory are in there.
 
 ## Configuration
