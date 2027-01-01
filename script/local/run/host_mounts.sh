@@ -65,7 +65,7 @@ share() {
     target="${own}/${name}"
     if kept_apart "$1/${name}"; then continue; fi
     if [[ -d "${entry}" && ! -L "${entry}" ]]; then
-      if [[ -e "${target}" && -n "$(find "${target}" -maxdepth 0 ! \( -type d -empty \))" ]]; then
+      if [[ "$1/${name}" != "${messages}" && -e "${target}" && -n "$(find "${target}" -maxdepth 0 ! \( -type d -empty \))" ]]; then
         both+=("${name}")
       else
         mkdir -p "${target}"
@@ -87,10 +87,12 @@ share() {
   fi
 }
 environment=()
+messages=""
 if [[ -e data/sessions ]]; then
   sockets="${XDG_RUNTIME_DIR:-/tmp}"
   sockets="${sockets%/}/cc-socks"
   if (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; then
+    messages=.claude/sessions
     add "${sockets}" "${sockets}"
     if separate_memory; then
       (umask 077 && mkdir -p "${root}/memory/claude/sessions")
