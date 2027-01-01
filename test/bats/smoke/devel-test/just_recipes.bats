@@ -115,7 +115,8 @@ memory_checkout() {
 if [[ "$1" == show ]]; then
   printf '%s\n' 'mount_1 = /projects:/home/${USER_NAME}/work' 'mount_2 = ${HOME}/.claude:/home/${USER_NAME}/.claude' \
     'mount_3 = /data:/data:ro' 'mount_4 = ${HOME}/.codex:/home/${USER_NAME}/.codex' \
-    'mount_5 = ${HOME}/.gemini:/home/${USER_NAME}/.gemini' 'mount_6 = ${HOME}/.agents:/home/${USER_NAME}/.agents'
+    'mount_5 = ${HOME}/.gemini:/home/${USER_NAME}/.gemini' 'mount_6 = ${HOME}/.agents:/home/${USER_NAME}/.agents' \
+    'mount_8 = ${HOME}/.config/gh:/home/${USER_NAME}/.config/gh'
   ours='CLAUDE_CONFIG_DIR=/home/${USER_NAME}/.claude'
   [[ "$2" == environment ]] && echo "env_90 = ${ENV_90-${ours}}"
   [[ -n "${NO_SNAPSHOT:-}" ]] || echo 'mount_7 = ./data/host-claude:/run/host-claude:ro'
@@ -128,12 +129,13 @@ STUB
 @test "just setup memory separate keeps logins and memory in the checkout" {
   memory_checkout
   mkdir -p "${repo}/data/memory/claude" "${repo}/data/host-claude"
-  touch "${repo}/data/memory/claude/keep" "${repo}/data/host-claude/claude.json"
+  touch "${repo}/data/memory/claude/keep" "${repo}/data/host-claude/claude.json" "${repo}/data/host-claude/gitconfig"
   run bash "${repo}/script/local/setup/memory.sh" separate
   assert_success
   assert_output --partial "just docker stop"
   assert [ -e "${repo}/data/memory/claude/keep" ]
   assert [ ! -e "${repo}/data/host-claude/claude.json" ]
+  assert [ ! -e "${repo}/data/host-claude/gitconfig" ]
   assert_equal "$(stat -c %a "${repo}/data/memory")" "700"
   run cat "${CALLS}"
   assert_line '[set][--local][volumes.mount_1][/projects:/home/${USER_NAME}/work]'
@@ -142,14 +144,15 @@ STUB
   assert_line '[set][--local][volumes.mount_4][./data/memory/codex:/home/${USER_NAME}/.codex]'
   assert_line '[set][--local][volumes.mount_5][./data/memory/gemini:/home/${USER_NAME}/.gemini]'
   assert_line '[set][--local][volumes.mount_6][./data/memory/agents:/home/${USER_NAME}/.agents]'
-  assert_line '[set][--local][volumes.mount_7][./data/memory/host-claude:/run/host-claude:ro]'
+  assert_line --partial '[./data/memory/host-claude:/run/host-claude:ro]'
+  assert_line --partial '[./data/memory/gh:/home/${USER_NAME}/.config/gh]'
   assert_line '[set][--local][environment.env_90][CLAUDE_CONFIG_DIR=/home/${USER_NAME}/.claude]'
-  assert_line --index 8 "[apply]"
+  assert_line --index 9 "[apply]"
 }
 
 @test "just setup memory shared goes back to the host's logins and memory" {
   memory_checkout
-  sed -i 's#${HOME}/\.#./data/memory/#g; s#data/host-claude#data/memory/host-claude#' "${repo}/script/setup.sh"
+  sed -i 's#${HOME}/.config/gh:#./data/memory/gh:#; s#${HOME}/\.#./data/memory/#g; s#data/host-claude#data/memory/host-claude#' "${repo}/script/setup.sh"
   mkdir -p "${repo}/data/memory/claude"
   touch "${repo}/data/memory/claude/keep"
   run bash "${repo}/script/local/setup/memory.sh" shared
@@ -158,7 +161,8 @@ STUB
   run cat "${CALLS}"
   assert_line '[set][--local][volumes.mount_2][${HOME}/.claude:/home/${USER_NAME}/.claude]'
   assert_line '[set][--local][volumes.mount_3][/data:/data:ro]'
-  assert_line '[set][--local][volumes.mount_7][./data/host-claude:/run/host-claude:ro]'
+  assert_line --partial '[./data/host-claude:/run/host-claude:ro]'
+  assert_line --partial '[${HOME}/.config/gh:/home/${USER_NAME}/.config/gh]'
   assert_line '[remove][--local][environment.env_90]'
 }
 

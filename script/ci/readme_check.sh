@@ -91,16 +91,23 @@ for command in 'just docker exec as-host-user sh -c "echo lost >&2; exit 3"' 'ju
 done
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 
+mkdir -p "${HOME}/.config/gh"
+printf 'github.com:\n    oauth_token: token-of-host\n    user: nobody\n    git_protocol: https\n' >"${HOME}/.config/gh/hosts.yml"
+git config --global user.name fromHost
+[[ "$(just docker exec as-host-user just --version 2>/dev/null)" == "$(just --version)" ]] || fail "the container's just is not the version this project pins"
+github_login() { just docker exec as-host-user sh -c 'gh auth token; git config --global user.name; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill | grep password' 2>/dev/null </dev/null || true; }
 echo '{"fromHost":true}' >"${HOME}/.claude.json"
 run_block 6
 just run claude --version
 just docker exec as-host-user sh -c '! grep -qs fromHost "${HOME}/.claude.json" && [ ! -e "${HOME}/.claude/made" ] && echo own >"${HOME}/.claude/own"' ||
   fail "just setup memory separate uses the host's files"
+[[ -z "$(github_login)" ]] || fail "just setup memory separate uses the host's GitHub login"
 just docker stop
 just setup memory shared
 [[ "$(just run shell -c 'pwd; id -u' 2>/dev/null)" == "${HOME}/projects"$'\n'"$(id -u)" ]] || fail "just run shell does not start the container and open a shell in the workspace"
 just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/own" ]' ||
   fail "just setup memory shared does not use the host's files"
+[[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
 run_block 5
 [[ "$(cat "${HOME}/projects/my-project/where")" == "${HOME}/projects/my-project" ]] || fail "a CLI in a project does not start there"

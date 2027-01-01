@@ -28,6 +28,16 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
   assert_success
   assert_output "False"
 }
+@test "gh is available at the pinned version" { run gh --version; assert_success; assert_line --index 0 --partial "gh version 2.108.0"; }
+@test "just is available at the pinned version" { run just --version; assert_success; assert_output "just 1.58.0"; }
+@test "git uses gh's login for GitHub" {
+  export HOME="${BATS_TEST_TMPDIR}/home" GH_TOKEN=token-of-gh
+  mkdir -p "${HOME}"
+  run git credential fill <<<$'protocol=https\nhost=github.com\n'
+  assert_success
+  assert_line "password=token-of-gh"
+}
+@test "the directory above gh's login is writable" { run stat -c %U "${HOME}/.config"; assert_output "$(id -un)"; }
 @test "node is available"             { run node --version;  assert_success; }
 @test "npm is available"              { run npm --version;   assert_success; }
 

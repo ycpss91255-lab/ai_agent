@@ -1,10 +1,10 @@
 # TEST.md
 
-**76 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**81 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
-### AI tools (9)
+### AI tools (13)
 
 | Test | Description |
 |------|-------------|
@@ -15,6 +15,10 @@
 | `codex does not start the daemon whose state is shared with the host` | `daemon_auto_start` is off with the user's other features set |
 | `the user's codex settings win over the image's` | `~/.codex/config.toml` overrides `/etc/codex/config.toml` |
 | `codex does not offer an update` | The pinned version stays |
+| `gh is available at the pinned version` | GitHub CLI |
+| `just is available at the pinned version` | The version base pins |
+| `git uses gh's login for GitHub` | HTTPS only |
+| `the directory above gh's login is writable` | Docker would create it as root |
 | `node is available` | Node.js runtime |
 | `npm is available` | npm package manager |
 
@@ -96,6 +100,7 @@
 | `a command started in ~/work moves to the workspace's host path` | Agents find the host's memory |
 | `a command started outside ~/work stays where it is` | No other directory changes |
 | `the host's claude.json is copied in with mode 0600` | First start |
+| `the host's gitconfig is copied in and an existing one is kept` | First and later starts |
 | `an existing claude.json in the container is kept` | Later starts |
 | `the pre-run hook creates the shared directories and the snapshot` | Host side |
 | `the pre-run hook succeeds when the host has no claude.json` | Host side |
@@ -126,7 +131,7 @@ Runs in the `release-archive` CI job, before any release. It packs the release a
 
 ## script/ci/readme_check.sh
 
-Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and separate ones, that a CLI starts in a project directory, and that the cleanup removes the container, the image and the checkout. The login commands get `--help`.
+Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that the container's `just` has the pinned version, that a CLI starts in a project directory, and that the cleanup removes the container, the image and the checkout. The login commands get `--help`.
 
 ## script/ci/release_notes_check.sh
 
