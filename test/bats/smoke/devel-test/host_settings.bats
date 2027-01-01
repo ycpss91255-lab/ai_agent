@@ -52,6 +52,16 @@ install_pre_hook() {
   assert_output "container"
 }
 
+@test "the copied gitconfig uses the image's gh" {
+  export HOST_GITCONFIG="${BATS_TEST_TMPDIR}/gitconfig" GH_TOKEN=token-of-gh
+  printf '[credential "https://github.com"]\n\thelper =\n\thelper = !/opt/brew/bin/gh auth git-credential\n' >"${HOST_GITCONFIG}"
+  run as-host-user git credential fill <<<$'protocol=https\nhost=github.com\n'
+  assert_success
+  assert_line "password=token-of-gh"
+  run cat "${HOST_GITCONFIG}"
+  assert_output --partial "/opt/brew/bin/gh"
+}
+
 @test "an existing claude.json in the container is kept" {
   echo '{"from":"host"}' >"${HOST_CLAUDE_JSON}"
   echo '{"from":"container"}' >"${HOME}/.claude.json"

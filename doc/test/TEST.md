@@ -1,6 +1,6 @@
 # TEST.md
 
-**81 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**82 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -101,6 +101,7 @@
 | `a command started outside ~/work stays where it is` | No other directory changes |
 | `the host's claude.json is copied in with mode 0600` | First start |
 | `the host's gitconfig is copied in and an existing one is kept` | First and later starts |
+| `the copied gitconfig uses the image's gh` | The host's `gh` may be elsewhere |
 | `an existing claude.json in the container is kept` | Later starts |
 | `the pre-run hook creates the shared directories and the snapshot` | Host side |
 | `the pre-run hook succeeds when the host has no claude.json` | Host side |

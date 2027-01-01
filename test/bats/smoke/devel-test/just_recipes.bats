@@ -185,6 +185,7 @@ STUB
   NO_SNAPSHOT=1 run bash "${repo}/script/local/setup/memory.sh" separate
   assert_failure
   assert_output --partial "/run/host-claude"
+  assert_output --partial "setup.local.toml"
   run bash "${repo}/script/local/setup/memory.sh" both
   assert_failure
   assert_output --partial "shared|separate"
