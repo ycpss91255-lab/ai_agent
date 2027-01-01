@@ -52,6 +52,26 @@ STUB
   assert_equal "$(head -n 1 "${CALLS}")" "[run][-d]"
 }
 
+@test "just run asks for a build in a checkout that was never set up" {
+  rm "${repo}/.env.generated"
+  cat >"${repo}/script/setup.sh" <<'STUB'
+#!/bin/bash
+[[ "$*" == apply ]] && printf 'DOCKER_HUB_USER=me\nIMAGE_NAME=ai_agent\nPROJECT_NAME=me-ai_agent\n' >.env.generated
+STUB
+  printf '#!/bin/bash\n[[ "$1" == image ]] || exit 0\necho "No such image: $3" >&2\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/docker"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_failure
+  assert_output --partial "me/ai_agent:devel does not exist; run 'just docker build' first"
+  assert [ ! -e "${CALLS}" ]
+}
+
+@test "just run enters the running container when its image is gone" {
+  printf '#!/bin/bash\n[[ "$1" == image ]] || { echo abc123; exit 0; }\necho "No such image: $3" >&2\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/docker"
+  run bash "${repo}/script/local/run/agent.sh" agy </dev/null
+  assert_success
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][--][agy]"
+}
+
 @test "just run enters the running container" {
   RUNNING=abc123 run bash "${repo}/script/local/run/agent.sh" agy </dev/null
   assert_success

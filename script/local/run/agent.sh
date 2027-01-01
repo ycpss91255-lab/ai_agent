@@ -13,7 +13,7 @@ running() {
 }
 require_image() {
   local image error
-  [[ -f .env.generated ]] || return 0
+  [[ -f .env.generated ]] || ./script/setup.sh apply >&2
   image="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
   if ! error="$(docker image inspect "${image}" 2>&1 >/dev/null)" && [[ "${error,,}" == *"no such image"* ]]; then
     echo "just run: the image ${image} does not exist; run 'just docker build' first" >&2
