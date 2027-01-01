@@ -8,6 +8,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Containers started by `just run` and `just in` now respond to the stop signal without waiting for Docker to force termination (#138).
+- Under rootless Docker, concurrent starts wait for the home ownership scan and initial settings copy to finish before launching an agent (#138).
 - Concurrent first starts now copy `~/.claude.json` and `~/.gitconfig` without overwriting another process’s updates. [Concurrent CLI tests](../test/TEST.md#concurrent-clis) exercise three Git worktrees in one container (#138).
 
 ## [v3.0.0]

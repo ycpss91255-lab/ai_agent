@@ -1,6 +1,6 @@
 # TEST.md
 
-**185 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**186 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -105,6 +105,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
 | `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
+| `rootless ownership and seeding exclude other starts but the CLI holds no lock` | A competing start cannot remove a temporary file during the ownership scan or snapshot copy. The CLI can take the lock and inherits no descriptor. |
 
 ## test/bats/smoke/devel-test/host_login.bats
 
