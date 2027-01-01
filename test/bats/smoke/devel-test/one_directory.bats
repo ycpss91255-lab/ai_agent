@@ -48,3 +48,18 @@ setup() {
   run python3 script/local/check.py "${root}" --watch "${outside}" -- bash -c 'exit 7'
   assert_equal "${status}" 7
 }
+
+@test "one directory refuses an outside checkout before installation" {
+  run bash -c 'source script/local/one-directory.sh "$1"' bash "${outside}"
+  assert_failure
+  assert_output --partial "${PWD}"
+  [[ -z "$(ls -A "${outside}")" ]]
+}
+
+@test "one directory overrides inherited temporary directories" {
+  export JUST_TEMPDIR="${outside}" TMP="${outside}" TEMP="${outside}"
+  source script/local/one-directory.sh "${root}"
+  assert_equal "${JUST_TEMPDIR}" "${TMPDIR}"
+  assert_equal "${TMP}" "${TMPDIR}"
+  assert_equal "${TEMP}" "${TMPDIR}"
+}
