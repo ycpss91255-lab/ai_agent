@@ -10,7 +10,7 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
 }
 
 @test "the agents' tools are installed" {
-  for tool in gh just git ssh rsync jq curl rg bwrap gpg python3 node ccstatusline docker dockerd iptables as-host-user link-host-login runc-rootless encrypt_env.sh; do
+  for tool in pgrep gh just git ssh rsync jq curl rg bwrap gpg python3 node ccstatusline docker dockerd iptables as-host-user link-host-login runc-rootless encrypt_env.sh; do
     PATH="${PATH}:/usr/sbin" run command -v "${tool}"
     assert_success
   done
