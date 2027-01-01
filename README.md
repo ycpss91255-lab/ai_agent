@@ -60,12 +60,13 @@ just setup workspace ~/projects
 just docker build
 ```
 
-Start an agent. The first command also starts the container.
+Start an agent, or open a shell in the container. The first command also starts the container.
 
 ```bash
 just run claude
 just run codex
 just run agy
+just run shell
 ```
 
 ## Log in
@@ -94,19 +95,21 @@ Arguments go to the CLI, and its exit code comes back. The agents start in the w
 
 ```bash
 just run claude --version
-just docker exec bash
+just run shell
 just docker stop
 ```
+
+These are the commands you need:
 
 | Command | Result |
 | --- | --- |
 | `just run claude`, `just run codex`, `just run agy` | Start a CLI, and the container if it is not running |
-| `just docker exec bash` | Open a shell in the running container |
+| `just run shell` | Open a shell in the container, and start the container if it is not running |
 | `just docker stop` | Stop and remove the container; files outside the shared directories are lost |
 | `just docker build` | Build the image again after an update; a running container keeps the old one until `just docker stop` |
-| `just docker setup apply` | Apply changes to the setup files; a running container keeps the old ones until `just docker stop` |
 
-- To start in one project, open a shell with `just docker exec bash`, then run `cd my-project` and `claude`.
+- Everything else is optional: [separate memory](#separate-memory-and-logins) and [configuration](#configuration).
+- To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
 - In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
 
 ## What is shared with the host

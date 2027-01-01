@@ -60,12 +60,13 @@ just setup workspace ~/projects
 just docker build
 ```
 
-agent を起動します。最初のコマンドはコンテナも起動します。
+agent を起動するか、コンテナ内でシェルを開きます。最初のコマンドはコンテナも起動します。
 
 ```bash
 just run claude
 just run codex
 just run agy
+just run shell
 ```
 
 ## ログイン
@@ -94,19 +95,21 @@ just run agy login --no-browser
 
 ```bash
 just run claude --version
-just docker exec bash
+just run shell
 just docker stop
 ```
+
+必要なコマンドはこれだけです：
 
 | コマンド | 結果 |
 | --- | --- |
 | `just run claude`、`just run codex`、`just run agy` | CLI を起動。コンテナが動いていなければ一緒に起動 |
-| `just docker exec bash` | 実行中のコンテナでシェルを開く |
+| `just run shell` | コンテナ内でシェルを開く。コンテナが動いていなければ一緒に起動 |
 | `just docker stop` | コンテナを停止して削除。共有ディレクトリ以外のファイルは失われる |
 | `just docker build` | 更新後に image を再ビルド。実行中のコンテナは `just docker stop` まで古いまま |
-| `just docker setup apply` | 設定ファイルの変更を適用。実行中のコンテナは `just docker stop` まで古いまま |
 
-- 特定のプロジェクトで起動するには、`just docker exec bash` でシェルを開き、`cd my-project` と `claude` を実行します。
+- それ以外は任意です：[メモリの分離](#メモリとログインを分ける)と[設定](#設定)。
+- 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。herdr は pane を表示しますが、CLI を agent として一覧に出しません。
 
 ## ホストと共有する内容

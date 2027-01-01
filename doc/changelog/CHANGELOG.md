@@ -35,12 +35,12 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 | `./build.sh` | `just docker build` |
 | `./run.sh`, then a CLI in the shell | `just run claude`, `just run codex` or `just run agy`; the container keeps running |
 | `./run.sh` for a shell that removes the container on exit | `just docker run` |
-| `./exec.sh` | `just docker exec bash` |
+| `./exec.sh` | `just run shell` |
 | `./stop.sh` | `just docker stop` |
 
 ### Added
 
-- `just run claude`, `just run codex` and `just run agy` start a CLI, and the container if needed. `just setup slug` gives a checkout its own image and container names (#82).
+- `just run claude`, `just run codex` and `just run agy` start a CLI, and `just run shell` a shell (#102). Each starts the container if needed. `just setup slug` gives a checkout its own image and container names (#82).
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).

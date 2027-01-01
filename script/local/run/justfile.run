@@ -16,3 +16,7 @@ codex *args:
 [doc('Start Antigravity CLI in the container.')]
 agy *args:
     @exec ./script/local/run/agent.sh agy "$@"
+
+[doc('Open a shell in the container.')]
+shell *args:
+    @exec ./script/local/run/agent.sh as-host-user bash "$@"

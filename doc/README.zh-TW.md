@@ -60,12 +60,13 @@ just setup workspace ~/projects
 just docker build
 ```
 
-啟動 agent。第一個指令會同時啟動容器。
+啟動 agent，或在容器中開啟 shell。第一個指令會同時啟動容器。
 
 ```bash
 just run claude
 just run codex
 just run agy
+just run shell
 ```
 
 ## 登入
@@ -94,19 +95,21 @@ just run agy login --no-browser
 
 ```bash
 just run claude --version
-just docker exec bash
+just run shell
 just docker stop
 ```
+
+需要的指令只有這些：
 
 | 指令 | 結果 |
 | --- | --- |
 | `just run claude`、`just run codex`、`just run agy` | 啟動 CLI；容器沒有執行時一併啟動 |
-| `just docker exec bash` | 在執行中的容器開啟 shell |
+| `just run shell` | 在容器中開啟 shell；容器沒有執行時一併啟動 |
 | `just docker stop` | 停止並移除容器；共用目錄以外的檔案會消失 |
 | `just docker build` | 更新後重新建置 image；執行中的容器在 `just docker stop` 之前仍使用舊的 |
-| `just docker setup apply` | 套用設定檔的修改；執行中的容器在 `just docker stop` 之前仍使用舊的 |
 
-- 要在某個專案中啟動，先用 `just docker exec bash` 開啟 shell，再執行 `cd my-project` 與 `claude`。
+- 其他都是選用：[分開記憶](#分開記憶與登入)與[設定](#設定)。
+- 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
 
 ## 與主機共用的內容
