@@ -1,6 +1,6 @@
 # TEST.md
 
-**207 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**212 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -222,6 +222,10 @@ Runs in both `devel-test` and `runtime-test`.
 | `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
 | `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
 | `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
+| `docker-data mounts a dedicated directory and off keeps it` | Bind mount with no automatic directory creation |
+| `docker-data refuses an unrelated directory or a lost marker` | Protect existing files |
+| `docker-data distinguishes the container Docker host from the outer socket` | Rootless host and external daemon |
+| `docker-data rejects a network filesystem before starting Docker` | Simulated NFS |
 
 ## test/bats/smoke/devel-test/gh_login.bats
 
@@ -258,6 +262,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `just in stop removes only the profile's container` | Others keep running |
 | `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
 | `just in asks for a build when the container does not become ready` | Names the profile's stop command |
+| `profiles keep separate Docker data under the same parent` | Independent opt-in and storage |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
 
@@ -303,6 +308,10 @@ Runs in both `devel-test` and `runtime-test`.
 | `just setup mount refuses what it cannot mount` | Nothing is saved |
 | `just setup home is off until it is chosen and can be undone` | States the risk |
 | `just setup home needs a Compose that can replace the list of mounts` | `!override` |
+
+## script/ci/docker_data_check.sh
+
+Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built checkout. Choose a local directory that supports overlay2. It checks the mount and driver, a refused cleanup while in use, the image and BuildKit cache after recreation, and ownership after cleanup. On storage known to reject overlay2 or BuildKit read-only mounts, use `bash script/ci/docker_data_check.sh DIR unsupported` to check that startup fails.
 
 ## script/ci/release_archive_check.sh
 

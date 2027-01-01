@@ -26,13 +26,31 @@ _own_runtime_dir() {
 
 # ── DinD: start the internal Docker daemon ──
 _start_dockerd() {
-  local host_uid args=""
+  local host_uid args=()
   read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
   if [[ "${host_uid}" != 0 ]]; then
-    args="--add-runtime=rootless=/usr/local/bin/runc-rootless --default-runtime=rootless"
+    args=(--add-runtime=rootless=/usr/local/bin/runc-rootless --default-runtime=rootless)
   fi
   pgrep -x dockerd >/dev/null || sudo rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid
-  sudo sh -c "nohup dockerd ${args} >/var/log/dockerd.log 2>&1 &"
+  if [[ -n "${1:-}" ]]; then
+    sudo /usr/local/bin/docker-data daemon "$1" "${args[@]}" </dev/null &
+    local pid=$! info
+    for _ in {1..60}; do
+      if ! ps -p "${pid}" >/dev/null; then
+        wait "${pid}" || true
+        return 1
+      fi
+      if info="$(docker info --format '{{.Driver}} {{.DockerRootDir}}' 2>/dev/null)"; then
+        [[ "${info}" == "overlay2 /var/lib/docker" ]] && return 0
+        echo "docker-data: expected overlay2 /var/lib/docker, got ${info}" >&2
+        return 1
+      fi
+      sleep 0.5
+    done
+    echo "docker-data: overlay2 daemon did not become ready" >&2
+    return 1
+  fi
+  sudo sh -c "nohup dockerd ${args[*]} >/var/log/dockerd.log 2>&1 &"
   echo "Waiting for Docker daemon..."
   if timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'; then
     echo "Docker daemon is ready."
@@ -54,9 +72,16 @@ _load_encrypted_env() {
   echo "API keys loaded."
 }
 
-_spread_pids
 _own_runtime_dir
-touch "${READY_FILE:-/var/tmp/ai_agent-ready}" || true
-if [[ -z "${DOCKER_HOST:-}" ]]; then _start_dockerd; fi
+_spread_pids
+touch "${READY_FILE:-/run/ai_agent-ready}" 2>/dev/null || sudo touch /run/ai_agent-ready >/dev/null 2>&1 || touch /var/tmp/ai_agent-ready
+if [[ "${1:-}" == /usr/local/bin/docker-data ]]; then
+  [[ -z "${DOCKER_HOST:-}" ]] || exit 1
+  _start_dockerd "$2" || exit 1
+  sudo touch /run/ai-agent-docker-ready
+  set -- bash
+else
+  if [[ -z "${DOCKER_HOST:-}" ]]; then _start_dockerd; fi
+fi
 _load_encrypted_env
 set -- as-host-user "$@"

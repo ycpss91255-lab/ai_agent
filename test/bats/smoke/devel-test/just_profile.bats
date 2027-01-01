@@ -313,3 +313,14 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   assert_success
   [[ "${stderr}" == *"just docker build"*"just in abc stop"* ]]
 }
+
+@test "profiles keep separate Docker data under the same parent" {
+  bash "${repo}/script/local/setup/docker-data.sh" "${HOME}"
+  profile
+  assert [ ! -e "${state}/docker-data" ]
+  run in_profile abc docker-data "${HOME}"
+  assert_success
+  assert_output --partial "just in abc stop"
+  assert [ -d "${HOME}/ai-agent-profile-abc" ]
+  assert [ -d "${HOME}/ai-agent-default" ]
+}

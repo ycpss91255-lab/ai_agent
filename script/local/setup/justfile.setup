@@ -47,3 +47,8 @@ sessions mode:
 [positional-arguments]
 mode *args:
     @./script/local/setup/mode.sh "$@"
+
+[doc('Keep inner Docker images and cache: DIR, off or clean DIR. Without arguments, show the directory.')]
+[positional-arguments]
+docker-data *args:
+    @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/docker-data.sh" "$@"

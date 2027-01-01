@@ -155,6 +155,14 @@ agent にホストの別のディレクトリを使わせるには、それを�
 - コンテナからは Wi-Fi 名や VPN が見えないため、それらを調べる `~/.ssh/config` の `Match exec` ルールは適用されません。その前に、`Match host NAME exec "test -e /.dockerenv"` で始まるコンテナ用の固定ルールを追加してください。
 - Docker Compose 2.24.4 以降が必要です。
 
+### 内側の Docker のイメージとビルドキャッシュを残す
+
+初期設定ではコンテナを削除すると内側の Docker のデータも消えます。`just setup docker-data DIR` で既存のローカルディレクトリを選び、`just docker stop` を実行します。次の `just run shell` で `DIR/ai-agent-default` が `/var/lib/docker` にマウントされます。プロファイルでは `just in NAME docker-data DIR` と `just in NAME stop` を実行します。保存先は `DIR/ai-agent-profile-NAME` です。
+
+- ext4 など `overlay2` に対応したファイルシステム上の自分専用のディレクトリを使い、ネットワークストレージは避けてください。overlay または BuildKit の読み取り専用マウントに失敗した場合や別のインスタンスがロックしている場合は起動しません。rootful と rootless の Docker では保存先を分けてください。コンテナに `DOCKER_HOST` が設定されている場合はマウントしません。
+- `just setup docker-data` で保存先を確認できます。`just setup docker-data off` は次の停止後にマウントを無効にし、ファイルを残します。既存のイメージは移行しません。
+- ボリュームや root、subuid が所有するファイルを含む**内側の Docker の全データを削除する**には、コンテナを停止し、設定を無効にしたりイメージを削除したりする前に `just setup docker-data clean DIR` または `just in NAME docker-data clean DIR` を実行します。選択したサブディレクトリだけを空にし、識別ファイルは残します。
+
 ## メモリとログインを分ける
 
 既定では、コンテナはメモリ、設定、ログインをホストと共有します。この checkout だけホストと分けるには：

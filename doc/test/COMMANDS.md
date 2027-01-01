@@ -16,6 +16,12 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup mount DIR TARGET ro` | ai_agent | `readme` | 檢查路徑與唯讀 |
 | `just setup mount` | ai_agent | `readme` | 檢查列出的掛載 |
 | `just setup mount DIR off` | ai_agent | `readme` | 檢查不再掛入 |
+| `just setup docker-data DIR` | ai_agent | `docker-build` | 選擇內層 Docker 的資料目錄，檢查掛載與檔案系統 |
+| `just setup docker-data` | ai_agent | `docker_data_check.sh`（手動） | 顯示目前選擇 |
+| `just setup docker-data off` | ai_agent | `docker-build` | 停用後保留資料 |
+| `just setup docker-data clean DIR` | ai_agent | `docker_data_check.sh`（手動） | 停止後清空指定的專用子目錄 |
+| `just in NAME docker-data DIR` | ai_agent | `docker-build` | 每個 profile 獨立選擇 |
+| `just in NAME docker-data clean DIR` | ai_agent | 手動 | 只清理該 profile |
 | `just setup home` | ai_agent | `readme` | 檢查 CLI、`git`、`gh`、`ssh` 與分開的登入；主機的檔案內容、擁有者與權限不變 |
 | `just setup home off` | ai_agent | `readme` | |
 | `just in NAME mount` | ai_agent | `docker-build` | 單元測試 |
