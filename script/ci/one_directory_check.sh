@@ -9,6 +9,9 @@ trap 'if [[ -f .env.generated ]]; then just docker stop; fi' EXIT
 mkdir -p "${HOME}/projects"
 eval "$1"
 [[ "$(command -v just)" == "${HOME}/.local/bin/just" ]]
+if output="$(just check .. --watch .. -- touch ran 2>&1)"; then exit 1; fi
+grep -F "outside the allowed directory" <<<"${output}"
+[[ ! -e ran ]]
 just setup slug
 just setup workspace ~/projects
 just setup memory separate
