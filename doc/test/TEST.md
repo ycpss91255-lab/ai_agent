@@ -1,6 +1,6 @@
 # TEST.md
 
-**149 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**150 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -151,6 +151,7 @@
 | `nothing is created in a mounted directory for a mount inside it` | Default and chosen mounts |
 | `a symlink in a mounted directory is followed as in the container` | Relative, absolute, dangling and looping |
 | `the command that removes a mount is quoted` | Paths with spaces |
+| `a mount that is refused comes with the commands that help` | `mkdir`, and `off` only for chosen mounts |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 

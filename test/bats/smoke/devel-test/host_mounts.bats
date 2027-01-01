@@ -233,3 +233,29 @@ choose() { printf 'rw\t%s\t%s\n' "$@" >"${repo}/data/mounts"; }
   assert_failure
   assert_output --partial "just setup mount ${BATS_TEST_TMPDIR}/a\\ b off"
 }
+
+@test "a mount that is refused comes with the commands that help" {
+  default_mounts
+  ws="${BATS_TEST_TMPDIR}/ws" dots="${BATS_TEST_TMPDIR}/my dots"
+  mkdir "${dots}"
+  sed -i 's#^      - ${WS_PATH}:${WS_PATH}$#      - ${WS_PATH}:/home/${USER_NAME}#' "${repo}/compose.yaml"
+  rm -f "${repo}/data/mounts"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial "'mkdir -p ${ws}/work'"
+  refute_output --partial "off"
+  refute_output --partial "remove"
+  mkdir -p "${ws}/work" "${ws}/.config/gh"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  choose "${dots}" /home/me/.config
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial "'mkdir -p ${BATS_TEST_TMPDIR}/my\\ dots/gh'"
+  assert_output --partial "'just setup mount /home/me/.config off'"
+  choose "${dots}" "/home/me/a b"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial "'mkdir -p ${ws}/a\\ b'"
+  assert_output --partial "'just setup mount /home/me/a\\ b off'"
+}
