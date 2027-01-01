@@ -45,7 +45,7 @@ STUB
   assert_success
   assert_equal "$(cat "${CALLS}")" "[down]
 [up][-d][devel]
-[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /run/ai_agent-ready ]; do sleep 0.05; done]
+[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /var/tmp/ai_agent-ready ]; do sleep 0.05; done]
 [exec][-T][devel][claude][-p][a b]"
 }
 

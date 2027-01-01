@@ -49,6 +49,12 @@ entrypoint() { HOME="${BATS_TEST_TMPDIR}" bash -euo pipefail -c 'before="${BASHP
   assert [ -s "${READY_FILE}.before" ]
 }
 
+@test "the container is ready without sudo" {
+  printf '#!/bin/sh\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/sudo"
+  DOCKER_HOST=unix:///none run entrypoint
+  assert [ -e "${READY_FILE}" ]
+}
+
 @test "the user owns the runtime directory Docker made for the sockets" {
   export XDG_RUNTIME_DIR="${BATS_TEST_TMPDIR}/run/"
   /usr/bin/sudo install -d -m 0755 -o 0 -g 0 "${XDG_RUNTIME_DIR}"
