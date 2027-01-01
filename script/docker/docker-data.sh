@@ -25,7 +25,7 @@ case "$1" in
     fi
     umount "${probe}/merged"
     rm -rf -- "${probe}"
-    dockerd --storage-driver=overlay2 --feature containerd-snapshotter=false "$@"
+    dockerd --storage-driver=overlay2 "$@"
     ;;
   *) fail "unknown operation" ;;
 esac
