@@ -1,6 +1,6 @@
 # TEST.md
 
-**129 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**136 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
