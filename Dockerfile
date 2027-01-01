@@ -390,6 +390,20 @@ RUN curl -fsSL --retry 3 -o /tmp/agy.tgz "${AGY_URL}" && \
     install -m 0755 /tmp/antigravity /usr/local/bin/agy && \
     rm -f /tmp/agy.tgz /tmp/agy.sha512 /tmp/antigravity
 ENV AGY_CLI_DISABLE_AUTO_UPDATE=1
+ARG GH_VERSION="2.108.0"
+ARG GH_SHA256="09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
+ARG JUST_VERSION="1.58.0"
+ARG JUST_SHA256="4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d"
+RUN curl -fsSL --retry 3 -o /tmp/gh.tgz "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz" && \
+    curl -fsSL --retry 3 -o /tmp/just.tgz "https://github.com/casey/just/releases/download/${JUST_VERSION}/just-${JUST_VERSION}-x86_64-unknown-linux-musl.tar.gz" && \
+    printf '%s  %s\n' "${GH_SHA256}" /tmp/gh.tgz "${JUST_SHA256}" /tmp/just.tgz > /tmp/tools.sha256 && \
+    sha256sum -c /tmp/tools.sha256 && \
+    tar -xzf /tmp/gh.tgz --no-same-owner --strip-components=2 -C /usr/bin "gh_${GH_VERSION}_linux_amd64/bin/gh" && \
+    tar -xzf /tmp/just.tgz --no-same-owner -C /usr/local/bin just && \
+    rm -f /tmp/gh.tgz /tmp/just.tgz /tmp/tools.sha256 && \
+    git config --system credential.https://github.com.helper '!/usr/bin/gh auth git-credential' && \
+    git config --system credential.https://gist.github.com.helper '!/usr/bin/gh auth git-credential' && \
+    install -d -o "${USER}" -g "${GROUP}" "/home/${USER}/.config"
 COPY --chmod=0755 config/codex /etc/codex
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
 COPY --chmod=0755 script/docker/as-host-user.sh /usr/local/bin/as-host-user

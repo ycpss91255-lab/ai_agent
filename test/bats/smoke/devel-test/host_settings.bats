@@ -41,6 +41,27 @@ install_pre_hook() {
   assert_equal "$(stat -c %a "${HOME}/.claude.json")" "600"
 }
 
+@test "the host's gitconfig is copied in and an existing one is kept" {
+  export HOST_GITCONFIG="${BATS_TEST_TMPDIR}/gitconfig"
+  echo '[user] name = host' >"${HOST_GITCONFIG}"
+  run as-host-user git config --global user.name
+  assert_success
+  assert_output "host"
+  git config --global user.name container
+  run as-host-user git config --global user.name
+  assert_output "container"
+}
+
+@test "the copied gitconfig uses the image's gh" {
+  export HOST_GITCONFIG="${BATS_TEST_TMPDIR}/gitconfig" GH_TOKEN=token-of-gh
+  printf '[credential "https://github.com"]\n\thelper =\n\thelper = !/opt/brew/bin/gh auth git-credential\n' >"${HOST_GITCONFIG}"
+  run as-host-user git credential fill <<<$'protocol=https\nhost=github.com\n'
+  assert_success
+  assert_line "password=token-of-gh"
+  run cat "${HOST_GITCONFIG}"
+  assert_output --partial "/opt/brew/bin/gh"
+}
+
 @test "an existing claude.json in the container is kept" {
   echo '{"from":"host"}' >"${HOST_CLAUDE_JSON}"
   echo '{"from":"container"}' >"${HOME}/.claude.json"
@@ -52,14 +73,17 @@ install_pre_hook() {
 @test "the pre-run hook creates the shared directories and the snapshot" {
   install_pre_hook
   echo '{"from":"host"}' >"${HOME}/.claude.json"
+  echo '[user] name = host' >"${HOME}/.gitconfig"
   run bash "${repo}/script/hooks/pre/run.sh"
   assert_success
-  for dir in .claude .codex .gemini .agents; do
+  for dir in .claude .codex .gemini .agents .config/gh; do
     assert [ -d "${HOME}/${dir}" ]
   done
   assert_equal "$(cat "${repo}/data/host-claude/claude.json")" '{"from":"host"}'
   assert_equal "$(stat -c %a "${repo}/data/host-claude")" "700"
   assert_equal "$(stat -c %a "${repo}/data/host-claude/claude.json")" "600"
+  assert_equal "$(cat "${repo}/data/host-claude/gitconfig")" '[user] name = host'
+  assert_equal "$(stat -c %a "${repo}/data/host-claude/gitconfig")" "600"
 }
 
 @test "the pre-run hook succeeds when the host has no claude.json" {
@@ -84,9 +108,11 @@ install_pre_hook() {
   mkdir -p "${repo}/data/host-claude"
   echo '{"from":"host"}' | tee "${HOME}/.claude.json" >"${repo}/data/host-claude/claude.json"
   printf '[[volumes]]\nsource = "./data/memory/host-claude"\n' >"${repo}/setup.local.toml"
+  echo '[user] name = host' | tee "${HOME}/.gitconfig" >"${repo}/data/host-claude/gitconfig"
   run bash "${repo}/script/hooks/pre/run.sh"
   assert_success
   assert [ ! -e "${repo}/data/host-claude/claude.json" ]
+  assert [ ! -e "${repo}/data/host-claude/gitconfig" ]
 }
 
 @test "the host's claude.json is copied in under rootless Docker" {

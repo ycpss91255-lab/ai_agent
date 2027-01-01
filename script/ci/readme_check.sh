@@ -59,9 +59,9 @@ run_block() {
     printf '$ %s\n' "${line}"
     case "${line}" in
       'just run '*' login'*) line+=" --help" ;;
+      'just run shell') line="{ sleep 5; echo 'cd my-project && claude --version && as-host-user pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
       'just run '*' '*) ;;
       'just run '*) line+=" --version" ;;
-      'just docker exec bash') line="{ sleep 5; echo 'cd my-project && claude --version && as-host-user pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
     esac
     eval "${line}" </dev/null 3<&-
   done 3< <(printf '%s' "${block[$1]}")
@@ -89,24 +89,39 @@ for command in 'just docker exec as-host-user sh -c "echo lost >&2; exit 3"' 'ju
   if output="$(eval "${command}" 2>&1 </dev/null)"; then fail "${command} succeeded"; fi
   grep -Eq '^lost$|no-such-flag.*found|unexpected argument' <<<"${output}" || fail "the output of a failing command is lost: ${command}"
 done
+status=0
+output="$(just run shell -c 'echo lost >&2; exit 3' 2>&1 </dev/null)" || status=$?
+[[ "${status}" == 3 && "${output}" == *lost* && "${output}" != *recipe* ]] || fail "just run shell does not pass on only the command's own failure"
+for cli in claude codex agy; do
+  if [[ "$(just run "${cli}" --no-such-flag 2>&1 </dev/null)" == *recipe* ]]; then fail "just run ${cli} adds its own error message"; fi
+done
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 
+mkdir -p "${HOME}/.config/gh"
+printf 'github.com:\n    oauth_token: token-of-host\n    user: nobody\n    git_protocol: https\n' >"${HOME}/.config/gh/hosts.yml"
+git config --global user.name fromHost
+[[ "$(just docker exec as-host-user just --version 2>/dev/null)" == "$(just --version)" ]] || fail "the container's just is not the version this project pins"
+github_login() { just docker exec as-host-user sh -c 'gh auth token; git config --global user.name; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill | grep password' 2>/dev/null </dev/null || true; }
 echo '{"fromHost":true}' >"${HOME}/.claude.json"
 run_block 6
 just run claude --version
 just docker exec as-host-user sh -c '! grep -qs fromHost "${HOME}/.claude.json" && [ ! -e "${HOME}/.claude/made" ] && echo own >"${HOME}/.claude/own"' ||
   fail "just setup memory separate uses the host's files"
+[[ -z "$(github_login)" ]] || fail "just setup memory separate uses the host's GitHub login"
 just docker stop
 just setup memory shared
-just run claude --version
+[[ "$(just run shell -c 'pwd; id -u' 2>/dev/null)" == "${HOME}/projects"$'\n'"$(id -u)" ]] || fail "just run shell does not start the container and open a shell in the workspace"
 just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/own" ]' ||
   fail "just setup memory shared does not use the host's files"
+[[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
 run_block 5
 [[ "$(cat "${HOME}/projects/my-project/where")" == "${HOME}/projects/my-project" ]] || fail "a CLI in a project does not start there"
 project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
 image="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${project}:devel"
 run_block 8
+if output="$(just run shell -c true 2>&1 </dev/null)"; then fail "just run works without an image"; fi
+[[ "${output}" == *'just docker build'* ]] || fail "just run does not ask for a build when the image is missing"
 run_block 9
 [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${project}")" ]] || fail "the cleanup left a container"
 if docker image inspect "${image}" >/dev/null 2>&1; then fail "the cleanup left the image"; fi

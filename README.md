@@ -12,7 +12,7 @@
 Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that shares the host's memory, settings and logins.
 
 > [!WARNING]
-> This is not a sandbox. An agent in the container can read and write your workspace and the host's agent settings and hooks, which the host then runs. The container is privileged because it runs its own Docker daemon.
+> This is not a sandbox. An agent in the container can read and write your workspace and the host's agent settings and hooks, which the host then runs, and can use your GitHub login. The container is privileged because it runs its own Docker daemon.
 
 ## Table of contents
 
@@ -60,12 +60,13 @@ just setup workspace ~/projects
 just docker build
 ```
 
-Start an agent. The first command also starts the container.
+Start an agent, or open a shell in the container. The first command also starts the container.
 
 ```bash
 just run claude
 just run codex
 just run agy
+just run shell
 ```
 
 ## Log in
@@ -94,32 +95,36 @@ Arguments go to the CLI, and its exit code comes back. The agents start in the w
 
 ```bash
 just run claude --version
-just docker exec bash
+just run shell
 just docker stop
 ```
+
+These are the commands you need:
 
 | Command | Result |
 | --- | --- |
 | `just run claude`, `just run codex`, `just run agy` | Start a CLI, and the container if it is not running |
-| `just docker exec bash` | Open a shell in the running container |
+| `just run shell` | Open a shell in the container, and start the container if it is not running |
 | `just docker stop` | Stop and remove the container; files outside the shared directories are lost |
 | `just docker build` | Build the image again after an update; a running container keeps the old one until `just docker stop` |
-| `just docker setup apply` | Apply changes to the setup files; a running container keeps the old ones until `just docker stop` |
 
-- To start in one project, open a shell with `just docker exec bash`, then run `cd my-project` and `claude`.
+- Everything else is optional: [separate memory](#separate-memory-and-logins) and [configuration](#configuration).
+- To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
+- Exit a CLI or shell before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
 - In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
 
 ## What is shared with the host
 
 | Host | Container | Mode |
 | --- | --- | --- |
-| `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` | Same path under the home directory | Read-write; created if missing |
+| `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.config/gh` | Same path under the home directory | Read-write; created if missing |
 | The workspace | The same absolute path, and `~/work` | Read-write |
-| `~/.claude.json` | `~/.claude.json` | Copied when the container is created |
+| `~/.claude.json`, `~/.gitconfig` | Same path | Copied when the container is created |
 
 - The agents look up memory, trust and history by absolute path, so the workspace keeps its host path. A CLI started in `~/work` moves there; under rootless Docker, shells do too.
 - A token refreshed in the container is refreshed for the host.
-- Changes Claude makes to `~/.claude.json` in the container do not reach the host.
+- Changes to `~/.claude.json` and `~/.gitconfig` in the container do not reach the host.
+- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host. SSH keys are not shared, so use `https://` remotes; settings in `~/.gitconfig` that need SSH, such as SSH commit signing, fail.
 - Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
 
 ## Separate memory and logins
@@ -132,12 +137,12 @@ just docker stop
 ```
 
 - The agents then use `data/memory/` in the checkout, which Git ignores. Log in again from the container.
-- Nothing of the host's memory, settings or logins is copied. This is not a sandbox: the agents can still use every file in the workspace.
+- Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. This is not a sandbox: the agents can still use every file in the workspace.
 - `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
 
 ## Configuration
 
-`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
+`setup.toml` holds the defaults. Put your changes in `setup.local.toml`, which Git ignores, then run `just docker setup apply` and `just docker stop`. The next `just run` uses them. Changes to `[[build.args]]` also need `just docker build` before `just docker stop`. To change the names, run `just docker stop` first, then `just docker setup apply` and `just docker build`. A list in `setup.local.toml` replaces the whole list in `setup.toml`.
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -145,7 +150,7 @@ just docker stop
 | `[[volumes]]` | Workspace and agent directories | Mounts; the first is the workspace, written by `just setup workspace`; the agent directories by `just setup memory` |
 | `[[build.args]]` | Taiwan mirrors, `Asia/Taipei` | APT mirrors and time zone |
 | `[network] mode` | `bridge` | The inner Docker needs it under rootless Docker |
-| `[security] privileged` | `true` | The inner Docker needs it |
+| `[security] privileged` | `true` | The inner Docker needs it; under rootless Docker, the CLIs too |
 
 Without `just setup workspace`, the workspace is the nearest parent directory whose name ends in `_ws`, or the checkout itself. All settings are described in [`.base/README.md`](.base/README.md).
 
@@ -178,7 +183,7 @@ Then delete the checkout. **If the workspace is the checkout or inside it, move 
 cd .. && rm -rf ai_agent
 ```
 
-These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` with shared logins and memory, projects outside the checkout, `just`, the `:test` image if you built it, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
+These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.config/gh` with shared logins and memory, projects outside the checkout, `just`, the `:test` image if you built it, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
 
 ## Development and tests
 

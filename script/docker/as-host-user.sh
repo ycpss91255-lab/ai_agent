@@ -6,8 +6,11 @@ if [[ -n "${WS_PATH:-}" && -d "${WS_PATH}" && "${PWD}/" == "${HOME}/work/"* ]]; 
 fi
 
 read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
-seed='src="${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}"; dest="${HOME}/.claude.json"
-  [ -e "${dest}" ] || [ ! -s "${src}" ] || install -m 0600 "${src}" "${dest}"
+seed='copy() { [ ! -e "$2" ] && [ -s "$1" ] && install -m 0600 "$1" "$2"; }
+  copy "${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}" "${HOME}/.claude.json"
+  if copy "${HOST_GITCONFIG:-/run/host-claude/gitconfig}" "${HOME}/.gitconfig"; then
+    sed -i "s#!.*gh auth git-credential#!/usr/bin/gh auth git-credential#" "${HOME}/.gitconfig"
+  fi
   exec "$@"'
 if [[ "${EUID}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
   exec "$@"

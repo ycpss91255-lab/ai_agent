@@ -321,7 +321,12 @@ target = "/home/${USER_NAME}/.gemini"
 source = "${HOME}/.agents"
 target = "/home/${USER_NAME}/.agents"
 
-# A snapshot of the host's ~/.claude.json, taken by script/hooks/pre/run.sh.
+[[volumes]]
+source = "${HOME}/.config/gh"
+target = "/home/${USER_NAME}/.config/gh"
+
+# Snapshots of the host's ~/.claude.json and ~/.gitconfig, taken by
+# script/hooks/pre/run.sh.
 [[volumes]]
 source = "./data/host-claude"
 target = "/run/host-claude"

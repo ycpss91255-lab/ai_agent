@@ -12,7 +12,7 @@
 在同一個容器中使用 Claude Code、OpenAI Codex 與 Antigravity CLI（`agy`），並共用主機的記憶、設定與登入。
 
 > [!WARNING]
-> 這不是沙箱。容器內的 agent 可以讀寫你的工作區，以及主機的 agent 設定與 hooks，而主機會執行這些 hooks。容器內有自己的 Docker daemon，所以以 privileged 模式執行。
+> 這不是沙箱。容器內的 agent 可以讀寫你的工作區，以及主機的 agent 設定與 hooks，而主機會執行這些 hooks；也可以使用你的 GitHub 登入。容器內有自己的 Docker daemon，所以以 privileged 模式執行。
 
 ## 目錄
 
@@ -60,12 +60,13 @@ just setup workspace ~/projects
 just docker build
 ```
 
-啟動 agent。第一個指令會同時啟動容器。
+啟動 agent，或在容器中開啟 shell。第一個指令會同時啟動容器。
 
 ```bash
 just run claude
 just run codex
 just run agy
+just run shell
 ```
 
 ## 登入
@@ -94,32 +95,36 @@ just run agy login --no-browser
 
 ```bash
 just run claude --version
-just docker exec bash
+just run shell
 just docker stop
 ```
+
+需要的指令只有這些：
 
 | 指令 | 結果 |
 | --- | --- |
 | `just run claude`、`just run codex`、`just run agy` | 啟動 CLI；容器沒有執行時一併啟動 |
-| `just docker exec bash` | 在執行中的容器開啟 shell |
+| `just run shell` | 在容器中開啟 shell；容器沒有執行時一併啟動 |
 | `just docker stop` | 停止並移除容器；共用目錄以外的檔案會消失 |
 | `just docker build` | 更新後重新建置 image；執行中的容器在 `just docker stop` 之前仍使用舊的 |
-| `just docker setup apply` | 套用設定檔的修改；執行中的容器在 `just docker stop` 之前仍使用舊的 |
 
-- 要在某個專案中啟動，先用 `just docker exec bash` 開啟 shell，再執行 `cd my-project` 與 `claude`。
+- 其他都是選用：[分開記憶](#分開記憶與登入)與[設定](#設定)。
+- 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
+- 先離開 CLI 或 shell，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。herdr 會顯示 pane，但不會把 CLI 列為 agent。
 
 ## 與主機共用的內容
 
 | 主機 | 容器 | 模式 |
 | --- | --- | --- |
-| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents` | 家目錄下的相同路徑 | 可讀寫；不存在時會建立 |
+| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh` | 家目錄下的相同路徑 | 可讀寫；不存在時會建立 |
 | 工作區 | 相同的絕對路徑，以及 `~/work` | 可讀寫 |
-| `~/.claude.json` | `~/.claude.json` | 建立容器時複製 |
+| `~/.claude.json`、`~/.gitconfig` | 相同路徑 | 建立容器時複製 |
 
 - agent 以絕對路徑查找記憶、信任設定與歷史，所以工作區保留主機的路徑。在 `~/work` 啟動的 CLI 會切換過去；rootless Docker 下，shell 也會。
 - 在容器內更新的 token，主機也會同步更新。
-- 容器內的 Claude 對 `~/.claude.json` 的修改不會寫回主機。
+- 容器內對 `~/.claude.json` 與 `~/.gitconfig` 的修改不會寫回主機。
+- `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，請在主機執行 `gh auth login --insecure-storage`。不共用 SSH 金鑰，所以 remote 要用 `https://`；`~/.gitconfig` 中需要 SSH 的設定，例如以 SSH 簽署 commit，會失敗。
 - 容器內的 Codex 不會自動啟動背景 daemon。不要在容器內執行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它們會啟動 daemon，而 daemon 的狀態放在 `~/.codex`，會覆蓋主機 daemon 的狀態。請改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
 
 ## 分開記憶與登入
@@ -132,12 +137,12 @@ just docker stop
 ```
 
 - 之後 agent 使用 checkout 中 Git 忽略的 `data/memory/`。請從容器重新登入。
-- 不會複製主機的記憶、設定或登入。這不是沙箱：agent 仍可使用工作區的所有檔案。
+- 不會複製主機的記憶、設定或登入，包含 GitHub 的登入。agent 需要時，在 `just run shell` 中執行 `gh auth login`。這不是沙箱：agent 仍可使用工作區的所有檔案。
 - 執行 `just setup memory shared`，再執行 `just docker stop`，就會切回共用。兩個指令都不會刪除檔案。
 
 ## 設定
 
-`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
+`setup.toml` 是預設值。把你的修改放在 Git 忽略的 `setup.local.toml`，再執行 `just docker setup apply` 與 `just docker stop`。下一次 `just run` 就會使用新的設定。修改 `[[build.args]]` 時，還要在 `just docker stop` 之前執行 `just docker build`。要修改名稱，先執行 `just docker stop`，再執行 `just docker setup apply` 與 `just docker build`。`setup.local.toml` 中的清單會取代 `setup.toml` 的整份清單。
 
 | 設定 | 預設值 | 說明 |
 | --- | --- | --- |
@@ -145,7 +150,7 @@ just docker stop
 | `[[volumes]]` | 工作區與 agent 目錄 | 掛載；第一項是工作區，由 `just setup workspace` 寫入；agent 目錄由 `just setup memory` 寫入 |
 | `[[build.args]]` | 台灣的鏡像站、`Asia/Taipei` | APT 鏡像站與時區 |
 | `[network] mode` | `bridge` | rootless Docker 下，內層 Docker 需要這個設定 |
-| `[security] privileged` | `true` | 內層 Docker 需要這個設定 |
+| `[security] privileged` | `true` | 內層 Docker 需要這個設定；rootless Docker 下，CLI 也需要 |
 
 沒有執行 `just setup workspace` 時，工作區是名稱以 `_ws` 結尾的最近一層上層目錄；沒有的話，就是 checkout 本身。所有設定見 [`.base/README.md`](../.base/README.md)。
 
@@ -178,7 +183,7 @@ docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE
 cd .. && rm -rf ai_agent
 ```
 
-這些會留在主機上：含有共用登入與記憶的 `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`，checkout 以外的專案，`just`，建置過的 `:test` image，以及 Docker 的建置快取與 `test-tools`、`config-gen` image；這個組織的其他 repo 也會使用它們。
+這些會留在主機上：含有共用登入與記憶的 `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh`，checkout 以外的專案，`just`，建置過的 `:test` image，以及 Docker 的建置快取與 `test-tools`、`config-gen` image；這個組織的其他 repo 也會使用它們。
 
 ## 開發與測試
 

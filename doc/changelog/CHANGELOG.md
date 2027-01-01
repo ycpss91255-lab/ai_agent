@@ -11,8 +11,8 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 ### Breaking changes
 
-- **Not a sandbox any more.** The host's `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
-- **The agents no longer use a data directory.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds a copy of `~/.claude.json`, and `memory/` after `just setup memory separate`.
+- **Not a sandbox any more.** The host's `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` and `~/.config/gh` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
+- **The agents no longer use a data directory.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds copies of `~/.claude.json` and `~/.gitconfig`, and `memory/` after `just setup memory separate`.
 - **Gemini CLI is replaced by Antigravity CLI (`agy`)** (#71).
 - **Commands run through `just`.** `build.sh`, `run.sh`, `exec.sh` and `stop.sh` are no longer in the repository root.
 - **Settings moved** from `.env` to `setup.toml` and `setup.local.toml`. `WS_PATH`, `DATA_DIR` and `*_HOST_DIR` in `.env` are ignored.
@@ -35,14 +35,15 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 | `./build.sh` | `just docker build` |
 | `./run.sh`, then a CLI in the shell | `just run claude`, `just run codex` or `just run agy`; the container keeps running |
 | `./run.sh` for a shell that removes the container on exit | `just docker run` |
-| `./exec.sh` | `just docker exec bash` |
+| `./exec.sh` | `just run shell` |
 | `./stop.sh` | `just docker stop` |
 
 ### Added
 
-- `just run claude`, `just run codex` and `just run agy` start a CLI, and the container if needed. `just setup slug` gives a checkout its own image and container names (#82).
+- `just run claude`, `just run codex` and `just run agy` start a CLI, and `just run shell` a shell (#102). Each starts the container if needed. `just setup slug` gives a checkout its own image and container names (#82).
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
+- `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).

@@ -12,7 +12,7 @@
 Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナで使います。ホストのメモリ、設定、ログインを共有します。
 
 > [!WARNING]
-> サンドボックスではありません。コンテナ内の agent は、ワークスペースと、ホストの agent 設定および hooks を読み書きできます。その hooks はホストで実行されます。コンテナ内で独自の Docker daemon が動くため、privileged で実行します。
+> サンドボックスではありません。コンテナ内の agent は、ワークスペースと、ホストの agent 設定および hooks を読み書きできます。その hooks はホストで実行されます。あなたの GitHub ログインも使えます。コンテナ内で独自の Docker daemon が動くため、privileged で実行します。
 
 ## 目次
 
@@ -60,12 +60,13 @@ just setup workspace ~/projects
 just docker build
 ```
 
-agent を起動します。最初のコマンドはコンテナも起動します。
+agent を起動するか、コンテナ内でシェルを開きます。最初のコマンドはコンテナも起動します。
 
 ```bash
 just run claude
 just run codex
 just run agy
+just run shell
 ```
 
 ## ログイン
@@ -94,32 +95,36 @@ just run agy login --no-browser
 
 ```bash
 just run claude --version
-just docker exec bash
+just run shell
 just docker stop
 ```
+
+必要なコマンドはこれだけです：
 
 | コマンド | 結果 |
 | --- | --- |
 | `just run claude`、`just run codex`、`just run agy` | CLI を起動。コンテナが動いていなければ一緒に起動 |
-| `just docker exec bash` | 実行中のコンテナでシェルを開く |
+| `just run shell` | コンテナ内でシェルを開く。コンテナが動いていなければ一緒に起動 |
 | `just docker stop` | コンテナを停止して削除。共有ディレクトリ以外のファイルは失われる |
 | `just docker build` | 更新後に image を再ビルド。実行中のコンテナは `just docker stop` まで古いまま |
-| `just docker setup apply` | 設定ファイルの変更を適用。実行中のコンテナは `just docker stop` まで古いまま |
 
-- 特定のプロジェクトで起動するには、`just docker exec bash` でシェルを開き、`cd my-project` と `claude` を実行します。
+- それ以外は任意です：[メモリの分離](#メモリとログインを分ける)と[設定](#設定)。
+- 特定のプロジェクトで起動するには、`just run shell` でシェルを開き、`cd my-project` と `claude` を実行します。
+- ターミナルを閉じる前に CLI またはシェルを終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。herdr は pane を表示しますが、CLI を agent として一覧に出しません。
 
 ## ホストと共有する内容
 
 | ホスト | コンテナ | モード |
 | --- | --- | --- |
-| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents` | ホームディレクトリ下の同じパス | 読み書き可。なければ作成 |
+| `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh` | ホームディレクトリ下の同じパス | 読み書き可。なければ作成 |
 | ワークスペース | 同じ絶対パスと `~/work` | 読み書き可 |
-| `~/.claude.json` | `~/.claude.json` | コンテナ作成時にコピー |
+| `~/.claude.json`、`~/.gitconfig` | 同じパス | コンテナ作成時にコピー |
 
 - agent はメモリ、信頼設定、履歴を絶対パスで探すため、ワークスペースはホストのパスのままです。`~/work` で起動した CLI はそのパスに移動します。rootless Docker ではシェルも移動します。
 - コンテナ内で更新された token は、ホストにも反映されます。
-- コンテナ内の Claude が `~/.claude.json` に加えた変更は、ホストに反映されません。
+- コンテナ内で `~/.claude.json` と `~/.gitconfig` に加えた変更は、ホストに反映されません。
+- `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合は、ホストで `gh auth login --insecure-storage` を実行してください。SSH 鍵は共有しないため、remote には `https://` を使います。SSH による commit 署名など、SSH が必要な `~/.gitconfig` の設定は失敗します。
 - コンテナ内の Codex は、バックグラウンドの daemon を自動では起動しません。コンテナ内で `codex agents`、`codex app-server daemon`、`codex remote-control` を実行しないでください。これらは daemon を起動し、その状態は `~/.codex` にあるため、ホストの daemon の状態を上書きします。代わりに `codex agents --no-daemon` を使うか、Codex で `←` を押してください。
 
 ## メモリとログインを分ける
@@ -132,12 +137,12 @@ just docker stop
 ```
 
 - その後、agent は checkout 内の、Git が無視する `data/memory/` を使います。コンテナからログインし直してください。
-- ホストのメモリ、設定、ログインはコピーされません。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
+- GitHub のログインを含め、ホストのメモリ、設定、ログインはコピーされません。agent に必要な場合は、`just run shell` で `gh auth login` を実行します。これはサンドボックスではありません。agent はワークスペースのすべてのファイルを使えます。
 - `just setup memory shared` と `just docker stop` を実行すると、共有に戻ります。どちらのコマンドもファイルを削除しません。
 
 ## 設定
 
-`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
+`setup.toml` は既定値です。変更は Git が無視する `setup.local.toml` に書き、`just docker setup apply` と `just docker stop` を実行します。次の `just run` から新しい設定が使われます。`[[build.args]]` を変更した場合は、`just docker stop` の前に `just docker build` も実行します。名前を変更するには、先に `just docker stop` を実行し、次に `just docker setup apply` と `just docker build` を実行します。`setup.local.toml` のリストは、`setup.toml` のリスト全体を置き換えます。
 
 | 設定 | 既定値 | 説明 |
 | --- | --- | --- |
@@ -145,7 +150,7 @@ just docker stop
 | `[[volumes]]` | ワークスペースと agent のディレクトリ | マウント。先頭がワークスペースで、`just setup workspace` が書き込む。agent のディレクトリは `just setup memory` が書き込む |
 | `[[build.args]]` | 台湾のミラー、`Asia/Taipei` | APT ミラーとタイムゾーン |
 | `[network] mode` | `bridge` | rootless Docker で内側の Docker に必要 |
-| `[security] privileged` | `true` | 内側の Docker に必要 |
+| `[security] privileged` | `true` | 内側の Docker に必要。rootless Docker では CLI にも必要 |
 
 `just setup workspace` を実行しない場合、ワークスペースは名前が `_ws` で終わる最も近い親ディレクトリです。なければ checkout 自体になります。すべての設定は [`.base/README.md`](../.base/README.md) を参照してください。
 
@@ -178,7 +183,7 @@ docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE
 cd .. && rm -rf ai_agent
 ```
 
-次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、checkout の外にあるプロジェクト、`just`、ビルドした場合は `:test` image、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
+次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh`、checkout の外にあるプロジェクト、`just`、ビルドした場合は `:test` image、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
 
 ## 開発とテスト
 
