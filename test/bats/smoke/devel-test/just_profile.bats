@@ -159,7 +159,7 @@ in_profile() { bash "${repo}/script/local/run/in.sh" "$@" </dev/null; }
   assert [ ! -e "${repo}/data/host-claude" ]
   assert_equal "$(cat "${CALLS}")" "${compose}[down] project=me-ai_agent-abc
 ${compose}[up][-d][devel] project=me-ai_agent-abc
-${compose}[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /var/tmp/ai_agent-ready ]; do sleep 0.05; done] project=me-ai_agent-abc
+${compose}[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /run/ai_agent-ready ] || [ -e /var/tmp/ai_agent-ready ]; do sleep 0.05; done] project=me-ai_agent-abc
 ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
 }
 
