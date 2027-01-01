@@ -89,6 +89,10 @@ for command in 'just docker exec as-host-user sh -c "echo lost >&2; exit 3"' 'ju
   if output="$(eval "${command}" 2>&1 </dev/null)"; then fail "${command} succeeded"; fi
   grep -Eq '^lost$|no-such-flag.*found|unexpected argument' <<<"${output}" || fail "the output of a failing command is lost: ${command}"
 done
+status=0
+output="$(just run shell -c 'echo lost >&2; exit 3' 2>&1 </dev/null)" || status=$?
+[[ "${status}" == 3 && "${output}" == *lost* && "${output}" != *recipe* ]] || fail "just run shell does not pass on only the command's own failure"
+if [[ "$(just run codex --no-such-flag 2>&1 </dev/null)" == *recipe* ]]; then fail "just run codex adds its own error message"; fi
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 
 mkdir -p "${HOME}/.config/gh"
