@@ -26,17 +26,19 @@ if [[ -d "${settings}" ]] && ! grep -Fqs "\"${root}/memory/host-claude\"" "${sta
   add "${settings}" "${home}/.config/ccstatusline"
 fi
 environment=""
-while read -r cli; do
-  case "${cli}" in
-    claude) name=claude environment="\"CLAUDE_CONFIG_DIR\":\"${home}/.claude\"" ;;
-    codex) name=codex ;;
-    agy) name=gemini ;;
-    *) continue ;;
-  esac
-  mkdir -p "${root}/login/${name}"
-  chmod 0700 "${root}/login/${name}"
-  add "${HOME}/.${name}" "/run/host-home/.${name}"
-  add "${PWD}/${root#./}/login/${name}" "${home}/.${name}"
-done < <(cat "${root}/login/enabled" 2>/dev/null || true)
+if [[ -s "${root}/login/enabled" ]]; then
+  for name in .claude .codex .gemini .agents; do add "${HOME}/${name}" "/run/host-home/${name}"; done
+  while read -r cli; do
+    case "${cli}" in
+      claude) name=claude environment="\"CLAUDE_CONFIG_DIR\":\"${home}/.claude\"" ;;
+      codex) name=codex ;;
+      agy) name=gemini ;;
+      *) continue ;;
+    esac
+    mkdir -p "${root}/login/${name}"
+    chmod 0700 "${root}/login/${name}"
+    add "${PWD}/${root#./}/login/${name}" "${home}/.${name}"
+  done <"${root}/login/enabled"
+fi
 IFS=,
 printf '{"services":{"devel":{"volumes":[%s],"environment":{%s}}}}\n' "${volumes[*]:-}" "${environment}" >"${state}/compose.host.yaml"

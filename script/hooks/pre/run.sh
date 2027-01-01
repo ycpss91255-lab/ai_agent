@@ -10,6 +10,10 @@ if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
   root="./data/profile/${AI_AGENT_PROFILE}"
   conf="${repo}/${root#./}/setup.local.toml"
 fi
+if [[ -s "${repo}/${root#./}/login/enabled" && "${1:-}" != just-run ]]; then
+  echo "just docker run: it would use the host's logins, but this checkout keeps them separate; use 'just run' instead" >&2
+  exit 1
+fi
 snapshot="${repo}/${root#./}/host-claude"
 mkdir -p "${snapshot}"
 chmod 0700 "${snapshot}"
