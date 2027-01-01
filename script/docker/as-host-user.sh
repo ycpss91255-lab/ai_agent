@@ -5,6 +5,9 @@ if [[ -n "${WS_PATH:-}" && -d "${WS_PATH}" && "${PWD}/" == "${HOME}/work/"* ]]; 
   cd "${WS_PATH}${PWD#"${HOME}/work"}"
 fi
 
+if [[ -n "${TERM:-}" && ( "${TERM}" == */* || ! ( -e "/lib/terminfo/${TERM:0:1}/${TERM}" || -e "/usr/share/terminfo/${TERM:0:1}/${TERM}" ) ) ]]; then
+  export TERM=xterm-256color
+fi
 read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
 seed='copy() { [ ! -e "$2" ] && [ -s "$1" ] && install -m 0600 "$1" "$2"; }
   copy "${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}" "${HOME}/.claude.json"

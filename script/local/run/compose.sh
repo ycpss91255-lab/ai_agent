@@ -2,7 +2,8 @@
 set -euo pipefail
 
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
-state="data/profile/${AI_AGENT_PROFILE:?}"
+state=.
+if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then state="data/profile/${AI_AGENT_PROFILE}"; fi
 set -a
 # shellcheck source=/dev/null
 source "${state}/.env.generated"

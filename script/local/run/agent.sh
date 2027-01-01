@@ -38,8 +38,8 @@ start() {
     return
   fi
   ./script/hooks/pre/run.sh
-  ./script/local/run/profile_compose.sh down >&2
-  ./script/local/run/profile_compose.sh up -d devel >&2
+  ./script/local/run/compose.sh down >&2
+  ./script/local/run/compose.sh up -d devel >&2
 }
 {
   flock 9
@@ -49,9 +49,12 @@ start() {
     start 9<&-
   fi
 } 9<"${lock}"
-tty=()
-if [[ ! -t 0 || ! -t 1 ]]; then tty=(-T); fi
-if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
-  exec ./script/local/run/profile_compose.sh exec "${tty[@]}" devel "$@"
+options=()
+if [[ ! -t 0 || ! -t 1 ]]; then
+  options=(-T)
+else
+  for variable in TERM COLORTERM; do
+    [[ -z "${!variable:-}" ]] || options+=(-e "${variable}")
+  done
 fi
-exec ./script/exec.sh "${tty[@]}" -- "$@"
+exec ./script/local/run/compose.sh exec "${options[@]}" devel "$@"

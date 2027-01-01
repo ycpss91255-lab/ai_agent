@@ -18,7 +18,7 @@ export AI_AGENT_PROFILE="${name}"
 case "${command}" in
   claude | codex | agy) exec ./script/local/run/agent.sh "${command}" "$@" ;;
   shell) exec ./script/local/run/agent.sh as-host-user bash "$@" ;;
-  stop) exec ./script/local/run/profile_compose.sh down ;;
+  stop) exec ./script/local/run/compose.sh down ;;
 esac
 echo "usage: just in ${name} claude|codex|agy|shell|stop" >&2
 exit 2
