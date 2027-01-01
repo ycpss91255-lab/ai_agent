@@ -57,6 +57,7 @@ After an update of the checkout, also between release candidates, run `just dock
 ### Changed
 
 - The CLIs are pinned to exact versions and do not update themselves.
+- The image no longer keeps npm's download cache, so it is about 0.7 GB smaller. The Dockerfile also has a `runtime` stage without build tools; the commands still use `devel` (#114).
 
 ### Fixed
 
