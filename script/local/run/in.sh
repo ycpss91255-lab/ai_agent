@@ -24,8 +24,8 @@ case "${command}" in
     cd -- "${from}"
     exec "${script}" "$@"
     ;;
-  home) exec ./script/local/setup/home.sh "$@" ;;
+  home | herdr | mode) exec "./script/local/setup/${command}.sh" "$@" ;;
   stop) exec ./script/local/run/compose.sh down ;;
 esac
-echo "usage: just in ${name} claude|codex|agy|shell|stop|mount|home" >&2
+echo "usage: just in ${name} claude|codex|agy|shell|stop|mount|home|herdr|mode" >&2
 exit 2

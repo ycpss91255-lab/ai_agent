@@ -26,9 +26,39 @@ add() {
   mounts["$2"]="{\"type\":\"bind\",\"source\":${json[0]},\"target\":${json[1]}${3:+,\"read_only\":true},\"bind\":{\"create_host_path\":false}}"
 }
 
+environment=()
+service=""
+docker_config=/tmp/.docker
+if [[ -e "${root}/mode" ]]; then
+  options=" $(sed -n 's/^options=//p' "${root}/mode") "
+  security='"seccomp=unconfined","apparmor=unconfined"'
+  [[ "${options}" == *" no-network "* ]] || service+=',"network_mode":"host","networks":!reset null,"ports":!reset null'
+  endpoint=unix:///var/run/docker.sock
+  if [[ "${options}" != *" no-docker "* ]]; then
+    endpoint="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+    socket="${endpoint#unix://}"
+    if [[ "${endpoint}" != unix://* || ! -S "${socket}" ]]; then
+      echo "just run: the Docker of this host, ${endpoint}, is not a local socket; start without it: '${setup} mode host no-docker'" >&2
+      exit 1
+    fi
+    add "${socket}" "${socket}"
+    add /tmp /tmp
+    docker="$(realpath -- "$(command -v docker)")"
+    if [[ "${docker##*/}" == docker ]]; then add "${docker}" /usr/local/bin/docker ro; fi
+    for dir in /usr/{local/,}lib{,exec}/docker/cli-plugins; do
+      if [[ -d "${dir}" ]]; then add "${dir}" "${dir}" ro; fi
+    done
+    security+=',"systempaths=unconfined"'
+    service+=",\"group_add\":[\"$(stat -Lc %g "${socket}")\"]"
+    docker_config=/var/tmp/.docker
+    grep -Eqs '"(credsStore|credHelpers)"' "${HOME}/.docker/config.json" || docker_config=""
+  fi
+  service+=",\"privileged\":false,\"security_opt\":[${security}]"
+  environment+=("\"DOCKER_HOST\":\"${endpoint}\"")
+fi
 if [[ -e "${root}/home" ]]; then add "${HOME}" "${home}"; fi
 if [[ -S "${SSH_AUTH_SOCK:-}" ]]; then add "${SSH_AUTH_SOCK}" "${SSH_AUTH_SOCK}"; fi
-if [[ -e data/herdr && "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]]; then
+if [[ ( -e data/herdr || -e "${root}/herdr" ) && "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]]; then
   herdr="${HERDR_BIN_PATH:-$(command -v herdr || true)}"
   if [[ -x "${herdr}" ]]; then
     add "${HERDR_SOCKET_PATH%/*}" "${HERDR_SOCKET_PATH%/*}" ro
@@ -46,7 +76,6 @@ while IFS=$'\t' read -r mode source target; do
   fi
   if [[ "${mode}" == ro ]]; then add "${source}" "${target}" ro; else add "${source}" "${target}"; fi
 done < <(cat "${root}/mounts" 2>/dev/null || true)
-environment=()
 if [[ -s "${root}/login/enabled" ]]; then
   for name in .claude .codex .gemini .agents; do add "${HOME}/${name}" "/run/host-home/${name}"; done
   while read -r cli; do
@@ -64,12 +93,11 @@ fi
 
 volumes=()
 override=""
-service=""
 if [[ -e "${root}/home" ]]; then
   override='!override '
-  service=',"working_dir":"${WS_PATH}"'
+  service+=',"working_dir":"${WS_PATH}"'
+  [[ -z "${docker_config}" ]] || environment+=("\"DOCKER_CONFIG\":\"${docker_config}\"")
   environment+=(
-    '"DOCKER_CONFIG":"/tmp/.docker"'
     '"GIT_CONFIG_COUNT":"1"'
     '"GIT_CONFIG_KEY_0":"credential.https://github.com.helper"'
     '"GIT_CONFIG_VALUE_0":"!/usr/bin/gh auth git-credential"'

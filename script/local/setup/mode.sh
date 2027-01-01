@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode="${1:-}"
+options=("${@:2}")
+valid=1
+[[ "${mode}" == host || ( "${mode}" == container && ${#options[@]} == 0 ) ]] || valid=0
+for option in "${options[@]}"; do [[ "${option}" =~ ^no-(network|docker)$ ]] || valid=0; done
+if (( ! valid )); then
+  echo "usage: just setup mode host [no-network] [no-docker] | container" >&2
+  exit 2
+fi
+cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
+root=data
+conf=setup.local.toml
+stop='just docker stop'
+if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
+  root="data/profile/${AI_AGENT_PROFILE}"
+  conf="${root}/setup.local.toml"
+  stop="just in ${AI_AGENT_PROFILE} stop"
+fi
+file="${root}/mode"
+saved() { sed -n "s/^$1=//p" "${file}"; }
+set_up() { "./script/local/setup/$1.sh" "${@:2}" >/dev/null; }
+restore() {
+  local settings
+  read -ra settings <<<"$(saved memory)"
+  set_up home "$(saved home)"
+  set_up herdr "$(saved herdr)"
+  set_up memory "${settings[@]}"
+  rm -f "${file}"
+}
+
+if [[ "${mode}" == container ]]; then
+  if [[ -e "${file}" ]]; then restore; fi
+  message="its own network and Docker again, with the settings from before 'mode host'"
+else
+  if [[ ! -e "${file}" ]]; then
+    memory=shared
+    if grep -Fqs "\"./${root}/memory/host-claude\"" "${conf}"; then
+      memory=separate
+    elif [[ -s "${root}/login/enabled" ]]; then
+      memory="login $(xargs <"${root}/login/enabled")"
+    fi
+    mkdir -p "${root}"
+    {
+      echo "memory=${memory}"
+      echo "home=$([[ -e "${root}/home" ]] && echo on || echo off)"
+      echo "herdr=$([[ -e "${root}/herdr" ]] && echo on || echo off)"
+    } >"${file}"
+    trap 'restore || true' EXIT
+    set_up home on
+    set_up herdr on
+    if [[ "${memory}" != login* ]]; then set_up memory login; fi
+    trap - EXIT
+  fi
+  sed -i '/^options=/d' "${file}"
+  echo "options=${options[*]}" >>"${file}"
+  message="the agents use this host as you do, except for separate logins. They can read and change every file in ${HOME}"
+  if [[ " ${options[*]} " != *" no-docker "* ]]; then message+=", and control the host's Docker, which amounts to root on the host"; fi
+fi
+echo "setup mode: ${mode}; ${message}. A running container keeps the old mode until you run '${stop}'."

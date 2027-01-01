@@ -33,6 +33,6 @@ _load_encrypted_env() {
   echo "API keys loaded."
 }
 
-_start_dockerd
+if [[ -z "${DOCKER_HOST:-}" ]]; then _start_dockerd; fi
 _load_encrypted_env
 set -- as-host-user "$@"

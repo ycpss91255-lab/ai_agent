@@ -2,9 +2,11 @@
 set -euo pipefail
 
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
+root=data
+if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then root="data/profile/${AI_AGENT_PROFILE}"; fi
 case "${1:-}" in
-  on) mkdir -p data && touch data/herdr ;;
-  off) rm -f data/herdr ;;
+  on) mkdir -p "${root}" && touch "${root}/herdr" ;;
+  off) rm -f "${root}/herdr" ;;
   *)
     echo "usage: just setup herdr on|off" >&2
     exit 2

@@ -74,7 +74,7 @@ else
   done
 fi
 if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then options+=(-e SSH_AUTH_SOCK); fi
-if [[ -e data/herdr && "${HERDR_ENV:-}" == 1 ]]; then
+if [[ ( -e data/herdr || -e "${state}/herdr" ) && "${HERDR_ENV:-}" == 1 ]]; then
   if ./script/local/run/compose.sh exec -T -u root devel test -S "${HERDR_SOCKET_PATH:-}" </dev/null >/dev/null 2>&1; then
     for variable in "${!HERDR_@}"; do
       [[ "${variable}" != HERDR_BIN_PATH ]] || variable=HERDR_BIN_PATH=/usr/local/bin/herdr
