@@ -1,6 +1,6 @@
 # TEST.md
 
-**114 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**128 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -84,6 +84,21 @@
 | `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 
+## test/bats/smoke/devel-test/host_login.bats
+
+| Test | Description |
+|------|-------------|
+| `the host's directories are mounted at their own path over a directory with the login` | Paths that the CLIs record stay valid on the host |
+| `nothing but the logins is left out` | Organization settings and MCP logins too |
+| `every Codex database is the host's, whatever its name` | `CODEX_SQLITE_HOME` |
+| `settings, memory and history the host does not have yet are created there` | New host |
+| `a symbolic link of the host stays the same link` | Skills, dotfiles |
+| `starting again follows the host and keeps the container's files` | Nothing is overwritten |
+| `an entry that both sides have is reported and not hidden` | Message with the directory |
+| `the host's claude.json is copied once and without its account` | No mixed accounts, race, bad JSON |
+| `codex archive runs where a rename between the host's directories works` | `with-host-codex` |
+| `codex archive sees the host's directory without its login` | `bwrap`, which AppArmor allows |
+
 ## test/bats/smoke/devel-test/runc_rootless.bats
 
 | Test | Description |
@@ -128,6 +143,8 @@
 |------|-------------|
 | `just setup profile gives a workspace its own settings and shares the image` | One checkout, several workspaces |
 | `just setup profile separate keeps the logins inside the profile` | Accounts are kept apart |
+| `just setup profile login keeps only the logins inside the profile` | Second account |
+| `just docker run refuses a separate login it cannot mount` | The host's login is not used by accident |
 | `just setup profile again keeps the user's settings and logins` | Edits and logins stay |
 | `just setup profile refuses bad input and leaves nothing behind` | Name, directory and mode |
 | `just in starts the profile's own container and passes arguments and exit code` | Usable in scripts |
@@ -165,6 +182,8 @@
 | `just setup workspace rejects a path base cannot mount` | Spaces and colons |
 | `just setup memory separate keeps logins and memory in the checkout` | Other mounts stay |
 | `just setup memory shared goes back to the host's logins and memory` | Nothing is deleted |
+| `just setup memory login separates only the chosen logins` | Memory stays shared |
+| `just setup memory refuses a CLI it does not know` | Nothing changes |
 | `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
 

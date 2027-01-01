@@ -145,6 +145,16 @@ just docker stop
 - 不会复制主机的记忆、设置或登录，包含 GitHub 的登录。agent 需要时，在 `just run shell` 中执行 `gh auth login`。状态栏使用默认设置。仍会带入 ssh-agent。这不是沙箱：agent 仍可使用工作区的所有文件。
 - 执行 `just setup memory shared`，再执行 `just docker stop`，就会切回共用。两个命令都不会删除文件。
 
+要使用另一个账号，但沿用主机的记忆、设置与历史，请执行 `just setup memory login`，再执行 `just docker stop`。只有登录会分开。要指定 CLI 时，加上名称：`just setup memory login codex`。
+
+- 请从容器重新登录。登录存放在 `data/login/`；在容器登录或登出，不会改变主机的登录。这只是分开存放，并未隐藏：agent 仍可读取主机的登录。
+- 主机还没有的设置、记忆与历史，会创建在主机。其他新增的最上层文件与目录，会留在 `data/login/`；主机之后新增的，要执行 `just docker stop` 后才会出现。
+- 其他登录仍使用主机的：`gh`，以及共用设置中的 token，例如 `~/.claude/settings.json` 的 `apiKeyHelper` 或 `env`。有这种 token 时，Claude Code 可能仍使用主机的账号。
+- `~/.claude.json` 只复制一次，不含账号。之后任何一边对它的变更，例如 `claude mcp add --scope user`，都不会传到另一边。
+- 要归档 Codex 对话，请在 `just run shell` 中使用 `codex archive` 命令。在 Codex 界面中归档只会失败，对话不受影响。
+- 主机的 `~/.codex/config.toml` 设置 `cli_auth_credentials_store = "keyring"` 时，无法从容器登录 Codex。请改成 `"auto"`：容器会使用文件，主机仍使用 keyring。
+- 使用另一个账号执行 `claude -r` 时，会要求确认，并把对话复制成新的 session。之后请接续新的；接续旧的会再复制一次。这是 Claude Code 的行为。
+
 ## 多个工作区
 
 一份 checkout 可以同时用于多个工作区。给每个工作区取名并指定目录，再把 `just in NAME` 放在命令前面：
@@ -160,7 +170,7 @@ just in work stop
 
 - `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell` 与 `stop`。参数会传给 CLI。
 - 每个 profile 有自己的容器，全部使用这个 checkout 的 image，所以只要构建一次。
-- 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。不加则与主机共用。
+- 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。加上 `login` 则只分开登录。都不加则与主机共用。
 - 设置在 `data/profile/NAME/setup.local.toml`，一开始是 `setup.local.toml` 的副本。可以直接编辑，执行 `just in NAME stop` 后生效。
 - 要更换目录或记忆的方式，就再执行一次 `just setup profile`。执行过 `just setup slug` 时，先执行 `just in NAME stop`，再执行 `just setup profile`。
 - 要移除 profile，先停止它，再删除 `data/profile/NAME/`。分开的登录与记忆也在里面。
@@ -202,7 +212,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-接着删除 checkout。**如果工作区就是 checkout 或在其中，先把项目移出，否则会一起删除。** `data/memory/` 与 `data/profile/` 中分开的登录与记忆也会删除。请先以 `just in NAME stop` 停止每个 profile。`grep ^WS_PATH= .env.generated` 会显示工作区。
+接着删除 checkout。**如果工作区就是 checkout 或在其中，先把项目移出，否则会一起删除。** `data/memory/`、`data/login/` 与 `data/profile/` 中分开的登录与记忆也会删除。请先以 `just in NAME stop` 停止每个 profile。`grep ^WS_PATH= .env.generated` 会显示工作区。
 
 ```bash
 cd .. && rm -rf ai_agent

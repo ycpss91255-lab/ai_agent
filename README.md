@@ -145,6 +145,16 @@ just docker stop
 - Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. The status line uses its defaults. The ssh-agent is still passed on. This is not a sandbox: the agents can still use every file in the workspace.
 - `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
 
+To use another account with the host's memory, settings and history, run `just setup memory login`, then `just docker stop`. Only the logins are separate. To choose the CLIs, name them: `just setup memory login codex`.
+
+- Log in again from the container. Its logins are in `data/login/`; logging in or out there does not change the host's. They are only kept apart, not hidden: the agents can still read the host's logins.
+- Settings, memory and history that the host does not have yet are created there. Other new top-level files and directories stay in `data/login/`; those that the host gets later appear after `just docker stop`.
+- Other logins are still the host's: `gh`, and any token in the shared settings, such as `apiKeyHelper` or `env` in `~/.claude/settings.json`. With such a token, Claude Code may still use the host's account.
+- `~/.claude.json` is copied only once, without its account. Later changes to it on either side, such as those of `claude mcp add --scope user`, do not reach the other.
+- Archive Codex conversations with the `codex archive` command in `just run shell`. Archiving in the Codex screen only fails; the conversation stays as it is.
+- If `~/.codex/config.toml` on the host has `cli_auth_credentials_store = "keyring"`, Codex cannot log in from the container. Change it to `"auto"`: the container then uses a file, and the host its keyring.
+- With another account, `claude -r` asks for confirmation and copies the conversation to a new session. Continue with the new one; the old one would be copied again. This is how Claude Code works.
+
 ## Several workspaces
 
 One checkout can serve several workspaces at the same time. Give each a name and a directory, then put `just in NAME` before the command:
@@ -160,7 +170,7 @@ just in work stop
 
 - `just in NAME` takes `claude`, `codex`, `agy`, `shell` and `stop`. Arguments go to the CLI.
 - Every profile has its own container. All use the image of this checkout, so build it once.
-- Add `separate` to give a profile its own memory and logins, for example for a second account. Without it, the profile shares them with the host.
+- Add `separate` to give a profile its own memory and logins, for example for a second account. Add `login` to separate only the logins. Without either, the profile shares everything with the host.
 - The settings are in `data/profile/NAME/setup.local.toml`, which starts as a copy of `setup.local.toml`. You can edit it; the changes apply after `just in NAME stop`.
 - Run `just setup profile` again to change the directory or the memory. After `just setup slug`, run `just in NAME stop` first, then `just setup profile`.
 - To remove a profile, stop it, then delete `data/profile/NAME/`. Separate logins and memory are in there.
@@ -202,7 +212,7 @@ just docker stop
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-Then delete the checkout. **If the workspace is the checkout or inside it, move your projects out first; they are deleted too.** So are separate logins and memory in `data/memory/` and `data/profile/`. Stop every profile first, with `just in NAME stop`. `grep ^WS_PATH= .env.generated` shows the workspace.
+Then delete the checkout. **If the workspace is the checkout or inside it, move your projects out first; they are deleted too.** So are separate logins and memory in `data/memory/`, `data/login/` and `data/profile/`. Stop every profile first, with `just in NAME stop`. `grep ^WS_PATH= .env.generated` shows the workspace.
 
 ```bash
 cd .. && rm -rf ai_agent

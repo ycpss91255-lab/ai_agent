@@ -10,6 +10,8 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup workspace ~/projects` | ai_agent | `readme` | 檢查容器寫入的檔案屬於主機使用者 |
 | `just setup memory separate` | ai_agent | `readme` | 檢查不使用主機的檔案，停止容器後仍保留 |
 | `just setup memory shared` | ai_agent | `readme` | 檢查切回主機的檔案 |
+| `just setup memory login` | ai_agent | `readme` | 檢查登入分開、設定寫回主機、主機的登入不變，且主機與容器可以接續彼此的對話 |
+| `just setup memory login codex` | ai_agent | `docker-build` | 檢查只選擇指定的 CLI |
 | `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |

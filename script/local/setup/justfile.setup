@@ -13,12 +13,12 @@ slug:
 workspace dir:
     @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/workspace.sh" "$1"
 
-[doc('Share memory and logins with the host, or keep them separate: shared|separate.')]
+[doc('Share memory and logins with the host, or keep them separate: shared|separate|login [claude|codex|agy ...].')]
 [positional-arguments]
-memory mode:
-    @./script/local/setup/memory.sh "$1"
+memory mode *clis:
+    @./script/local/setup/memory.sh "$@"
 
-[doc('Give a workspace its own settings and container: NAME DIR [shared|separate].')]
+[doc('Give a workspace its own settings and container: NAME DIR [shared|separate|login [CLI ...]].')]
 [positional-arguments]
-profile name dir mode="":
+profile name dir mode="" *clis:
     @cd "{{invocation_directory()}}" && "{{justfile_directory()}}/script/local/setup/profile.sh" "$@"

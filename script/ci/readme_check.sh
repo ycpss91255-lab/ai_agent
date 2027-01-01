@@ -123,6 +123,47 @@ just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && 
   fail "just setup memory shared does not use the host's files"
 [[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
+cp script/ci/fake_model.mjs "${HOME}/projects/"
+echo "be brief" | tee "${HOME}/.codex/AGENTS.md" >"${HOME}/.claude/CLAUDE.md"
+provider='model_providers.fake={name="fake",base_url="http://127.0.0.1:8123/v1",wire_api="responses"}'
+talk() {
+  # shellcheck disable=SC2016
+  just run shell -c 'node fake_model.mjs & trap "kill $!" EXIT; sleep 2
+    provider="$1" && shift
+    answered() { output="$("$@" 2>&1)"; echo "${output}"; grep -Fxq pong <<<"${output}"; }
+    ask_codex() { answered codex exec --skip-git-repo-check -c model=fake -c model_provider=fake -c "${provider}" "$@"; }
+    ask_claude() { ANTHROPIC_API_KEY=fake ANTHROPIC_BASE_URL=http://127.0.0.1:8123 answered claude -p "$@"; }
+    eval "$1"' bash "${provider}" "$1" </dev/null
+}
+newest() { find "${HOME}/$1" -name '*.jsonl' -printf '%T@ %f\n' | sort -n | tail -n 1 | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'; }
+talk 'ask_codex hi && ask_claude hi' || fail "the CLIs cannot talk to the test model"
+codex_host="$(newest .codex/sessions)"
+claude_host="$(newest .claude/projects)"
+just docker stop
+just setup memory login
+talk "ask_codex hi && ask_claude hi" || fail "the CLIs cannot start a conversation with a separate login"
+codex_own="$(newest .codex/sessions)"
+claude_own="$(newest .claude/projects)"
+talk "ask_codex resume ${codex_host} hi && ask_claude --resume ${claude_host} hi && codex archive ${codex_own} && codex unarchive ${codex_own} && codex archive ${codex_host} && codex unarchive ${codex_host}" ||
+  fail "a separate login cannot continue or archive the host's conversations"
+just docker stop
+just setup memory shared
+talk "ask_codex resume ${codex_host} hi && ask_codex resume ${codex_own} hi && ask_claude --resume ${claude_host} hi && ask_claude --resume ${claude_own} hi && codex archive ${codex_host}" ||
+  fail "the host cannot continue a conversation after the container with a separate login used it"
+if grep -rlF -e /run/host-home -e data/login "${HOME}/.codex" "${HOME}/.claude" "${HOME}/.gemini"; then fail "paths of the container are in the host's files"; fi
+just docker stop
+echo host-login | tee "${HOME}/.codex/auth.json" >"${HOME}/.claude/.credentials.json"
+just setup memory login
+just run shell -c 'echo own | codex login --with-api-key && codex mcp add shared -- true && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/.credentials.json" ] && echo own-login >"${HOME}/.claude/.credentials.json"' </dev/null ||
+  fail "just setup memory login does not share the settings or separate the logins"
+just run shell -c "codex archive ${codex_own} && codex unarchive ${codex_own}" </dev/null || fail "codex archive does not work next to the host's login"
+[[ "$(cat "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json")" == $'host-login\nhost-login' ]] || fail "logging in from the container changes the host's login"
+grep -q 'mcp_servers.shared' "${HOME}/.codex/config.toml" || fail "settings changed in the container do not reach the host"
+just docker stop
+[[ "$(just run shell -c 'cat "${HOME}/.claude/.credentials.json"' 2>/dev/null </dev/null)" == own-login ]] || fail "the container's login is lost when it stops"
+just docker stop
+rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
+just setup memory shared
 echo host >"${HOME}/.codex/host-mark"
 run_block 7 | tee "${HOME}/profile.log"
 grep -Fq '(Claude Code)' "${HOME}/profile.log" || fail "just in does not start Claude Code"

@@ -2,8 +2,13 @@
 set -euo pipefail
 
 mode="${1:-}"
-if [[ "${mode}" != shared && "${mode}" != separate ]]; then
-  echo "usage: just setup memory shared|separate" >&2
+clis=("${@:2}")
+if [[ "${mode}" == login && ${#clis[@]} == 0 ]]; then clis=(claude codex agy); fi
+valid=1
+[[ "${mode}" =~ ^(shared|separate|login)$ && ( "${mode}" == login || ${#clis[@]} == 0 ) ]] || valid=0
+for cli in "${clis[@]}"; do [[ "${cli}" =~ ^(claude|codex|agy)$ ]] || valid=0; done
+if (( ! valid )); then
+  echo "usage: just setup memory shared|separate|login [claude|codex|agy ...]" >&2
   exit 2
 fi
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
@@ -64,6 +69,13 @@ if [[ "${mode}" == separate ]]; then
   rm -f "${root}/host-claude/claude.json" "${root}/host-claude/gitconfig"
 elif [[ "${env_90}" == "${config_dir}" ]]; then
   ./script/setup.sh remove "${base[@]}" --local environment.env_90
+fi
+if [[ "${mode}" == login ]]; then
+  mkdir -p "${root}/login"
+  chmod 0700 "${root}/login"
+  printf '%s\n' "${clis[@]}" | sort -u >"${root}/login/enabled"
+else
+  rm -f "${root}/login/enabled"
 fi
 [[ -z "${AI_AGENT_PROFILE:-}" ]] || exit 0
 ./script/setup.sh apply
