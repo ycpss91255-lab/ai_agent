@@ -181,7 +181,7 @@ just in work stop
 With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout. `just setup herdr off` turns it off.
 
 > [!WARNING]
-> The agents can then open panes on the host, type into every pane and read its output. They can run any command on the host as you, outside the container.
+> The agents can then open panes on the host, type into every pane and read its output. They can run any command on the host as you, outside the container. The directory of herdr's socket is mounted too; for the default session it holds herdr's settings and logs, and the sockets of all named sessions.
 
 - herdr lists `just run claude`, `just run codex` and `just run agy`, and `just in NAME` with a CLI, with their state: `working`, `blocked` when the agent waits for approval, `idle` or `done`. Use `herdr agent list`, `herdr agent get` or `herdr agent wait` in scripts.
 - herdr does not list a CLI that you start inside `just run shell`.

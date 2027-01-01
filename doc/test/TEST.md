@@ -1,6 +1,6 @@
 # TEST.md
 
-**143 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**145 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -148,6 +148,7 @@
 | `a profile gets its own list of mounts` | Separate profile |
 | `a separate login gets its own directory over the host's` | `data/login/` |
 | `herdr is mounted read-only in a herdr pane once the user turned it on` | Off by default |
+| `herdr is not mounted when its socket is directly in a directory others use` | Home, its parents, `/tmp`, runtime directory |
 | `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
 | `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
 | `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
@@ -188,6 +189,7 @@
 | `just run passes the host's ssh-agent on` | Same name and path |
 | `just run passes the pane's herdr variables on once the user turned it on` | Different for every pane |
 | `just run says how to get herdr into a container started without it` | The CLI still starts |
+| `just run refuses to share a directory that holds more than herdr` | The CLI still starts |
 | `herdr sees the CLI's name instead of docker` | Listed as an agent |
 | `just run refuses to start without the chosen workspace` | No empty directory |
 | `just run applies edited settings before it starts the container` | Like a profile |
