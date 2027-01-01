@@ -4,8 +4,8 @@ set -euo pipefail
 name="${1:-}"
 dir="${2:-}"
 mode="${3:-}"
-if [[ ! "${name}" =~ ^[a-z0-9][a-z0-9_-]{0,30}$ || -z "${dir}" || ! "${mode}" =~ ^(shared|separate)?$ ]]; then
-  echo "usage: just setup profile NAME DIR [shared|separate]; the name has lowercase letters, digits, - and _" >&2
+if [[ ! "${name}" =~ ^[a-z0-9][a-z0-9_-]{0,30}$ || -z "${dir}" || ! "${mode}" =~ ^(shared|separate|login)?$ ]]; then
+  echo "usage: just setup profile NAME DIR [shared|separate|login [CLI ...]]; the name has lowercase letters, digits, - and _" >&2
   exit 2
 fi
 dir="$(cd -P -- "${dir}" && pwd)"
@@ -34,7 +34,7 @@ fi
 ./script/setup.sh set --base-path "./${state}" --local image.rule_1 "string:${image}"
 ./script/setup.sh set --base-path "./${state}" --local project.name "${project}-${name}"
 ./script/local/setup/workspace.sh "${dir}"
-if [[ -n "${mode}" ]]; then ./script/local/setup/memory.sh "${mode}"; fi
+if [[ -n "${mode}" ]]; then ./script/local/setup/memory.sh "${mode}" "${@:4}"; fi
 ./script/setup.sh apply --local-conf "${conf}" -o "${state}"
 trap - EXIT
 echo "setup profile: ${name} uses ${dir}. Start it with 'just in ${name} claude'. A running container keeps the old setting until you run 'just in ${name} stop'."

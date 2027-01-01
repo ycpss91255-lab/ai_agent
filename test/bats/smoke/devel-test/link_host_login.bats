@@ -10,7 +10,7 @@ setup() {
     "${HOST_HOME}"/.gemini/{GEMINI.md,antigravity-cli/settings.json,antigravity-cli/antigravity-oauth-token}
 }
 
-links() { (cd "${HOME}" && find . -type l | sort); }
+links() { (cd "${HOME}" && find . -type l | LC_ALL=C sort); }
 
 @test "everything but the logins is linked to the host" {
   run link-host-login

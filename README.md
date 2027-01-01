@@ -144,6 +144,12 @@ just docker stop
 - Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. The status line uses its defaults. The ssh-agent is still passed on. This is not a sandbox: the agents can still use every file in the workspace.
 - `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
 
+To use another account with the host's memory, settings and history, run `just setup memory login`, then `just docker stop`. Only the logins are separate. To choose the CLIs, name them: `just setup memory login codex`.
+
+- Log in again from the container. Its logins are in `data/login/`; logging in or out there does not change the host's. They are only kept apart, not hidden: the agents can still read the host's logins.
+- Use each CLI on the host once first. Top-level files and directories that only exist in the container stay in `data/login/`.
+- With another account, `claude -r` asks for confirmation and copies the conversation to a new session. Continue with the new one; the old one would be copied again. This is how Claude Code works.
+
 ## Several workspaces
 
 One checkout can serve several workspaces at the same time. Give each a name and a directory, then put `just in NAME` before the command:

@@ -144,6 +144,12 @@ just docker stop
 - 不会复制主机的记忆、设置或登录，包含 GitHub 的登录。agent 需要时，在 `just run shell` 中执行 `gh auth login`。状态栏使用默认设置。仍会带入 ssh-agent。这不是沙箱：agent 仍可使用工作区的所有文件。
 - 执行 `just setup memory shared`，再执行 `just docker stop`，就会切回共用。两个命令都不会删除文件。
 
+要使用另一个账号，但沿用主机的记忆、设置与历史，请执行 `just setup memory login`，再执行 `just docker stop`。只有登录会分开。要指定 CLI 时，加上名称：`just setup memory login codex`。
+
+- 请从容器重新登录。登录存放在 `data/login/`；在容器登录或登出，不会改变主机的登录。这只是分开存放，并未隐藏：agent 仍可读取主机的登录。
+- 请先在主机使用过每个 CLI 一次。只存在于容器的最上层文件与目录，会留在 `data/login/`。
+- 使用另一个账号执行 `claude -r` 时，会要求确认，并把对话复制成新的 session。之后请接续新的；接续旧的会再复制一次。这是 Claude Code 的行为。
+
 ## 多个工作区
 
 一份 checkout 可以同时用于多个工作区。给每个工作区取名并指定目录，再把 `just in NAME` 放在命令前面：

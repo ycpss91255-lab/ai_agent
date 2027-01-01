@@ -123,6 +123,18 @@ just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && 
   fail "just setup memory shared does not use the host's files"
 [[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
+just docker stop
+echo host-login | tee "${HOME}/.codex/auth.json" >"${HOME}/.claude/.credentials.json"
+just setup memory login
+just run shell -c 'echo own | codex login --with-api-key && codex mcp add shared -- true && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/.credentials.json" ] && echo own-login >"${HOME}/.claude/.credentials.json"' </dev/null ||
+  fail "just setup memory login does not share the settings or separate the logins"
+[[ "$(cat "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json")" == $'host-login\nhost-login' ]] || fail "logging in from the container changes the host's login"
+grep -q 'mcp_servers.shared' "${HOME}/.codex/config.toml" || fail "settings changed in the container do not reach the host"
+just docker stop
+[[ "$(just run shell -c 'cat "${HOME}/.claude/.credentials.json"' 2>/dev/null </dev/null)" == own-login ]] || fail "the container's login is lost when it stops"
+just docker stop
+rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
+just setup memory shared
 echo host >"${HOME}/.codex/host-mark"
 run_block 7 | tee "${HOME}/profile.log"
 grep -Fq '(Claude Code)' "${HOME}/profile.log" || fail "just in does not start Claude Code"

@@ -14,6 +14,7 @@ seed='copy() { [ ! -e "$2" ] && [ -s "$1" ] && install -m 0600 "$1" "$2"; }
   if copy "${HOST_GITCONFIG:-/run/host-claude/gitconfig}" "${HOME}/.gitconfig"; then
     sed -i "s#!.*gh auth git-credential#!/usr/bin/gh auth git-credential#" "${HOME}/.gitconfig"
   fi
+  link-host-login
   exec "$@"'
 if [[ "${EUID}" == 0 || -n "${AS_HOST_USER:-}" ]]; then
   exec "$@"
