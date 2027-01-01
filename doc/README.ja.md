@@ -127,7 +127,7 @@ just docker stop
 - agent はメモリ、信頼設定、履歴を絶対パスで探すため、ワークスペースはホストのパスのままです。`~/work` で起動した CLI はそのパスに移動します。rootless Docker ではシェルも移動します。
 - コンテナ内で更新された token は、ホストにも反映されます。
 - コンテナ内で `~/.claude.json` と `~/.gitconfig` に加えた変更は、ホストに反映されません。
-- `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合は、ホストで `gh auth login --insecure-storage` を実行してください。
+- `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合、コンテナからは読めず、`just run` がコンテナの起動時に知らせます。ログインを共有するには、ホストで `gh auth login --insecure-storage` を実行してください。その後、token は `~/.config/gh/hosts.yml` に平文で保存されます。
 - SSH はホストの ssh-agent を使うため、agent はその中のすべての鍵を使えます。鍵ファイルは共有せず、コンテナは独自の `~/.ssh/known_hosts` を持ちます。渡したくない場合は、`SSH_AUTH_SOCK= just run shell` でコンテナを起動します。ホストの ssh-agent を再起動した後は、`just docker stop` を実行してください。
 - コンテナ内の Codex は、バックグラウンドの daemon を自動では起動しません。コンテナ内で `codex agents`、`codex app-server daemon`、`codex remote-control` を実行しないでください。これらは daemon を起動し、その状態は `~/.codex` にあるため、ホストの daemon の状態を上書きします。代わりに `codex agents --no-daemon` を使うか、Codex で `←` を押してください。
 

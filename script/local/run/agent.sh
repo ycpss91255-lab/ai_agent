@@ -54,6 +54,7 @@ start() {
   ./script/local/run/host_mounts.sh
   ./script/local/run/compose.sh down >&2
   ./script/local/run/compose.sh up -d devel >&2
+  ./script/local/run/gh_login.sh || true
 }
 {
   flock 9
