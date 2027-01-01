@@ -53,6 +53,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 ### Changed
 
 - The CLIs are pinned to exact versions and do not update themselves.
+- The image no longer keeps npm's download cache, so it is about 0.7 GB smaller. The Dockerfile also has a `runtime` stage without build tools; the commands still use `devel` (#114).
 
 ### Fixed
 
