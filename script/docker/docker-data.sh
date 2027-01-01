@@ -14,6 +14,8 @@ marker=.ai-agent-docker
 case "$1" in
   clean)
     find . -xdev -mindepth 1 ! -path "./${marker}" -delete
+    chmod 0700 .
+    chown --reference="${marker}" .
     ;;
   daemon)
     shift 2

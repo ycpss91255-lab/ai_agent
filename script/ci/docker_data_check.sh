@@ -3,10 +3,15 @@ set -euo pipefail
 
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../.."
 [[ "$(just setup docker-data)" == off ]] || { echo "Run in a fresh checkout with docker-data off" >&2; exit 1; }
+if [[ -f .env.generated ]]; then
+  project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
+  [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${project}")" ]] || exit 1
+fi
 parent="$(mktemp -d "${1:?choose a local directory}/docker-data.XXXXXXXX")"
 dir="${parent}/ai-agent-default"
 just setup docker-data "${parent}"
 just run shell -c 'docker info --format "{{.Driver}} {{.DockerRootDir}}"' | grep -Fx 'overlay2 /var/lib/docker'
+./script/local/run/compose.sh exec -T -u root devel test -f /var/lib/docker/.ai-agent-docker
 build='set -e
 cd "$(mktemp -d)"
 echo test >payload

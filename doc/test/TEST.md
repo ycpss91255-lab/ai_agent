@@ -275,6 +275,10 @@ Runs in both `devel-test` and `runtime-test`.
 | `just setup home is off until it is chosen and can be undone` | States the risk |
 | `just setup home needs a Compose that can replace the list of mounts` | `!override` |
 
+## script/ci/docker_data_check.sh
+
+Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built checkout. Choose a local directory that supports overlay2. It checks the mount and driver, a refused cleanup while in use, the image and BuildKit cache after recreation, and ownership after cleanup.
+
 ## script/ci/release_archive_check.sh
 
 Runs in the `release-archive` CI job, before any release. It packs the release archives as the release worker does, unpacks the `tar.gz` and the `zip`, and runs `just docker setup apply` and `just docker build` in each.
