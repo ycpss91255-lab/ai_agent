@@ -142,10 +142,10 @@ grep -Fxq "${HOME}/projects/work_ws" "${HOME}/profile.log" || fail "a profile do
 if grep -q host-mark "${HOME}/profile.log"; then fail "a separate profile uses the host's logins"; fi
 [[ "$(stat -c %u "${HOME}/projects/work_ws/made")" == "$(id -u)" ]] || fail "a profile writes files as another user"
 just setup herdr on
-output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr.sock" just run claude --version 2>&1 </dev/null)"
+output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr/herdr.sock" just run claude --version 2>&1 </dev/null)"
 [[ "${output}" == *'without this herdr'*'(Claude Code)'* ]] || fail "just run does not start a CLI when herdr is missing in the container"
 just setup herdr off
-output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr.sock" just run claude --version 2>&1 </dev/null)"
+output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr/herdr.sock" just run claude --version 2>&1 </dev/null)"
 [[ "${output}" != *herdr* ]] || fail "just setup herdr off does not turn herdr off"
 just docker stop
 mkdir -m 0700 "${HOME}/runtime"
