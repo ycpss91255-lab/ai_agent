@@ -23,7 +23,7 @@ add() {
     json+=("\"${path//\$/\$\$}\"")
   done
   [[ -n "${mounts["$2"]:-}" ]] || targets+=("$2")
-  mounts["$2"]="{\"type\":\"bind\",\"source\":${json[0]},\"target\":${json[1]}${3:+,\"read_only\":true}}"
+  mounts["$2"]="{\"type\":\"bind\",\"source\":${json[0]},\"target\":${json[1]}${3:+,\"read_only\":true},\"bind\":{\"create_host_path\":false}}"
 }
 
 if [[ -e "${root}/home" ]]; then add "${HOME}" "${home}"; fi
