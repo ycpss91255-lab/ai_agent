@@ -1,6 +1,6 @@
 # TEST.md
 
-**184 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**189 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -188,6 +188,10 @@ Runs in both `devel-test` and `runtime-test`.
 | `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
 | `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
 | `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
+| `docker-data mounts a dedicated directory and off keeps it` | Bind mount with no automatic directory creation |
+| `docker-data refuses an unrelated directory or a lost marker` | Protect existing files |
+| `docker-data distinguishes the container Docker host from the outer socket` | Rootless host and external daemon |
+| `docker-data rejects a network filesystem before starting Docker` | Simulated NFS |
 
 ## test/bats/smoke/devel-test/gh_login.bats
 
@@ -224,6 +228,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `just in stop removes only the profile's container` | Others keep running |
 | `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
 | `just in asks for a build when the container does not become ready` | Names the profile's stop command |
+| `profiles keep separate Docker data under the same parent` | Independent opt-in and storage |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
 

@@ -5,6 +5,10 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `just setup docker-data DIR` and `just in NAME docker-data DIR` keep inner Docker images, build cache and volumes across container recreation. Each instance locks its own directory and checks overlay2 before use. Stop it before using `clean DIR` to delete its data (#137).
+
 ## [v3.0.0]
 
 One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's memory, settings and logins. The repository now builds on [base](https://github.com/ycpss91255-lab/base) v0.43.0-rc9.
