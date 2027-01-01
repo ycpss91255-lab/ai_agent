@@ -164,7 +164,7 @@
 | `just run uses the checkout's own compose project` | Host variables do not change the target |
 | `just in refuses to start without the profile's workspace` | No empty or wrong directory |
 | `just in generates the settings again after the checkout moved` | Separate logins stay visible |
-| `just in chooses the mounts of the profile, which start as a copy` | `just in NAME mount` and `home` |
+| `just in chooses the mounts of the profile, which start as a copy without the home` | `just in NAME mount` and `home` |
 | `just setup profile asks to stop a container whose name would change` | No container is left behind |
 | `just in does not generate the settings again when nothing is newer` | Same time stamp |
 | `just in asks for a build when the image is missing` | Image is shared |
