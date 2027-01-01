@@ -124,9 +124,11 @@ variable() { jq -r --arg name "$1" '.services.devel.environment[$name]' "${repo}
   mkdir -p "${own}"/codex/{notes,tmp,empty} "${HOME}"/.codex/{notes,tmp,empty}
   echo own | tee "${own}/codex/notes/file" "${own}/codex/tmp/file" "${own}/codex/installation_id" >"${own}/codex/config.toml"
   touch "${HOME}/.codex/installation_id"
+  mkdir "${own}/codex/sessions"
+  touch "${own}/codex/sessions/file"
   run start
   assert_success
-  assert_output --partial "both have: config.toml notes. "
+  assert_output --partial "both have: config.toml notes sessions. "
   assert_output --partial "data/login/codex"
   assert_equal "$(cat "${own}/codex/config.toml" "${own}/codex/notes/file")" $'own\nown'
   run mounts

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-exec unshare --user --map-root-user --mount -- \
-  sh -c 'mount --bind /run/host-home/.codex "${HOME}/.codex" && ids="$1 $2" && shift 2 && exec unshare --user --map-user="${ids% *}" --map-group="${ids#* }" -- /usr/local/bin/codex "$@"' \
-  sh "$(id -u)" "$(id -g)" "$@"
+host="${HOST_HOME:-/run/host-home}/.codex"
+hidden=()
+for file in auth.json .credentials.json; do
+  if [[ -e "${host}/${file}" ]]; then hidden+=(--ro-bind /dev/null "${HOME}/.codex/${file}"); fi
+done
+if [[ -d "${host}/secrets" ]]; then hidden+=(--tmpfs "${HOME}/.codex/secrets"); fi
+exec bwrap --dev-bind / / --bind "${host}" "${HOME}/.codex" "${hidden[@]}" -- /usr/local/bin/codex "$@"
