@@ -22,6 +22,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - [What is shared with the host](#what-is-shared-with-the-host)
 - [Separate memory and logins](#separate-memory-and-logins)
 - [Several workspaces](#several-workspaces)
+- [herdr](#herdr)
 - [Configuration](#configuration)
 - [Rootless Docker](#rootless-docker)
 - [Update the CLIs](#update-the-clis)
@@ -112,7 +113,7 @@ These are the commands you need:
 - Everything else is optional: [separate memory](#separate-memory-and-logins), [several workspaces](#several-workspaces) and [configuration](#configuration).
 - To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
 - Exit a CLI or shell before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
-- In a [herdr](https://herdr.dev) pane, use the same `just run` commands. herdr shows the pane, but does not list the CLI as an agent.
+- In a [herdr](https://herdr.dev) pane, use the same `just run` commands. To let the agents use herdr too, see [herdr](#herdr).
 
 ## What is shared with the host
 
@@ -122,6 +123,7 @@ These are the commands you need:
 | The workspace | The same absolute path, and `~/work` | Read-write |
 | `~/.config/ccstatusline` | Same path under the home directory | Read-write; only if it exists |
 | The ssh-agent in `SSH_AUTH_SOCK` | Same path | Only if it is running |
+| herdr and its socket | `/usr/local/bin/herdr`; the socket at the same path | Read-only; only after `just setup herdr on` |
 | `~/.claude.json`, `~/.gitconfig` | Same path | Copied when the container is created |
 
 - The agents look up memory, trust and history by absolute path, so the workspace keeps its host path. A CLI started in `~/work` moves there; under rootless Docker, shells do too.
@@ -169,6 +171,19 @@ just in work stop
 - The settings are in `data/profile/NAME/setup.local.toml`, which starts as a copy of `setup.local.toml`. You can edit it; the changes apply after `just in NAME stop`.
 - Run `just setup profile` again to change the directory or the memory. After `just setup slug`, run `just in NAME stop` first, then `just setup profile`.
 - To remove a profile, stop it, then delete `data/profile/NAME/`. Separate logins and memory are in there.
+
+## herdr
+
+With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout. `just setup herdr off` turns it off.
+
+> [!WARNING]
+> The agents can then open panes on the host, type into every pane and read its output. They can run any command on the host as you, outside the container.
+
+- herdr lists `just run claude`, `just run codex` and `just run agy`, and `just in NAME` with a CLI, with their state: `working`, `blocked` when the agent waits for approval, `idle` or `done`. Use `herdr agent list`, `herdr agent get` or `herdr agent wait` in scripts.
+- herdr does not list a CLI that you start inside `just run shell`.
+- A pane that herdr opens is a shell on the host. To start an agent in the container from there, use `just run` in the checkout.
+- If the container was started outside herdr, or from another herdr session, `just run` says so and starts the CLI without herdr. Run `just docker stop`, then start it from the pane. Do the same after an update of herdr.
+- When herdr restarts, its Claude Code and Codex integrations resume the conversation on the host, not in the container. To prevent this, set `resume_agents_on_restore = false` under `[session]` in the configuration of herdr.
 
 ## Configuration
 
