@@ -197,6 +197,8 @@ just docker stop
 ```
 
 - The agents then use `data/memory/` in the checkout, which Git ignores. Log in again from the container.
+- By default, starting the container leaves the host's agent and GitHub CLI directories untouched. If you enable `just setup sessions on`, startup still creates `~/.claude/sessions` if needed.
+- When you mount the whole home directory with `just setup home` or `just in NAME home`, startup creates any missing agent and GitHub CLI directories on the host as mount points.
 - Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. The status line uses its defaults. The ssh-agent is still passed on. This is not a sandbox: the agents can still use every file in the workspace.
 - `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
 

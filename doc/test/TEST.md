@@ -1,7 +1,6 @@
 # TEST.md
 
-**219 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
-
+**224 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -188,6 +187,11 @@ Runs in both `devel-test` and `runtime-test`.
 | `the pre-run hook creates the shared directories and the snapshot` | Host side |
 | `the pre-run hook succeeds when the host has no claude.json` | Host side |
 | `the pre-run hook drops a snapshot the host no longer has` | Host side |
+| `the pre-run hook leaves an empty host home empty with separate memory` | No new entries |
+| `the pre-run hook accepts a read-only host home for a separate profile` | Uses the profile's settings |
+| `the pre-run hook creates mount points for separate memory with the home mounted` | Checkout mount points without a settings snapshot |
+| `the pre-run hook creates mount points for a separate profile with its home mounted` | Profile-specific home setting |
+| `the pre-run hook creates the shared directories with separate logins` | Memory stays shared |
 | `the pre-run hook keeps no snapshot when the memory is separate` | Host side |
 | `the host's claude.json is copied in under rootless Docker` | First start |
 | `nothing in a mounted home is copied, chowned or taken for the workspace` | Rootful and rootless |

@@ -8,9 +8,9 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh \| bash -s -- --to "$HOME/.local/bin" --tag "$(./.base/dist/script/base/just-version.sh)"` | ai_agent | `readme` | 安裝到空的家目錄 |
 | `just setup slug` | ai_agent | `readme` | |
 | `just setup workspace ~/projects` | ai_agent | `readme` | 檢查容器寫入的檔案屬於主機使用者 |
-| `just setup memory separate` | ai_agent | `readme` | 檢查不使用主機的檔案，停止容器後仍保留 |
-| `just setup memory shared` | ai_agent | `readme` | 檢查切回主機的檔案 |
-| `just setup memory login` | ai_agent | `readme` | 檢查登入分開、設定寫回主機、主機的登入不變，且主機與容器可以接續彼此的對話 |
+| `just setup memory separate` | ai_agent | `readme`、`docker-build` | 檢查記憶在停止容器後仍保留，未掛載整個家目錄時，啟動前的 hook 不在主機家目錄新增項目，也能使用唯讀家目錄 |
+| `just setup memory shared` | ai_agent | `readme`、`docker-build` | 檢查切回主機的檔案，並建立缺少的共用目錄 |
+| `just setup memory login` | ai_agent | `readme`、`docker-build` | 檢查建立缺少的共用目錄、登入分開、設定寫回主機、主機的登入不變，且主機與容器可以接續彼此的對話 |
 | `just setup memory login codex` | ai_agent | `docker-build` | 檢查只選擇指定的 CLI |
 | `just setup mount ~/.ssh` | ai_agent | `readme` | 在主機的 `~/.ssh/config` 生效時檢查 |
 | `just setup mount DIR TARGET ro` | ai_agent | `readme` | 檢查路徑與唯讀 |
@@ -22,10 +22,10 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup docker-data clean DIR` | ai_agent | `docker_data_check.sh`（手動） | 停止後清空指定的專用子目錄 |
 | `just in NAME docker-data DIR` | ai_agent | `docker-build` | 每個 profile 獨立選擇 |
 | `just in NAME docker-data clean DIR` | ai_agent | 手動 | 只清理該 profile |
-| `just setup home` | ai_agent | `readme` | 檢查 CLI、`git`、`gh`、`ssh` 與分開的登入；主機的檔案內容、擁有者與權限不變 |
+| `just setup home` | ai_agent | `readme`、`docker-build` | 檢查獨立記憶的掛載點、CLI、`git`、`gh`、`ssh` 與分開的登入；主機的檔案內容、擁有者與權限不變 |
 | `just setup home off` | ai_agent | `readme` | |
 | `just in NAME mount` | ai_agent | `docker-build` | 單元測試 |
-| `just in NAME home` | ai_agent | `docker-build` | 單元測試 |
+| `just in NAME home` | ai_agent | `docker-build` | 檢查獨立記憶的 profile 會補齊掛載點 |
 | `just setup herdr on` | ai_agent | `readme` | CI 沒有 herdr；檢查 CLI 照常啟動並提示，實機以獨立的 herdr session 手動驗證 |
 | `just setup herdr off` | ai_agent | `readme` | 檢查恢復原本的行為 |
 | `just setup sessions on` | ai_agent | `readme` | 檢查共用 socket 目錄與容器的 pid 起點；訊息以假的 API 手動驗證 |

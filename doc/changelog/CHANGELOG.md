@@ -10,6 +10,10 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `just setup docker-data DIR` and `just in NAME docker-data DIR` keep inner Docker images, build cache and volumes across container recreation. Each instance locks its own directory and checks overlay2 before use. Stop it before using `clean DIR` to delete its data (#137).
 - Keep host files in one private directory with `source script/local/one-directory.sh ..`. Inspect settings and bind mounts with `just check ..` and compare files around a command with `--watch`. The Docker daemon manages its own storage (#136).
 
+### Fixed
+
+- With separate memory, the pre-run hook works with a read-only home by default. It creates agent and GitHub CLI directories as mount points only when the checkout or profile mounts the whole home (#135).
+
 ## [v3.0.0]
 
 One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's memory, settings and logins. The repository now builds on [base](https://github.com/ycpss91255-lab/base) v0.43.0-rc9.

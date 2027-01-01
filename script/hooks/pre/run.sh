@@ -2,7 +2,6 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
-mkdir -p "${HOME}/.claude" "${HOME}/.codex" "${HOME}/.gemini" "${HOME}/.agents" "${HOME}/.config/gh"
 
 root=./data
 conf="${repo}/setup.local.toml"
@@ -23,10 +22,21 @@ if [[ -f "${repo}/${root#./}/docker-data" && "${1:-}" != just-run ]]; then
   exit 1
 fi
 snapshot="${repo}/${root#./}/host-claude"
+separate=0
+if grep -Fqs "\"${root}/memory/host-claude\"" "${conf}"; then
+  separate=1
+fi
+if [[ "${separate}" == 0 || -e "${repo}/${root#./}/home" ]]; then
+  mkdir -p "${HOME}/.claude" "${HOME}/.codex" "${HOME}/.gemini" "${HOME}/.agents" "${HOME}/.config/gh"
+fi
+if (( separate )); then
+  rm -f "${snapshot}/claude.json" "${snapshot}/gitconfig"
+  exit 0
+fi
 mkdir -p "${snapshot}"
 chmod 0700 "${snapshot}"
 for file in claude.json gitconfig; do
-  if [[ -s "${HOME}/.${file}" ]] && ! grep -Fqs "\"${root}/memory/host-claude\"" "${conf}"; then
+  if [[ -s "${HOME}/.${file}" ]]; then
     install -m 0600 "${HOME}/.${file}" "${snapshot}/${file}"
   else
     rm -f "${snapshot}/${file}"
