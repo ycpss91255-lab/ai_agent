@@ -310,12 +310,12 @@ RUN if getent group "${USER_GID}" >/dev/null; then \
     fi && \
     echo "${USER_NAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
-############################## devel-base ##############################
-FROM sys AS devel-base
+############################## runtime-base ##############################
+FROM sys AS runtime-base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# tool-pin: unpinned devel-apt-packages -- same as the sys stage above:
+# tool-pin: unpinned runtime-apt-packages -- same as the sys stage above:
 # unversioned apt packages on a moving base image.
 RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
         -o Dpkg::Options::="--force-confdef" \
@@ -330,12 +330,6 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
         jq \
         ripgrep \
         python3 \
-        python3-pip \
-        python3-dev \
-        python3-setuptools \
-        make \
-        g++ \
-        cmake \
         docker.io \
         iptables \
         bubblewrap \
@@ -346,8 +340,8 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
     rm -rf /var/lib/apt/lists/* && \
     dpkg-query -W > /usr/local/share/base/packages.txt
 
-############################## devel ##############################
-FROM devel-base AS devel
+############################## runtime ##############################
+FROM runtime-base AS runtime
 
 ARG USER="${USER_NAME}"
 ARG GROUP="${USER_GROUP}"
@@ -588,6 +582,37 @@ EXPOSE 22
 # entry point is base's, visible in `docker inspect`, and it updates with
 # the subtree rather than being frozen in a copy this repo owns.
 ENTRYPOINT ["/usr/local/lib/base/entrypoint.sh"]
+CMD ["sleep", "infinity"]
+
+############################## devel-base ##############################
+FROM runtime AS devel-base
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# hadolint ignore=DL3066
+USER root
+
+# tool-pin: unpinned devel-apt-packages -- same as the sys stage above:
+# unversioned apt packages on a moving base image.
+RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
+        python3-pip \
+        python3-dev \
+        python3-setuptools \
+        make \
+        g++ \
+        cmake \
+        && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* && \
+    dpkg-query -W > /usr/local/share/base/packages.txt
+
+############################## devel ##############################
+FROM devel-base AS devel
+
+ARG USER="${USER_NAME}"
+
+USER "${USER}"
+
 CMD ["bash"]
 
 ############################## devel-test ##############################
@@ -975,3 +1000,17 @@ RUN bats /smoke_test/
 # #           && \
 # #       sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
 # RUN bats /smoke_test/
+
+############################## runtime-test ##############################
+FROM runtime AS runtime-test
+
+COPY --from=test-tools-stage /opt/bats /opt/bats
+COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
+RUN sudo ln -sf /opt/bats/bin/bats /usr/local/bin/bats
+ENV BATS_LIB_PATH="/usr/lib/bats"
+
+COPY .base/dist/test/bats/smoke/shared/ /smoke_test/
+COPY test/bats/smoke/shared/            /smoke_test/
+COPY test/bats/smoke/runtime-test/      /smoke_test/
+
+RUN bats /smoke_test/
