@@ -57,7 +57,7 @@ for cli in claude codex; do
     if [[ "${cli}" == claude ]]; then
       jq -e '.type == "result" and .is_error == false and .result == "pong"' "${branch}.jsonl" >/dev/null
     else
-      jq -es 'any(.[]; .item.text == "pong") and last.type == "turn.completed"' "${branch}.jsonl" >/dev/null
+      jq -es 'any(.[]; .item.type == "command_execution" and .item.exit_code == 0) and any(.[]; .item.text == "pong") and last.type == "turn.completed"' "${branch}.jsonl" >/dev/null
     fi
     [[ "$(git -C main diff --name-only HEAD "${branch}")" == result ]] || { cat "${branch}.jsonl"; exit 1; }
     [[ "$(git -C main show "${branch}:result")" == "${branch}" ]]
