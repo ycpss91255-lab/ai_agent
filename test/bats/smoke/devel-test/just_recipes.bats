@@ -45,6 +45,7 @@ STUB
   assert_success
   assert_equal "$(cat "${CALLS}")" "[down]
 [up][-d][devel]
+[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /run/ai_agent-ready ]; do sleep 0.05; done]
 [exec][-T][devel][claude][-p][a b]"
 }
 
@@ -62,6 +63,13 @@ STUB
   printf '#!/bin/bash\nexit 1\n' >"${repo}/script/local/run/gh_login.sh"
   run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
+}
+
+@test "just run starts the CLI even if the container does not become ready" {
+  printf '#!/bin/bash\nprintf "[%%s]" "$1" >>"${CALLS}"\n[[ "$*" != *ai_agent-ready* ]]\n' >"${repo}/script/local/run/compose.sh"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  assert_equal "$(cat "${CALLS}")" "[down][up][exec][exec]"
 }
 
 @test "just run asks for a build when the image is missing" {
@@ -134,7 +142,7 @@ STUB
   assert_success
   assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][claude]
 [exec][-T][-u][root][devel][test][-S][/h/herdr.sock]
-[exec][-T][-e][HERDR_BIN_PATH=/usr/local/bin/herdr][-e][HERDR_ENV][-e][HERDR_PANE_ID][-e][HERDR_SOCKET_PATH][devel][claude]
+[--process-name][claude][exec][-T][-e][HERDR_BIN_PATH=/usr/local/bin/herdr][-e][HERDR_ENV][-e][HERDR_PANE_ID][-e][HERDR_SOCKET_PATH][devel][claude]
 [exec][-T][devel][claude]"
 }
 
@@ -146,7 +154,16 @@ STUB
   assert_success
   assert_output ""
   [[ "${stderr}" == *"herdr"*"just docker stop"* ]]
-  assert_equal "$(tail -n 1 "${CALLS}")" "[exec][-T][devel][claude]"
+  assert_equal "$(tail -n 1 "${CALLS}")" "[--process-name][claude][exec][-T][devel][claude]"
+}
+
+@test "just run refuses to share a directory that holds more than herdr" {
+  mkdir "${repo}/data"
+  touch "${repo}/data/herdr"
+  RUNNING=abc123 HERDR_ENV=1 HERDR_SOCKET_PATH="/tmp/herdr.sock" run --separate-stderr bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_success
+  [[ "${stderr}" == *"HERDR_SOCKET_PATH"*"/tmp,"* && "${stderr}" != *"just docker stop"* ]]
+  assert_equal "$(cat "${CALLS}")" "[--process-name][claude][exec][-T][devel][claude]"
 }
 
 @test "herdr sees the CLI's name instead of docker" {
@@ -156,7 +173,7 @@ STUB
   echo 'head -z -n 1 "/proc/$$/cmdline" | tr -d "\0"' >"${repo}/compose"
   mkdir "${repo}/data"
   export HERDR_ENV=1 HERDR_SOCKET_PATH=/h/herdr.sock
-  run bash "${repo}/script/local/run/agent.sh" codex </dev/null
+  PROCESS_NAME=claude run bash "${repo}/script/local/run/agent.sh" codex </dev/null
   assert_output "docker"
   touch "${repo}/data/herdr"
   run bash "${repo}/script/local/run/agent.sh" codex </dev/null
@@ -198,7 +215,7 @@ STUB
 cat "${CALLS}.up" 2>/dev/null
 exit 0
 STUB
-  printf '#!/bin/bash\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
+  printf '#!/bin/bash\n[[ "$*" != *ai_agent-ready* ]] || exit 0\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
   bash "${repo}/script/local/run/agent.sh" claude </dev/null >/dev/null 2>&1 &
   bash "${repo}/script/local/run/agent.sh" codex </dev/null >/dev/null 2>&1
   wait

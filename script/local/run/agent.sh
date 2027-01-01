@@ -54,6 +54,8 @@ start() {
   ./script/local/run/host_mounts.sh
   ./script/local/run/compose.sh down >&2
   ./script/local/run/compose.sh up -d devel >&2
+  ./script/local/run/compose.sh exec -T -u root devel \
+    timeout 5 sh -c 'until [ -e /run/ai_agent-ready ]; do sleep 0.05; done' </dev/null >/dev/null 2>&1 || true
   ./script/local/run/gh_login.sh || true
 }
 {
@@ -74,17 +76,20 @@ else
   done
 fi
 if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then options+=(-e SSH_AUTH_SOCK); fi
+process=()
 if [[ ( -e data/herdr || -e "${state}/herdr" ) && "${HERDR_ENV:-}" == 1 ]]; then
-  if ./script/local/run/compose.sh exec -T -u root devel test -S "${HERDR_SOCKET_PATH:-}" </dev/null >/dev/null 2>&1; then
-    for variable in "${!HERDR_@}"; do
-      [[ "${variable}" != HERDR_BIN_PATH ]] || variable=HERDR_BIN_PATH=/usr/local/bin/herdr
-      options+=(-e "${variable}")
-    done
-  else
-    stop='just docker stop'
-    if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then stop="just in ${AI_AGENT_PROFILE} stop"; fi
-    echo "just run: this container was started without this herdr; to use it, run '${stop}', then start again from a herdr pane" >&2
+  if ./script/local/run/herdr_dir.sh >/dev/null; then
+    if ./script/local/run/compose.sh exec -T -u root devel test -S "${HERDR_SOCKET_PATH}" </dev/null >/dev/null 2>&1; then
+      for variable in "${!HERDR_@}"; do
+        [[ "${variable}" != HERDR_BIN_PATH ]] || variable=HERDR_BIN_PATH=/usr/local/bin/herdr
+        options+=(-e "${variable}")
+      done
+    else
+      stop='just docker stop'
+      if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then stop="just in ${AI_AGENT_PROFILE} stop"; fi
+      echo "just run: this container was started without this herdr; to use it, run '${stop}', then start again from a herdr pane" >&2
+    fi
   fi
-  if [[ "$1" != as-host-user ]]; then export PROCESS_NAME="$1"; fi
+  if [[ "$1" != as-host-user ]]; then process=(--process-name "$1"); fi
 fi
-exec ./script/local/run/compose.sh exec "${options[@]}" devel "$@"
+exec ./script/local/run/compose.sh "${process[@]}" exec "${options[@]}" devel "$@"

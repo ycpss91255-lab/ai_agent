@@ -200,7 +200,7 @@ just in work stop
 `just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME herdr on` を使います。`just setup herdr off` で無効にします。
 
 > [!WARNING]
-> 有効にすると、agent はホスト上で pane を開き、すべての pane に入力し、その出力を読めます。コンテナの外で、あなたの権限でホストの任意のコマンドを実行できます。
+> 有効にすると、agent はホスト上で pane を開き、すべての pane に入力し、その出力を読めます。コンテナの外で、あなたの権限でホストの任意のコマンドを実行できます。herdr のソケットがあるディレクトリもマウントされます。既定のセッションのディレクトリには、herdr の設定とログ、およびすべての名前付きセッションのソケットが含まれます。
 
 - herdr は `just run claude`、`just run codex`、`just run agy` と、`just in NAME` で起動した CLI を状態とともに一覧に出します。状態は `working`、承認待ちの `blocked`、`idle`、`done` です。スクリプトでは `herdr agent list`、`herdr agent get`、`herdr agent wait` を使えます。
 - `just run shell` の中で起動した CLI は、herdr の一覧に出ません。

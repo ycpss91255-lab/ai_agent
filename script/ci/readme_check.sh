@@ -202,16 +202,18 @@ grep -Fxq "${HOME}/projects/work_ws" "${HOME}/profile.log" || fail "a profile do
 if grep -q host-mark "${HOME}/profile.log"; then fail "a separate profile uses the host's logins"; fi
 [[ "$(stat -c %u "${HOME}/projects/work_ws/made")" == "$(id -u)" ]] || fail "a profile writes files as another user"
 just setup herdr on
-output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr.sock" just run claude --version 2>&1 </dev/null)"
+output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr/herdr.sock" just run claude --version 2>&1 </dev/null)"
 [[ "${output}" == *'without this herdr'*'(Claude Code)'* ]] || fail "just run does not start a CLI when herdr is missing in the container"
 just setup herdr off
-output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr.sock" just run claude --version 2>&1 </dev/null)"
+output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr/herdr.sock" just run claude --version 2>&1 </dev/null)"
 [[ "${output}" != *herdr* ]] || fail "just setup herdr off does not turn herdr off"
 just docker stop
 mkdir -m 0700 "${HOME}/runtime"
 just setup sessions on
 [[ "$(XDG_RUNTIME_DIR="${HOME}/runtime" just run shell -c 'touch "${XDG_RUNTIME_DIR}/cc-socks/made"; (( $$ > 1000 )) && echo "${XDG_RUNTIME_DIR}"' 2>/dev/null </dev/null)" == "${HOME}/runtime" ]] || fail "just setup sessions does not share the host's runtime directory, or the pids start at 1"
 [[ "$(stat -c %u "${HOME}/runtime/cc-socks/made")" == "$(id -u)" ]] || fail "the container writes sockets as another user"
+printf 'hello:\n    #!/bin/sh\n    echo shebang\n' >"${HOME}/projects/justfile"
+[[ "$(XDG_RUNTIME_DIR="${HOME}/runtime" just run shell -c 'just hello' 2>/dev/null </dev/null)" == shebang ]] || fail "just cannot use the runtime directory in the container"
 just setup sessions off
 just docker stop
 just run shell -c true

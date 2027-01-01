@@ -60,8 +60,8 @@ if [[ -e "${root}/home" ]]; then add "${HOME}" "${home}"; fi
 if [[ -S "${SSH_AUTH_SOCK:-}" ]]; then add "${SSH_AUTH_SOCK}" "${SSH_AUTH_SOCK}"; fi
 if [[ ( -e data/herdr || -e "${root}/herdr" ) && "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]]; then
   herdr="${HERDR_BIN_PATH:-$(command -v herdr || true)}"
-  if [[ -x "${herdr}" ]]; then
-    add "${HERDR_SOCKET_PATH%/*}" "${HERDR_SOCKET_PATH%/*}" ro
+  if [[ -x "${herdr}" ]] && dir="$(./script/local/run/herdr_dir.sh 2>/dev/null)"; then
+    add "${dir}" "${dir}" ro
     add "${herdr}" /usr/local/bin/herdr ro
   fi
 fi

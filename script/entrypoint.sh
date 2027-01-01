@@ -10,8 +10,18 @@ _spread_pids() {
   max="$(<"${proc}/sys/kernel/pid_max")"
   first="$(shuf -i "1000-$((max / 8 * 7))" -n 1)"
   if ! sudo sh -c "echo ${first} >${proc}/sys/kernel/ns_last_pid" 2>/dev/null; then
-    for ((first = RANDOM % 4096 + 256; first > 0; first--)); do : & wait; done
+    sh -c "first=$((RANDOM % 4096 + 256)); while [ \"\${first}\" -gt 0 ]; do : & wait; first=\$((first - 1)); done"
   fi
+}
+
+# ── XDG_RUNTIME_DIR: Docker makes it as root when only a directory in it is mounted ──
+_own_runtime_dir() {
+  local dir="${XDG_RUNTIME_DIR:-}" host_uid owner
+  [[ -d "${dir}" && "$(stat -c '%u %a' "${dir}")" == "0 755" && "$(findmnt -n -o TARGET -T "${dir}")" == / ]] || return 0
+  read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
+  owner="$(id -u):$(id -g)"
+  if [[ "${host_uid}" != 0 ]]; then owner=0:0; fi
+  sudo chown "${owner}" "${dir}" && sudo chmod 0700 "${dir}" || echo "WARNING: ${dir} is not writable." >&2
 }
 
 # ── DinD: start the internal Docker daemon ──
@@ -45,6 +55,8 @@ _load_encrypted_env() {
 }
 
 _spread_pids
+_own_runtime_dir
+sudo touch "${READY_FILE:-/run/ai_agent-ready}" >/dev/null 2>&1 || true
 if [[ -z "${DOCKER_HOST:-}" ]]; then _start_dockerd; fi
 _load_encrypted_env
 set -- as-host-user "$@"

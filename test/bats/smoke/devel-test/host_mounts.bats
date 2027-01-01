@@ -302,3 +302,32 @@ choose() { printf 'rw\t%s\t%s\n' "$@" >"${repo}/data/mounts"; }
   assert_failure
   assert_output --partial "just setup mount ${BATS_TEST_TMPDIR}/a\\ b off"
 }
+
+@test "a socket directory of somebody else is not mounted" {
+  mkdir -p "${repo}/data" "${HOME}/run"
+  touch "${repo}/data/sessions"
+  sudo install -d -m 0777 -o 12345 "${HOME}/run/cc-socks"
+  XDG_RUNTIME_DIR="${HOME}/run" run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  assert_output --partial "${HOME}/run/cc-socks"
+  run jq -c .services.devel "${repo}/compose.host.yaml"
+  assert_output '{"volumes":[],"environment":{}}'
+}
+
+@test "herdr is not mounted when its socket is directly in a directory others use" {
+  mkdir -p "${repo}/data" "${HOME}/run" "${HOME}/herdr"
+  touch "${repo}/data/herdr"
+  install -m 0755 /dev/null "${HOME}/bin-herdr"
+  ln -s "${HOME}" "${BATS_TEST_TMPDIR}/link"
+  export HERDR_ENV=1 HERDR_BIN_PATH="${HOME}/bin-herdr" XDG_RUNTIME_DIR="${HOME}/run/"
+  for dir in "${HOME}" "${HOME}/run" "${BATS_TEST_TMPDIR}" "${BATS_TEST_TMPDIR}/link" /tmp; do
+    agent "${dir}/h.sock"
+    HERDR_SOCKET_PATH="${dir}/h.sock" run mounts
+    rm "${dir}/h.sock"
+    assert_success
+    assert_output ""
+  done
+  agent "${HOME}/herdr/h.sock"
+  HERDR_SOCKET_PATH="${HOME}/herdr/h.sock" run mounts
+  assert_line --index 0 "${HOME}/herdr ${HOME}/herdr ro"
+}
