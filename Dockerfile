@@ -338,6 +338,9 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
         cmake \
         docker.io \
         iptables \
+        bubblewrap \
+        openssh-client \
+        rsync \
         && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
