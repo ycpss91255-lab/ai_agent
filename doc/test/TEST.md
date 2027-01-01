@@ -328,13 +328,15 @@ Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built
 
 ## script/ci/one_directory_check.sh
 
-The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
+The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. It verifies that both the check and startup reject host mode’s external `/tmp` mount. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
 
 ## script/ci/release_archive_check.sh
 
 Runs in the `release-archive` CI job, before any release. It packs the release archives as the release worker does, unpacks the `tar.gz` and the `zip`, and runs `just docker setup apply` and `just docker build` in each.
 
 ## script/ci/readme_check.sh
+
+With docker-data selected, host mode with and without Docker must omit the data mount.
 
 Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. It fails if a test file here has the name of one of base's, which it would replace in the image. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that `just setup mount` and `just setup home` make the host's files usable without changing any of them, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
 

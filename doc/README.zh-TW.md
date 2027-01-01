@@ -94,6 +94,8 @@ just run shell
 
 `just check ..` 列出設定、儲存庫和各設定檔預定與執行中的 bind 掛載來源，包含唯讀掛載。會解析符號連結，路徑越界或無法完成檢查時回傳非零。此模式下 `just run` 會在進入容器前檢查。特權容器無法提供安全隔離，請只使用可信任的檔案，並避免同時更動。
 
+在這個 shell 中，`just setup mode host` 會要求掛載主機 Docker socket 與 `/tmp`。檢查會列出越界路徑並阻止啟動。用 `just setup mode container` 還原先前設定。主機模式即使加上 `no-docker` 也不使用 `docker-data`。
+
 用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定觀察目錄與指令，比對執行前後的檔案。指定範圍內的越界變更會列出並使檢查失敗。CI 從安裝到清理都觀察拋棄式家目錄。快照看不到中途建立又刪除的檔案和觀察範圍外的變更，也會計入其他程式的變更。硬連結與巢狀檔案系統須另行確認。
 
 ## 登入

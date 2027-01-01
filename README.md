@@ -94,6 +94,8 @@ Host writes relative to the private directory
 
 `just check ..` lists settings, planned bind sources and active binds for the checkout and profiles, including read-only mounts. It follows symlinks and exits nonzero for external paths or an incomplete check. In this mode `just run` checks before entry. This privileged container provides no security boundary. Use trusted files and avoid concurrent changes.
 
+In this shell, `just setup mode host` requests the host Docker socket and `/tmp`. The check lists external paths and blocks startup. Use `just setup mode container` to restore the previous settings. Host mode skips `docker-data` even with `no-docker`.
+
 For a before/after comparison use `python3 script/local/check.py .. --watch DIR -- COMMAND` with the directory to observe and the command to run. Changes outside the allowed tree are printed and fail the check. CI watches a disposable home from installation through cleanup. Snapshots miss short-lived files and changes beyond the watched tree, and include other processes’ changes. Hard links and nested filesystems need separate review.
 
 ## Log in

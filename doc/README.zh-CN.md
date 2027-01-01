@@ -94,6 +94,8 @@ just run shell
 
 `just check ..` 列出设置、仓库和各配置文件计划和运行中的 bind 挂载来源，包括只读挂载。会解析符号链接，路径越界或无法完成检查时返回非零。此模式下 `just run` 会在进入容器前检查。特权容器无法提供安全隔离，请只使用可信的文件，并避免同时更改。
 
+在这个 shell 中，`just setup mode host` 会请求挂载主机 Docker socket 和 `/tmp`。检查会列出越界路径并阻止启动。用 `just setup mode container` 恢复之前的设置。主机模式即使加上 `no-docker` 也不使用 `docker-data`。
+
 用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定观察目录和命令，对比运行前后的文件。指定范围内的越界变更会列出并使检查失败。CI 从安装到清理都观察临时主目录。快照看不到中途创建又删除的文件和观察范围外的更改，也会计入其他程序的更改。硬链接和嵌套文件系统须另行确认。
 
 ## 登录
