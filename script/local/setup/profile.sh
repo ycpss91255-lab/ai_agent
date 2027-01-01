@@ -30,6 +30,9 @@ if [[ ! -e "${conf}" ]]; then
   trap 'rm -f -- "${conf}"' EXIT
   mode="${mode:-shared}"
   if [[ -e setup.local.toml ]]; then cp setup.local.toml "${conf}"; fi
+  for file in mounts home; do
+    if [[ -e "data/${file}" ]]; then cp "data/${file}" "${state}/${file}"; fi
+  done
 fi
 ./script/setup.sh set --base-path "./${state}" --local image.rule_1 "string:${image}"
 ./script/setup.sh set --base-path "./${state}" --local project.name "${project}-${name}"

@@ -22,7 +22,7 @@ _start_dockerd() {
 
 # ── API keys: decrypt .env.gpg if present ──
 _load_encrypted_env() {
-  local enc="${HOME}/work/.env.gpg" decrypted key value
+  local enc="${WS_PATH:-${HOME}/work}/.env.gpg" decrypted key value
   [[ -f "${enc}" ]] || return 0
   echo "Encrypted API keys detected. Enter passphrase to decrypt:"
   decrypted="$(gpg --quiet --decrypt --batch --passphrase-fd 0 "${enc}" </dev/tty)"

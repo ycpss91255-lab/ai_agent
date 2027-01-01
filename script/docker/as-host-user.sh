@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -n "${WS_PATH:-}" && -d "${WS_PATH}" && "${PWD}/" == "${HOME}/work/"* ]]; then
+home_mounted=""
+if mountpoint -q "${HOME}"; then home_mounted=1; fi
+if [[ -z "${home_mounted}" && -n "${WS_PATH:-}" && -d "${WS_PATH}" && "${PWD}/" == "${HOME}/work/"* ]]; then
   cd "${WS_PATH}${PWD#"${HOME}/work"}"
 fi
 
@@ -10,9 +12,11 @@ if [[ -n "${TERM:-}" && ( "${TERM}" == */* || ! ( -e "/lib/terminfo/${TERM:0:1}/
 fi
 read -r _ host_uid _ <"${AS_HOST_USER_UID_MAP:-/proc/self/uid_map}"
 seed='copy() { [ ! -e "$2" ] && [ -s "$1" ] && install -m 0600 "$1" "$2"; }
-  copy "${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}" "${HOME}/.claude.json"
-  if copy "${HOST_GITCONFIG:-/run/host-claude/gitconfig}" "${HOME}/.gitconfig"; then
-    sed -i "s#!.*gh auth git-credential#!/usr/bin/gh auth git-credential#" "${HOME}/.gitconfig"
+  if ! mountpoint -q "${HOME}"; then
+    copy "${HOST_CLAUDE_JSON:-/run/host-claude/claude.json}" "${HOME}/.claude.json"
+    if copy "${HOST_GITCONFIG:-/run/host-claude/gitconfig}" "${HOME}/.gitconfig"; then
+      sed -i "s#!.*gh auth git-credential#!/usr/bin/gh auth git-credential#" "${HOME}/.gitconfig"
+    fi
   fi
   link-host-login
   exec "$@"'
@@ -22,7 +26,7 @@ fi
 if [[ "${host_uid}" == 0 ]]; then
   exec sh -c "${seed}" sh "$@"
 fi
-if [[ -O "${HOME}" ]]; then
+if [[ -z "${home_mounted}" && -O "${HOME}" ]]; then
   sudo find "${HOME}" -xdev -user "$(id -u)" -exec chown -h 0:0 {} +
 fi
 exec sudo -E unshare --user --map-user="$(id -u)" --map-group="$(id -g)" -- \

@@ -20,6 +20,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - [ログイン](#ログイン)
 - [日常の使い方](#日常の使い方)
 - [ホストと共有する内容](#ホストと共有する内容)
+- [ほかのディレクトリをマウントする](#ほかのディレクトリをマウントする)
 - [メモリとログインを分ける](#メモリとログインを分ける)
 - [複数のワークスペース](#複数のワークスペース)
 - [設定](#設定)
@@ -128,8 +129,25 @@ just docker stop
 - コンテナ内で更新された token は、ホストにも反映されます。
 - コンテナ内で `~/.claude.json` と `~/.gitconfig` に加えた変更は、ホストに反映されません。
 - `gh` と HTTPS を使う Git は、ホストの GitHub ログインを使います。そのため agent は、あなたの権限で push や PR の作成ができます。`gh` の token がシステムの keyring にある場合は、ホストで `gh auth login --insecure-storage` を実行してください。
-- SSH はホストの ssh-agent を使うため、agent はその中のすべての鍵を使えます。鍵ファイルは共有せず、コンテナは独自の `~/.ssh/known_hosts` を持ちます。渡したくない場合は、`SSH_AUTH_SOCK= just run shell` でコンテナを起動します。ホストの ssh-agent を再起動した後は、`just docker stop` を実行してください。
+- SSH はホストの ssh-agent を使うため、agent はその中のすべての鍵を使えます。鍵ファイルは、[マウントする](#ほかのディレクトリをマウントする)場合を除いて共有しません。コンテナは独自の `~/.ssh/known_hosts` を持ちます。渡したくない場合は、`SSH_AUTH_SOCK= just run shell` でコンテナを起動します。ホストの ssh-agent を再起動した後は、`just docker stop` を実行してください。
 - コンテナ内の Codex は、バックグラウンドの daemon を自動では起動しません。コンテナ内で `codex agents`、`codex app-server daemon`、`codex remote-control` を実行しないでください。これらは daemon を起動し、その状態は `~/.codex` にあるため、ホストの daemon の状態を上書きします。代わりに `codex agents --no-daemon` を使うか、Codex で `←` を押してください。
+
+## ほかのディレクトリをマウントする
+
+agent にホストの別のディレクトリを使わせるには、それを指定します。例：`just setup mount ~/.ssh`。ホームディレクトリ全体をマウントするには、`just setup home` を実行します。その後、`just docker stop` を実行します。どちらも既定では無効です。
+
+- **ホームディレクトリをマウントすると、agent はすべての鍵、パスワード、個人ファイルを読み取り、変更できます**。`~/.bashrc` など、ホストが実行するファイルも含みます。
+- ディレクトリは同じ絶対パスのままで、読み書きできます。別のパスや読み取り専用にするには、`just setup mount DIR TARGET ro` を使います。`TARGET` は絶対パスです。
+- `just setup mount` はマウントを一覧表示します。`just setup mount DIR off` と `just setup home off` はマウントを取り消します。ファイルは削除しません。
+- profile では `just in NAME mount` と `just in NAME home` を使います。新しい profile は、checkout のマウントを引き継いで始まります。
+
+ホームディレクトリをマウントした場合：
+
+- `~/.claude.json`、`~/.gitconfig`、`~/.ssh` はコピーではなくホストのファイルなので、変更はホストに反映されます。ワークスペースは絶対パスだけにあり、`~/work` にはありません。
+- [メモリとログインの分離](#メモリとログインを分ける)も使えます。分けたディレクトリがホストのディレクトリを覆います。
+- シェルはホストの `~/.bashrc` を読み込み、コンテナで動くものであれば `~/.local/bin` のプログラムも使えます。シェルで入力した `claude`、`codex`、`agy` は、image のものです。内側の Docker は `~/.docker` を使いません。
+- コンテナからは Wi-Fi 名や VPN が見えないため、それらを調べる `~/.ssh/config` の `Match exec` ルールは適用されません。その前に、`Match host NAME exec "test -e /.dockerenv"` で始まるコンテナ用の固定ルールを追加してください。
+- Docker Compose 2.24.4 以降が必要です。
 
 ## メモリとログインを分ける
 

@@ -76,13 +76,13 @@
 | `as-host-user does not enter the namespace twice` | Nested calls run directly |
 | `as-host-user replaces a terminal type the container does not know` | Falls back to `xterm-256color` |
 | `agent CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
-| `an interactive shell moves to the host user under rootless Docker` | bashrc drop-in |
+| `an interactive shell moves to the host user under rootless Docker` | `/etc/bash.bashrc` |
 | `an interactive shell keeps its command, arguments and status under rootless Docker` | `bash -ic` |
 | `a root shell stays root under rootless Docker` | `docker exec -u root` |
 | `as-host-user runs the command unchanged for root` | No sudo |
 | `an interactive shell keeps its script and arguments under rootless Docker` | `bash -i <script>` |
 | `a login shell finds the agent CLI wrappers` | `/etc/profile` resets PATH |
-| `an interactive shell stays as it is under rootful Docker` | bashrc drop-in |
+| `an interactive shell stays as it is under rootful Docker` | `/etc/bash.bashrc` |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
 
@@ -206,7 +206,7 @@ Runs in the `release-archive` CI job, before any release. It packs the release a
 
 ## script/ci/readme_check.sh
 
-Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
+Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that `just setup mount` and `just setup home` make the host's files usable without changing any of them, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
 
 ## script/ci/release_notes_check.sh
 
