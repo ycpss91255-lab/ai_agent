@@ -21,9 +21,15 @@ checkout() {
   mkdir -p "${dir}/script"
   cp -r /lint/local "${dir}/script/local"
   echo "PROJECT_NAME=me-ai_agent" >"${dir}/.env.generated"
-  for name in setup; do
-    printf '#!/bin/bash\necho %s\nprintf "[%%s]" %s "$@" >>"${CALLS}"; echo >>"${CALLS}"\n' "${name}-output" "${name}" >"${dir}/script/${name}.sh"
-  done
+  cat >"${dir}/script/setup.sh" <<'STUB'
+#!/bin/bash
+case "$1" in
+  show) echo "mount_1 = ${WORKSPACE:-\${WS_PATH\}}:/home/\${USER_NAME}/work"; exit 0 ;;
+  check-drift) exit "${DRIFT:-0}" ;;
+esac
+echo setup-output
+printf "[%s]" setup "$@" >>"${CALLS}"; echo >>"${CALLS}"
+STUB
   printf '#!/bin/bash\necho "$1-output"\nprintf "[%%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"\n[[ "$1" != exec ]] || exit "${EXEC_STATUS:-0}"\n' >"${dir}/script/local/run/compose.sh"
   mkdir -p "${dir}/script/hooks/pre"
   printf '#!/bin/bash\n' >"${dir}/script/hooks/pre/run.sh"
@@ -100,9 +106,16 @@ STUB
   assert_equal "$(cat "${CALLS}")" "[exec][-T][-e][SSH_AUTH_SOCK][devel][claude]"
 }
 
+@test "just run refuses to start without the chosen workspace" {
+  WORKSPACE="${BATS_TEST_TMPDIR}/gone" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_failure
+  assert_output --partial "${BATS_TEST_TMPDIR}/gone"
+  assert_output --partial "just setup workspace"
+  assert [ ! -e "${CALLS}" ]
+}
+
 @test "just run applies edited settings before it starts the container" {
-  touch -d 2100-01-01 "${repo}/setup.local.toml"
-  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  DRIFT=1 run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_equal "$(head -n 2 "${CALLS}")" "[setup][apply]
 [down]"
 }
