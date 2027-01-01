@@ -86,6 +86,7 @@
 | `an interactive shell stays as it is under rootful Docker` | `/etc/bash.bashrc` |
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
+| `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
 
 ## test/bats/smoke/devel-test/link_host_login.bats
 
@@ -181,6 +182,9 @@
 | `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
 | `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
 | `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
+| `nothing is created in a mounted directory for a mount inside it` | Default and chosen mounts |
+| `a symlink in a mounted directory is followed as in the container` | Relative, absolute, dangling and looping |
+| `the command that removes a mount is quoted` | Paths with spaces |
 
 ## test/bats/smoke/devel-test/gh_login.bats
 

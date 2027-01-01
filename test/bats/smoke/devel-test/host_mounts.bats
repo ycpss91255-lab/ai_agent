@@ -229,3 +229,76 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   run jq -c .services.devel "${repo}/compose.host.yaml"
   assert_output '{"volumes":[],"environment":{}}'
 }
+
+default_mounts() {
+  mkdir -p "${BATS_TEST_TMPDIR}/ws" "${HOME}/.config/gh" "${repo}/data"
+  printf 'USER_NAME=me\nWS_PATH=%s\n' "${BATS_TEST_TMPDIR}/ws" >"${repo}/.env.generated"
+  cat >"${repo}/compose.yaml" <<'YAML'
+services:
+  devel:
+    volumes:
+      - ${WS_PATH}:/home/${USER_NAME}/work
+      - ${WS_PATH}:${WS_PATH}
+      - ${HOME}/.config/gh:/home/${USER_NAME}/.config/gh
+      - ./data/host-claude:/run/host-claude:ro
+    logging:
+      driver: json-file
+YAML
+}
+
+choose() { printf 'rw\t%s\t%s\n' "$@" >"${repo}/data/mounts"; }
+
+@test "nothing is created in a mounted directory for a mount inside it" {
+  default_mounts
+  ro="${BATS_TEST_TMPDIR}/ro" dots="${BATS_TEST_TMPDIR}/dots" ws="${BATS_TEST_TMPDIR}/ws"
+  mkdir "${ro}" "${dots}"
+  for mounts in "${dots} /home/me/.config ${dots}/gh" "${ro} ${ws}/newdir/deep ${ws}/newdir/deep" "${ro} /home/me/work/new ${ws}/new"; do
+    read -r source target missing <<<"${mounts}"
+    choose "${source}" "${target}"
+    run bash "${repo}/script/local/run/host_mounts.sh"
+    assert_failure
+    assert_output --partial "${missing} does not exist"
+    assert [ ! -e "${missing}" ]
+  done
+  assert_equal "$(ls -A "${ws}" "${dots}" | grep -v ':$')" ""
+  choose "${dots}" /data "${ro}" /data/inner
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial "${dots}/inner does not exist"
+  mkdir "${dots}/inner" "${dots}/gh"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  choose "${dots}" /home/me/.config
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+}
+
+@test "a symlink in a mounted directory is followed as in the container" {
+  default_mounts
+  ro="${BATS_TEST_TMPDIR}/ro" docs="${BATS_TEST_TMPDIR}/docs"
+  mkdir -p "${ro}" "${docs}/real/inner"
+  ln -s real "${docs}/relative"
+  ln -s /data/real "${docs}/absolute"
+  ln -s "${docs}" "${docs}/outside"
+  ln -s /data/none "${docs}/dangling"
+  ln -s loop "${docs}/loop"
+  for target in relative/inner absolute/inner outside/new; do
+    choose "${docs}" /data "${ro}" "/data/${target}"
+    run bash "${repo}/script/local/run/host_mounts.sh"
+    assert_success
+  done
+  for target in relative/new:real/new absolute/new:real/new dangling/new:none/new loop/new:loop/new; do
+    choose "${docs}" /data "${ro}" "/data/${target%:*}"
+    run bash "${repo}/script/local/run/host_mounts.sh"
+    assert_failure
+    assert_output --partial "${docs}/${target#*:} does not exist"
+  done
+}
+
+@test "the command that removes a mount is quoted" {
+  mkdir -p "${repo}/data"
+  choose "${BATS_TEST_TMPDIR}/a b" /x
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial "just setup mount ${BATS_TEST_TMPDIR}/a\\ b off"
+}

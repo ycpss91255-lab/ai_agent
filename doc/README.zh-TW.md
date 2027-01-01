@@ -143,7 +143,7 @@ just docker stop
 要讓 agent 使用主機的其他目錄，就指定它，例如 `just setup mount ~/.ssh`。要掛入整個家目錄，執行 `just setup home`。接著執行 `just docker stop`。兩者預設都不啟用。
 
 - **掛入家目錄後，agent 可以讀取和修改你所有的金鑰、密碼與個人檔案**，也包含主機會執行的檔案，例如 `~/.bashrc`。
-- 目錄保留相同的絕對路徑，可讀寫。要換路徑或設為唯讀，使用 `just setup mount DIR TARGET ro`；`TARGET` 是絕對路徑。
+- 目錄保留相同的絕對路徑，可讀寫。要換路徑或設為唯讀，使用 `just setup mount DIR TARGET ro`；`TARGET` 是絕對路徑。唯讀可以避免誤寫，但不是安全界線：agent 可以在 privileged 容器中用 `sudo` 把掛載改成可寫。
 - `just setup mount` 列出掛載。`just setup mount DIR off` 與 `just setup home off` 取消掛載，不會刪除檔案。
 - profile 使用 `just in NAME mount` 與 `just in NAME home`。新的 profile 一開始沿用 checkout 指定的目錄，但不沿用家目錄。
 

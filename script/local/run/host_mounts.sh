@@ -11,9 +11,8 @@ if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
   setup="just in ${AI_AGENT_PROFILE}"
 fi
 user="$(sed -n 's/^USER_NAME=//p' "${state}/.env.generated")"
-workspace="$(sed -n 's/^WS_PATH=//p' "${state}/.env.generated")"
 home="/home/${user}"
-declare -A mounts=()
+declare -A mounts=() sources=()
 targets=()
 json() {
   local value="${1//\\/\\\\}"
@@ -22,6 +21,7 @@ json() {
 }
 add() {
   [[ -n "${mounts["$2"]:-}" ]] || targets+=("$2")
+  sources["$2"]="$1"
   mounts["$2"]="{\"type\":\"bind\",\"source\":$(json "$1"),\"target\":$(json "$2")${3:+,\"read_only\":true},\"bind\":{\"create_host_path\":false}}"
 }
 separate_memory() { grep -Fqs "\"${root}/memory/host-claude\"" "${state}/setup.local.toml"; }
@@ -71,7 +71,7 @@ if [[ -d "${settings}" ]] && ! separate_memory; then
 fi
 while IFS=$'\t' read -r mode source target; do
   if [[ ! -d "${source}" ]]; then
-    echo "just run: the mounted directory ${source} does not exist; remove it with '${setup} mount ${source} off'" >&2
+    echo "just run: the mounted directory ${source} does not exist; remove it with '${setup} mount $(printf '%q' "${source}") off'" >&2
     exit 1
   fi
   if [[ "${mode}" == ro ]]; then add "${source}" "${target}" ro; else add "${source}" "${target}"; fi
@@ -105,6 +105,16 @@ if [[ -s "${root}/login/enabled" ]]; then
   done <"${root}/login/enabled"
 fi
 
+expand() {
+  local name value
+  expanded="$1"
+  while [[ "${expanded}" =~ \$\{([A-Za-z_][A-Za-z0-9_]*)(:?-([^}]*))?\} ]]; do
+    name="${BASH_REMATCH[1]}"
+    value="$(sed -n "s/^${name}=//p" "${state}/.env.generated")"
+    value="${value:-${!name:-${BASH_REMATCH[3]}}}"
+    expanded="${expanded/"${BASH_REMATCH[0]}"/"${value}"}"
+  done
+}
 volumes=()
 override=""
 if [[ -e "${root}/home" ]]; then
@@ -116,27 +126,67 @@ if [[ -e "${root}/home" ]]; then
     '"GIT_CONFIG_KEY_0":"credential.https://github.com.helper"'
     '"GIT_CONFIG_VALUE_0":"!/usr/bin/gh auth git-credential"'
   )
-  inside=("${targets[@]}")
-  while IFS= read -r mount; do
-    [[ "${mount}" == \"* ]] || mount="\"${mount}\""
-    target="${mount#*:}"
-    target="${target%\"}"
-    target="${target%%:*}"
-    target="${target//'${USER_NAME}'/"${user}"}"
-    target="${target//'${WS_PATH}'/"${workspace}"}"
-    target="${target//'${HOME}'/"${HOME}"}"
-    if [[ "${target}" == "${home}/work" || -n "${mounts["${target}"]:-}" ]]; then continue; fi
-    volumes+=("${mount}")
-    inside+=("${target}")
-  done < <(sed -n '/^  devel:$/,/^$/{/^    volumes:$/,/^    [a-z]/s/^      - //p}' "${state}/compose.yaml")
-  for target in "${inside[@]}"; do
-    path="${HOME}${target#"${home}"}"
-    if [[ "${target}" == "${home}/"* && ! -e "${path}" ]]; then
-      echo "just run: ${path} does not exist, and mounting ${target} would create it in your home; create it first, or remove the mount" >&2
-      exit 1
+fi
+while IFS= read -r mount; do
+  [[ "${mount}" == \"* ]] || mount="\"${mount}\""
+  expand "${mount:1:-1}"
+  source="${expanded%%:*}"
+  target="${expanded#*:}"
+  target="${target%%:*}"
+  if [[ -n "${override}" && "${target}" == "${home}/work" || -n "${mounts["${target}"]:-}" ]]; then continue; fi
+  case "${source}" in
+    /*) ;;
+    .*) source="${state}/${source}" ;;
+    \~/*) source="${HOME}/${source#*/}" ;;
+    *) source="" ;;
+  esac
+  sources["${target}"]="${source}"
+  [[ -z "${override}" ]] || volumes+=("${mount}")
+done < <(sed -n '/^  devel:$/,/^$/{/^    volumes:$/,/^    [a-z]/s/^      - //p}' "${state}/compose.yaml" 2>/dev/null || true)
+
+declare -A mounted=()
+on_host() {
+  local path="$1"
+  below=""
+  host=""
+  while [[ -n "${path}" ]]; do
+    if [[ -n "${mounted["${path}"]+set}" ]]; then
+      host="${mounted["${path}"]:+${mounted["${path}"]}${below}}"
+      return
+    fi
+    below="/${path##*/}${below}"
+    path="${path%/*}"
+  done
+}
+follow() {
+  local rest="$1" part link links=0
+  reached=""
+  while [[ -n "${rest}" ]]; do
+    part="${rest%%/*}"
+    if [[ "${rest}" == */* ]]; then rest="${rest#*/}"; else rest=""; fi
+    case "${part}" in
+      "" | .) continue ;;
+      ..) reached="${reached%/*}"; continue ;;
+    esac
+    reached+="/${part}"
+    on_host "${reached}"
+    if [[ -n "${host}" && -n "${below}" && -L "${host}" ]] && (( ++links <= 40 )); then
+      link="$(readlink -- "${host}")"
+      if [[ "${link}" == /* ]]; then reached=""; else reached="${reached%/*}"; fi
+      rest="${link}/${rest}"
+    elif [[ -n "${host}" && ! -e "${host}" ]]; then
+      missing="${host}${rest:+/${rest%/}}"
+      return 1
     fi
   done
-fi
+}
+while IFS=$'\t' read -r _ target; do
+  if ! follow "${target}"; then
+    echo "just run: ${missing} does not exist, and mounting ${target} would create it on the host; create it first, or remove the mount" >&2
+    exit 1
+  fi
+  mounted["${reached}"]="${sources["${target}"]}"
+done < <(for target in "${!sources[@]}"; do slashes="${target//[^\/]/}"; printf '%s\t%s\n' "${#slashes}" "${target}"; done | LC_ALL=C sort -n)
 for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
 IFS=,
 printf '{"services":{"devel":{"volumes": %s[%s],"environment":{%s}%s}}}\n' \

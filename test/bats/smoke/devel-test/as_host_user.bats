@@ -148,3 +148,20 @@ rootless() { echo "0 1000 1" >"${AS_HOST_USER_UID_MAP}"; }
   run bash -i </dev/null
   assert_output --partial "as-host-user bash"
 }
+
+@test "as-host-user leaves the owner of mounted directories alone" {
+  rootless
+  export HOME="${BATS_TEST_TMPDIR}/home" CALLS="${BATS_TEST_TMPDIR}/calls"
+  mkdir -p "${HOME}/own" "${HOME}/.cache/mix" "${HOME}/a [b]" "${HOME}/a b"
+  touch "${HOME}/file"
+  export AS_HOST_USER_MOUNTINFO="${BATS_TEST_TMPDIR}/mountinfo"
+  printf '1 2 0:1 / %s rw - ext4 /dev/x rw\n' / "${HOME}/.cache/mix" "${HOME}/a\\040[b]" "${HOME}/file" >"${AS_HOST_USER_MOUNTINFO}"
+  stub sudo '[ "$1" != find ] || exec "$@"'
+  stub chown 'shift 2; printf "%s\n" "$@" >>"${CALLS}"'
+  run as-host-user true
+  assert_success
+  assert_equal "$(LC_ALL=C sort "${CALLS}")" "${HOME}
+${HOME}/.cache
+${HOME}/a b
+${HOME}/own"
+}
