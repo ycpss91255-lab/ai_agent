@@ -59,9 +59,9 @@ run_block() {
     printf '$ %s\n' "${line}"
     case "${line}" in
       'just run '*' login'*) line+=" --help" ;;
+      'just run shell') line="{ sleep 5; echo 'cd my-project && claude --version && as-host-user pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
       'just run '*' '*) ;;
       'just run '*) line+=" --version" ;;
-      'just docker exec bash') line="{ sleep 5; echo 'cd my-project && claude --version && as-host-user pwd >where; exit'; sleep 10; } | timeout 60 script -qec '${line}' /dev/null" ;;
     esac
     eval "${line}" </dev/null 3<&-
   done 3< <(printf '%s' "${block[$1]}")
@@ -98,7 +98,7 @@ just docker exec as-host-user sh -c '! grep -qs fromHost "${HOME}/.claude.json" 
   fail "just setup memory separate uses the host's files"
 just docker stop
 just setup memory shared
-just run claude --version
+[[ "$(just run shell -c 'pwd; id -u' 2>/dev/null)" == "${HOME}/projects"$'\n'"$(id -u)" ]] || fail "just run shell does not start the container and open a shell in the workspace"
 just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/own" ]' ||
   fail "just setup memory shared does not use the host's files"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
