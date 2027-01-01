@@ -19,8 +19,11 @@ if [[ "${2:-}" == unsupported ]]; then
     just setup docker-data clean "${parent}"
   fi
   just setup docker-data off
-  (( status != 0 ))
-  grep -E 'overlay2|BuildKit' <<<"${output}"
+  if (( status == 0 )) || ! grep -E 'docker-data: (overlay2 cannot mount on |BuildKit cannot create a read-only bind mount)' <<<"${output}"; then
+    printf '%s\n' "${output}" >&2
+    exit 1
+  fi
+  [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${project}")" ]]
   rm -- "${dir}/.ai-agent-docker"
   rmdir -- "${dir}" "${parent}"
   exit

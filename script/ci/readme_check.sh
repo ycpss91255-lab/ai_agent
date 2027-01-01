@@ -80,7 +80,24 @@ run_block 0
 run_block 1
 [[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
 run_block 2
-if (( $# )); then bash "$1" "${2:-${HOME}}"; fi
+if (( $# )); then
+  bash "$1" "${2:-${HOME}}"
+  (
+    fixture="${HOME}/projects/unsupported-storage.sh"
+    cp .env.local "${HOME}/saved.env"
+    trap 'mv "${HOME}/saved.env" .env.local; rm -f -- "${fixture}"' EXIT
+    cat >"${fixture}" <<'EOF'
+if [[ "$0" == /usr/local/bin/docker-data && "${1:-}" == start ]]; then
+  set -e
+  sudo mount -t tmpfs tmpfs /mnt
+  sudo mkdir /mnt/upper /mnt/work
+  sudo mount -t overlay overlay -o lowerdir=/var/lib/docker,upperdir=/mnt/upper,workdir=/mnt/work /var/lib/docker
+fi
+EOF
+    printf '\nBASH_ENV=%s\n' "${fixture}" >>.env.local
+    bash "$1" "${2:-${HOME}}" unsupported
+  )
+fi
 run_block 3
 run_block 4 2>&1 | tee "${HOME}/login.log"
 grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
