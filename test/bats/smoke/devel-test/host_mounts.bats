@@ -124,7 +124,7 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   XDG_RUNTIME_DIR="${HOME}/file" run bash "${repo}/script/local/run/host_mounts.sh"
   assert_success
   assert_output --partial "${HOME}/file/cc-socks"
-  run jq -c .services.devel "${repo}/compose.host.yaml"
+  run jq -c '.services.devel | {volumes,environment}' "${repo}/compose.host.yaml"
   assert_output '{"volumes":[],"environment":{}}'
 }
 
@@ -135,7 +135,7 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   XDG_RUNTIME_DIR="${HOME}/run" run bash "${repo}/script/local/run/host_mounts.sh"
   assert_success
   assert_output --partial "${HOME}/run/cc-socks"
-  run jq -c .services.devel "${repo}/compose.host.yaml"
+  run jq -c '.services.devel | {volumes,environment}' "${repo}/compose.host.yaml"
   assert_output '{"volumes":[],"environment":{}}'
 }
 

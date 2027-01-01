@@ -241,5 +241,5 @@ while IFS=$'\t' read -r _ target; do
 done < <(for target in "${!sources[@]}"; do slashes="${target//[^\/]/}"; printf '%s\t%s\n' "${#slashes}" "${target}"; done | LC_ALL=C sort -n)
 for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
 IFS=,
-printf '{"services":{"devel":{"volumes": %s[%s],"environment":{%s}%s}}}\n' \
+printf '{"services":{"devel":{"command":["sleep","infinity"],"volumes": %s[%s],"environment":{%s}%s}}}\n' \
   "${override}" "${volumes[*]:-}" "${environment[*]:-}" "${service}" >"${state}/compose.host.yaml"
