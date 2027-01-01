@@ -139,13 +139,13 @@ just docker stop
 - **挂载主目录后，agent 可以读取和修改你所有的密钥、密码与个人文件**，也包含主机会执行的文件，例如 `~/.bashrc`。
 - 目录保留相同的绝对路径，可读写。要换路径或设为只读，使用 `just setup mount DIR TARGET ro`；`TARGET` 是绝对路径。
 - `just setup mount` 列出挂载。`just setup mount DIR off` 与 `just setup home off` 取消挂载，不会删除文件。
-- profile 使用 `just in NAME mount` 与 `just in NAME home`。新的 profile 一开始沿用 checkout 的挂载。
+- profile 使用 `just in NAME mount` 与 `just in NAME home`。新的 profile 一开始沿用 checkout 指定的目录，但不沿用主目录。
 
 挂载主目录时：
 
 - `~/.claude.json`、`~/.gitconfig` 与 `~/.ssh` 是主机的文件，不是副本，所以修改会写回主机。工作区只在它的绝对路径，不在 `~/work`。
 - [分开记忆与登录](#分开记忆与登录)仍然有效：分开的目录会盖住主机的目录。
-- shell 会读取主机的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器运行的程序。在 shell 中输入的 `claude`、`codex` 与 `agy` 仍是 image 的版本。内层 Docker 不使用 `~/.docker`。
+- shell 会读取主机的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器运行的程序。在 shell 中输入的 `claude`、`codex` 与 `agy` 仍是 image 的版本。内层 Docker 不使用 `~/.docker`，因为其中的 context 与 credential helper 属于主机；`DOCKER_CONFIG` 会指向别处。`GIT_CONFIG_*` 变量会加上 image 的 `gh`，因为 `~/.gitconfig` 中 `gh` 的路径在容器内可能不存在。
 - 容器检测不到 Wi-Fi 名称或 VPN，所以 `~/.ssh/config` 中检查它们的 `Match exec` 规则不会生效。请在这些规则之前加上容器用的固定规则，以 `Match host NAME exec "test -e /.dockerenv"` 开头。
 - 需要 Docker Compose 2.24.4 以上。
 

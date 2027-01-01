@@ -139,13 +139,13 @@ just docker stop
 - **掛入家目錄後，agent 可以讀取和修改你所有的金鑰、密碼與個人檔案**，也包含主機會執行的檔案，例如 `~/.bashrc`。
 - 目錄保留相同的絕對路徑，可讀寫。要換路徑或設為唯讀，使用 `just setup mount DIR TARGET ro`；`TARGET` 是絕對路徑。
 - `just setup mount` 列出掛載。`just setup mount DIR off` 與 `just setup home off` 取消掛載，不會刪除檔案。
-- profile 使用 `just in NAME mount` 與 `just in NAME home`。新的 profile 一開始沿用 checkout 的掛載。
+- profile 使用 `just in NAME mount` 與 `just in NAME home`。新的 profile 一開始沿用 checkout 指定的目錄，但不沿用家目錄。
 
 掛入家目錄時：
 
 - `~/.claude.json`、`~/.gitconfig` 與 `~/.ssh` 是主機的檔案，不是副本，所以修改會寫回主機。工作區只在它的絕對路徑，不在 `~/work`。
 - [分開記憶與登入](#分開記憶與登入)仍然有效：分開的目錄會蓋住主機的目錄。
-- shell 會讀取主機的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器執行的程式。在 shell 中輸入的 `claude`、`codex` 與 `agy` 仍是 image 的版本。內層 Docker 不使用 `~/.docker`。
+- shell 會讀取主機的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器執行的程式。在 shell 中輸入的 `claude`、`codex` 與 `agy` 仍是 image 的版本。內層 Docker 不使用 `~/.docker`，因為其中的 context 與 credential helper 屬於主機；`DOCKER_CONFIG` 會指向別處。`GIT_CONFIG_*` 變數會加上 image 的 `gh`，因為 `~/.gitconfig` 中 `gh` 的路徑在容器內可能不存在。
 - 容器偵測不到 Wi-Fi 名稱或 VPN，所以 `~/.ssh/config` 中檢查它們的 `Match exec` 規則不會生效。請在這些規則之前加上容器用的固定規則，以 `Match host NAME exec "test -e /.dockerenv"` 開頭。
 - 需要 Docker Compose 2.24.4 以上。
 

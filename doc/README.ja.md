@@ -139,13 +139,13 @@ agent にホストの別のディレクトリを使わせるには、それを�
 - **ホームディレクトリをマウントすると、agent はすべての鍵、パスワード、個人ファイルを読み取り、変更できます**。`~/.bashrc` など、ホストが実行するファイルも含みます。
 - ディレクトリは同じ絶対パスのままで、読み書きできます。別のパスや読み取り専用にするには、`just setup mount DIR TARGET ro` を使います。`TARGET` は絶対パスです。
 - `just setup mount` はマウントを一覧表示します。`just setup mount DIR off` と `just setup home off` はマウントを取り消します。ファイルは削除しません。
-- profile では `just in NAME mount` と `just in NAME home` を使います。新しい profile は、checkout のマウントを引き継いで始まります。
+- profile では `just in NAME mount` と `just in NAME home` を使います。新しい profile は、checkout で指定したディレクトリを引き継ぎますが、ホームディレクトリは引き継ぎません。
 
 ホームディレクトリをマウントした場合：
 
 - `~/.claude.json`、`~/.gitconfig`、`~/.ssh` はコピーではなくホストのファイルなので、変更はホストに反映されます。ワークスペースは絶対パスだけにあり、`~/work` にはありません。
 - [メモリとログインの分離](#メモリとログインを分ける)も使えます。分けたディレクトリがホストのディレクトリを覆います。
-- シェルはホストの `~/.bashrc` を読み込み、コンテナで動くものであれば `~/.local/bin` のプログラムも使えます。シェルで入力した `claude`、`codex`、`agy` は、image のものです。内側の Docker は `~/.docker` を使いません。
+- シェルはホストの `~/.bashrc` を読み込み、コンテナで動くものであれば `~/.local/bin` のプログラムも使えます。シェルで入力した `claude`、`codex`、`agy` は、image のものです。内側の Docker は `~/.docker` を使いません。その context と credential helper はホストのものなので、`DOCKER_CONFIG` は別の場所を指します。`~/.gitconfig` にある `gh` のパスがコンテナにない場合があるため、`GIT_CONFIG_*` 変数で image の `gh` を追加します。
 - コンテナからは Wi-Fi 名や VPN が見えないため、それらを調べる `~/.ssh/config` の `Match exec` ルールは適用されません。その前に、`Match host NAME exec "test -e /.dockerenv"` で始まるコンテナ用の固定ルールを追加してください。
 - Docker Compose 2.24.4 以降が必要です。
 

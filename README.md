@@ -139,13 +139,13 @@ To give the agents another directory of the host, name it, for example `just set
 - **With the home directory, the agents can read and change all your keys, passwords and personal files**, and files the host runs, such as `~/.bashrc`.
 - A directory keeps its absolute path and is read-write. For another path, or read-only, use `just setup mount DIR TARGET ro`; `TARGET` is an absolute path.
 - `just setup mount` lists the mounts. `just setup mount DIR off` and `just setup home off` undo them, and delete no files.
-- For a profile, use `just in NAME mount` and `just in NAME home`. A new profile starts with the mounts of the checkout.
+- For a profile, use `just in NAME mount` and `just in NAME home`. A new profile starts with the directories of the checkout, but without the home directory.
 
 With the home directory:
 
 - `~/.claude.json`, `~/.gitconfig` and `~/.ssh` are the host's files, not copies, so changes reach the host. The workspace is only at its absolute path, not at `~/work`.
 - [Separate memory and logins](#separate-memory-and-logins) still work: their directories cover the host's.
-- Shells read the host's `~/.bashrc` and can use `~/.local/bin`, if its programs run in the container. `claude`, `codex` and `agy` typed in a shell are still the image's. The inner Docker does not use `~/.docker`.
+- Shells read the host's `~/.bashrc` and can use `~/.local/bin`, if its programs run in the container. `claude`, `codex` and `agy` typed in a shell are still the image's. The inner Docker does not use `~/.docker`, whose contexts and credential helpers belong to the host: `DOCKER_CONFIG` points elsewhere. `GIT_CONFIG_*` variables add the image's `gh`, because the path of `gh` in `~/.gitconfig` may not exist in the container.
 - The container cannot see the Wi-Fi name or the VPN, so `Match exec` rules in `~/.ssh/config` that check them do not apply. Add a fixed rule for the container before them, which starts with `Match host NAME exec "test -e /.dockerenv"`.
 - It needs Docker Compose 2.24.4 or newer.
 
