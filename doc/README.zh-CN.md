@@ -17,6 +17,7 @@
 ## 目录
 
 - [快速开始](#快速开始)
+- [集中到一个私有目录](#集中到一个私有目录)
 - [登录](#登录)
 - [日常使用](#日常使用)
 - [与主机共用的内容](#与主机共用的内容)
@@ -72,6 +73,27 @@ just run codex
 just run agy
 just run shell
 ```
+
+## 集中到一个私有目录
+
+在多人共用、使用本机 rootful Docker 的主机上，请准备新的私有目录和 Bash、`python3`，直接在该目录内克隆仓库。进入仓库后，**安装前**先在专用 shell 执行 `source script/local/one-directory.sh ..`，再安装 `just`。每个新 shell 都要重新执行，跳过修改启动文件的步骤。这会更改 `HOME`，停用历史记录保存，并断开这个 shell 与 ssh-agent、herdr 的连接。退出 shell 即可恢复。
+
+按上面的步骤安装和设置。先创建 `~/projects`，选好工作区后，在构建前执行 `just setup memory separate` 和 `just check ..`。任何一步失败就停下来。所有工作区和额外挂载都要放在指定目录内。
+
+主机写入位置，均相对于私有目录
+
+- 安装程序 — `home/.local/bin/just`
+- Docker CLI 与 buildx — `home/.docker/`, `home/.docker/buildx/`
+- 临时文件和运行时 socket — `tmp/`, `run/`
+- 主目录、XDG 设置、缓存和状态 — `home/`
+- 仓库、生成的设置、日志和独立记忆 — `ai_agent/`, `ai_agent/data/memory/`
+- 项目 — `home/projects/`
+
+**例外**是 Docker daemon 管理的镜像、容器层、卷、构建缓存和容器日志。检查会单独列出 daemon 报告的数据目录，不计入失败。本项目无法移动这些数据。如果规定也涵盖这些项目，请先由管理员确认 daemon 设置。
+
+`just check ..` 列出设置、仓库和各配置文件计划和运行中的 bind 挂载来源，包括只读挂载。会解析符号链接，路径越界或无法完成检查时返回非零。此模式下 `just run` 会在进入容器前检查。特权容器无法提供安全隔离，请只使用可信的文件，并避免同时更改。
+
+用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定观察目录和命令，对比运行前后的文件。指定范围内的越界变更会列出并使检查失败。CI 从安装到清理都观察临时主目录。快照看不到中途创建又删除的文件和观察范围外的更改，也会计入其他程序的更改。硬链接和嵌套文件系统须另行确认。
 
 ## 登录
 

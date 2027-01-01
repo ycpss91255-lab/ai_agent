@@ -1,6 +1,6 @@
 # TEST.md
 
-**184 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**189 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -269,6 +269,20 @@ Runs in both `devel-test` and `runtime-test`.
 | `just setup mount refuses what it cannot mount` | Nothing is saved |
 | `just setup home is off until it is chosen and can be undone` | States the risk |
 | `just setup home needs a Compose that can replace the list of mounts` | `!override` |
+
+## test/bats/smoke/devel-test/one_directory.bats
+
+| Test | Description |
+|------|-------------|
+| `one directory redirects the installer, Docker, buildx and temporary files` | Overrides inherited paths |
+| `one directory refuses a symlink before creating anything through it` | No writes through the link |
+| `check lists all outside settings including symlink destinations and sibling prefixes` | Nonzero exit |
+| `watch reports added and changed files but ignores the allowed tree` | Deliberate writes to a sibling |
+| `watch returns the command status when nothing escaped` | Command failure stays visible |
+
+## script/ci/one_directory_check.sh
+
+The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
 
 ## script/ci/release_archive_check.sh
 
