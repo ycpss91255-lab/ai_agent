@@ -42,18 +42,24 @@ for cli in claude codex; do
     (
       cd "${branch}"
       if [[ "${cli}" == claude ]]; then
-        ANTHROPIC_API_KEY=fake ANTHROPIC_BASE_URL=${url} timeout 60 claude -p --allowedTools Bash -- "fixture ${branch}"
+        ANTHROPIC_API_KEY=fake ANTHROPIC_BASE_URL="${url}" timeout 60 claude -p --output-format json --allowedTools Bash -- "fixture ${branch}"
       else
-        timeout 60 codex exec -s danger-full-access -c model=fake -c model_provider=fake -c "${provider}" "fixture ${branch}"
+        timeout 60 codex exec --json -s danger-full-access -c model=fake -c model_provider=fake -c "${provider}" "fixture ${branch}"
       fi
-    ) >"${branch}.log" 2>&1 &
+    ) >"${branch}.jsonl" </dev/null &
     pids+=("$!")
   done
-  for pid in "${pids[@]}"; do wait "${pid}" || { cat "${cli}"-*.log; exit 1; }; done
+  status=0
+  for pid in "${pids[@]}"; do wait "${pid}" || status=$?; done
+  if (( status )); then cat "${cli}"-*.jsonl; exit "${status}"; fi
   for n in 1 2 3; do
     branch="${cli}-${n}"
-    grep -Fxq pong "${branch}.log"
-    [[ "$(git -C main diff --name-only HEAD "${branch}")" == result ]] || { cat "${branch}.log"; exit 1; }
+    if [[ "${cli}" == claude ]]; then
+      jq -e '.type == "result" and .is_error == false and .result == "pong"' "${branch}.jsonl" >/dev/null
+    else
+      jq -es 'any(.[]; .item.text == "pong") and last.type == "turn.completed"' "${branch}.jsonl" >/dev/null
+    fi
+    [[ "$(git -C main diff --name-only HEAD "${branch}")" == result ]] || { cat "${branch}.jsonl"; exit 1; }
     [[ "$(git -C main show "${branch}:result")" == "${branch}" ]]
     [[ -z "$(git -C "${branch}" status --porcelain)" ]]
   done
