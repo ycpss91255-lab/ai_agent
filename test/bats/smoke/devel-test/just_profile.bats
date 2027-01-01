@@ -159,7 +159,7 @@ in_profile() { bash "${repo}/script/local/run/in.sh" "$@" </dev/null; }
   assert [ ! -e "${repo}/data/host-claude" ]
   assert_equal "$(cat "${CALLS}")" "${compose}[down] project=me-ai_agent-abc
 ${compose}[up][-d][devel] project=me-ai_agent-abc
-${compose}[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /run/ai_agent-ready ]; do sleep 0.05; done] project=me-ai_agent-abc
+${compose}[exec][-T][-u][root][devel][timeout][5][sh][-c][until [ -e /run/ai_agent-ready ] || [ -e /var/tmp/ai_agent-ready ]; do sleep 0.05; done] project=me-ai_agent-abc
 ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
 }
 
@@ -312,4 +312,15 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   run --separate-stderr in_profile abc claude
   assert_success
   [[ "${stderr}" == *"just docker build"*"just in abc stop"* ]]
+}
+
+@test "profiles keep separate Docker data under the same parent" {
+  bash "${repo}/script/local/setup/docker-data.sh" "${HOME}"
+  profile
+  assert [ ! -e "${state}/docker-data" ]
+  run in_profile abc docker-data "${HOME}"
+  assert_success
+  assert_output --partial "just in abc stop"
+  assert [ -d "${HOME}/ai-agent-profile-abc" ]
+  assert [ -d "${HOME}/ai-agent-default" ]
 }

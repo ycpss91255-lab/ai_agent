@@ -14,5 +14,12 @@ set -a
 source "${state}/.env.generated"
 set +a
 files=(-f "${state}/compose.yaml")
-if [[ -e "${state}/compose.host.yaml" ]]; then files+=(-f "${state}/compose.host.yaml"); fi
+if [[ "${1:-}" == --base-only ]]; then
+  shift
+elif [[ "${1:-}" == --preview ]]; then
+  shift
+  files+=(-f -)
+elif [[ -e "${state}/compose.host.yaml" ]]; then
+  files+=(-f "${state}/compose.host.yaml")
+fi
 exec -a "${name}" docker compose -p "${PROJECT_NAME}" "${files[@]}" --env-file "${state}/.env.generated" "$@"

@@ -125,7 +125,7 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   assert_success
   assert_output --partial "${HOME}/file/cc-socks"
   run jq -c .services.devel "${repo}/compose.host.yaml"
-  assert_output '{"volumes":[],"environment":{}}'
+  assert_output '{"command":["sleep","infinity"],"volumes":[],"environment":{}}'
 }
 
 @test "a socket directory of somebody else is not mounted" {
@@ -136,7 +136,7 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   assert_success
   assert_output --partial "${HOME}/run/cc-socks"
   run jq -c .services.devel "${repo}/compose.host.yaml"
-  assert_output '{"volumes":[],"environment":{}}'
+  assert_output '{"command":["sleep","infinity"],"volumes":[],"environment":{}}'
 }
 
 @test "herdr is not mounted when its socket is directly in a directory others use" {
@@ -356,4 +356,111 @@ choose() { printf 'rw\t%s\t%s\n' "$@" >"${repo}/data/mounts"; }
   assert_line "[\"${repo}/data/login/claude\",\"/home/me/.claude\"]"
   assert_line "[\"${BATS_TEST_TMPDIR}/skills\",\"/home/me/.claude/skills\"]"
   refute_line "[\"${HOME}/.claude/skills\",\"/home/me/.claude/skills\"]"
+}
+
+docker_data() {
+  printf '#!/bin/sh\ncat compose.yaml\n' >"${repo}/script/local/run/compose.sh"
+  touch "${repo}/compose.yaml"
+  bash "${repo}/script/local/setup/docker-data.sh" "$@"
+}
+
+@test "docker-data mounts a dedicated directory and off keeps it" {
+  mkdir "${HOME}/disk one"
+  run docker_data "${HOME}/disk one"
+  assert_success
+  run mounts
+  assert_success
+  assert_line "${HOME}/disk one/ai-agent-default /var/lib/docker"
+  run docker_data off
+  assert_success
+  run mounts
+  refute_output --partial /var/lib/docker
+  assert [ -d "${HOME}/disk one/ai-agent-default" ]
+}
+
+@test "docker-data refuses an unrelated directory or a lost marker" {
+  mkdir "${HOME}/ai-agent-default"
+  touch "${HOME}/ai-agent-default/keep"
+  run docker_data "${HOME}"
+  assert_failure
+  assert_output --partial ai-agent-default
+  mv "${HOME}/ai-agent-default" "${HOME}/saved"
+  docker_data "${HOME}"
+  mv "${HOME}/ai-agent-default" "${HOME}/original"
+  mv "${HOME}/saved" "${HOME}/ai-agent-default"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  run docker_data clean
+  assert_failure
+  assert [ -f "${HOME}/ai-agent-default/keep" ]
+}
+
+@test "docker-data distinguishes the container Docker host from the outer socket" {
+  export DOCKER_HOST=unix:///run/user/1000/docker.sock
+  docker_data "${HOME}"
+  run mounts
+  assert_line "${HOME}/ai-agent-default /var/lib/docker"
+  printf 'services:\n  devel:\n    environment:\n      DOCKER_HOST: unix:///run/host.sock\n' >"${repo}/compose.yaml"
+  run mounts
+  assert_success
+  refute_output --partial /var/lib/docker
+}
+
+@test "docker-data rejects a network filesystem before starting Docker" {
+  docker_data "${HOME}"
+  mkdir "${HOME}/bin"
+  printf '#!/bin/sh\necho nfs4\n' >"${HOME}/bin/findmnt"
+  chmod +x "${HOME}/bin/findmnt"
+  PATH="${HOME}/bin:${PATH}" run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial nfs4
+  assert_output --partial overlay2
+}
+
+@test "an empty Docker host keeps the Docker data mount" {
+  docker_data "${HOME}"
+  printf '      DOCKER_HOST: ""\n' >"${repo}/compose.yaml"
+  run mounts
+  assert_success
+  assert_line "${HOME}/ai-agent-default /var/lib/docker"
+}
+
+@test "an external Docker host explains the skipped mount on stderr" {
+  docker_data "${HOME}"
+  printf '      DOCKER_HOST: unix:///run/host.sock\n' >"${repo}/compose.yaml"
+  run --separate-stderr bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  assert_output ""
+  assert_equal "${#stderr_lines[@]}" 1
+  [[ "${stderr}" == *DOCKER_HOST*docker-data* ]]
+}
+
+@test "clean rejects an unselected parent and a symlink before calling Docker" {
+  mkdir "${HOME}/other" "${HOME}/bin"
+  printf '#!/bin/sh\ntouch "$HOME/called"\n' >"${HOME}/bin/docker"
+  chmod +x "${HOME}/bin/docker"
+  PATH="${HOME}/bin:${PATH}"
+  docker_data "${HOME}/other"
+  touch "${HOME}/other/ai-agent-default/keep"
+  docker_data "${HOME}"
+  run docker_data clean "${HOME}/other"
+  assert_failure
+  assert [ -f "${HOME}/other/ai-agent-default/keep" ]
+  mv "${HOME}/ai-agent-default" "${HOME}/saved"
+  ln -s other/ai-agent-default "${HOME}/ai-agent-default"
+  run docker_data clean "${HOME}"
+  assert_failure
+  assert [ -f "${HOME}/other/ai-agent-default/keep" ]
+  assert [ ! -e "${HOME}/called" ]
+}
+
+@test "one directory explains a workspace hidden by the private home" {
+  mkdir -p "${HOME}/.ai-agent-one-directory" "${repo}/data"
+  touch "${repo}/data/home"
+  echo WS_PATH=/home/me/one/home/ws >>"${repo}/.env.generated"
+  printf '  devel:\n    volumes:\n      - ${WS_PATH}:${WS_PATH}\n' >"${repo}/compose.yaml"
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_failure
+  assert_output --partial 'just setup home off'
+  refute_output --partial 'mkdir'
 }

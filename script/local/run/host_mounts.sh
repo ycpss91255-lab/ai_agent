@@ -2,6 +2,7 @@
 set -euo pipefail
 
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
+preview="${1:-}"
 state=.
 root=./data
 setup='just setup'
@@ -26,9 +27,43 @@ add() {
 }
 separate_memory() { grep -Fqs "\"${root}/memory/host-claude\"" "${state}/setup.local.toml"; }
 
+environment=()
+service=""
+docker_config=/tmp/.docker
+no_sudo=""
+if [[ -e "${root}/mode" ]]; then
+  options=" $(sed -n 's/^options=//p' "${root}/mode") "
+  security='"seccomp=unconfined","apparmor=unconfined"'
+  [[ "${options}" == *" no-network "* ]] || service+=',"network_mode":"host","networks":!reset null,"ports":!reset null'
+  endpoint=unix:///var/run/docker.sock
+  if [[ "${options}" != *" no-docker "* ]]; then
+    endpoint="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+    socket="${endpoint#unix://}"
+    if [[ "${endpoint}" != unix://* || ! -S "${socket}" ]]; then
+      echo "just run: the Docker of this host, ${endpoint}, is not a local socket; start without it: '${setup} mode host no-docker'" >&2
+      exit 1
+    fi
+    add "${socket}" "${socket}"
+    add /tmp /tmp
+    docker="$(realpath -- "$(command -v docker)")"
+    if [[ "${docker##*/}" == docker ]]; then add "${docker}" /usr/local/bin/docker ro; fi
+    for dir in /usr/{local/,}lib{,exec}/docker/cli-plugins; do
+      if [[ -d "${dir}" ]]; then add "${dir}" "${dir}" ro; fi
+    done
+    security+=',"systempaths=unconfined"'
+    service+=",\"group_add\":[\"$(stat -Lc %g "${socket}")\"]"
+    docker_config=/var/tmp/.docker
+    grep -Eqs '"(credsStore|credHelpers)"' "${HOME}/.docker/config.json" || docker_config=""
+  elif [[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]]; then
+    security+=',"no-new-privileges:true"'
+    no_sudo=1
+  fi
+  service+=",\"privileged\":false,\"security_opt\":[${security}]"
+  environment+=("\"DOCKER_HOST\":$(json "${endpoint}")")
+fi
 if [[ -e "${root}/home" ]]; then add "${HOME}" "${home}"; fi
 if [[ -S "${SSH_AUTH_SOCK:-}" ]]; then add "${SSH_AUTH_SOCK}" "${SSH_AUTH_SOCK}"; fi
-if [[ -e data/herdr && "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]]; then
+if [[ "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]] && ./script/local/run/enabled.sh herdr; then
   herdr="${HERDR_BIN_PATH:-$(command -v herdr || true)}"
   if [[ -x "${herdr}" ]] && dir="$(./script/local/run/herdr_dir.sh 2>/dev/null)"; then
     add "${dir}" "${dir}" ro
@@ -101,19 +136,22 @@ share() {
     echo "just run: ${own#./} and ~/$1 both have: ${both[*]}. The container uses its own; delete them in ${own#./} to use the host's." >&2
   fi
 }
-environment=()
 messages=""
-if [[ -e data/sessions ]]; then
+if ./script/local/run/enabled.sh sessions; then
   sockets="${XDG_RUNTIME_DIR:-/tmp}"
   sockets="${sockets%/}/cc-socks"
-  if (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; then
+  if [[ "${preview}" == --preview ]] || { (umask 077 && mkdir -p "${sockets}" "${HOME}/.claude/sessions") && [[ -O "${sockets}" ]]; }; then
     messages=.claude/sessions
     add "${sockets}" "${sockets}"
     if separate_memory; then
-      (umask 077 && mkdir -p "${root}/memory/claude/sessions")
+      [[ "${preview}" == --preview ]] || (umask 077 && mkdir -p "${root}/memory/claude/sessions")
       add "${HOME}/.claude/sessions" "${home}/.claude/sessions"
     fi
     if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then environment+=("\"XDG_RUNTIME_DIR\":$(json "${XDG_RUNTIME_DIR}")"); fi
+    if [[ -n "${no_sudo}" && "${XDG_RUNTIME_DIR:-}" == /run/* ]]; then
+      ids="$(sed -n 's/^USER_\([UG]ID\)=/\L\1=/p' "${state}/.env.generated" | sort -r | paste -sd ,)"
+      service+=",\"tmpfs\":[$(json "${XDG_RUNTIME_DIR%/}:${ids},mode=0700,exec")]"
+    fi
   else
     echo "just run: the sessions in this container cannot be reached: ${sockets} is not usable" >&2
   fi
@@ -135,6 +173,7 @@ if [[ -s "${root}/login/enabled" ]]; then
     esac
     add "${HOME}/.${name}" "/run/host-home/.${name}"
     add "${PWD}/${root#./}/login/${name}" "${home}/.${name}"
+    [[ "${preview}" != --preview ]] || continue
     case "${name}" in
       claude) share .claude "projects plugins skills agents commands plans tasks file-history" "settings.json CLAUDE.md history.jsonl keybindings.json" ;;
       codex) share .codex "sessions archived_sessions memories skills plugins rules thread-writer-locks" "config.toml AGENTS.md history.jsonl session_index.jsonl" ;;
@@ -158,16 +197,50 @@ expand() {
 }
 volumes=()
 override=""
-service=""
 if [[ -e "${root}/home" ]]; then
+  if [[ -d "${HOME}/.ai-agent-one-directory" ]]; then
+    workspace="$(sed -n 's/^WS_PATH=//p' "${state}/.env.generated")"
+    if [[ "${workspace}" == "${home}/"* ]]; then
+      echo "just run: mounting the private home hides ${workspace}. This combination is unsupported. Run '${setup} home off' or use a workspace outside ${home}." >&2
+      exit 1
+    fi
+  fi
   override='!override '
-  service=',"working_dir":"${WS_PATH}"'
+  service+=',"working_dir":"${WS_PATH}"'
+  [[ -z "${docker_config}" ]] || environment+=("\"DOCKER_CONFIG\":\"${docker_config}\"")
   environment+=(
-    '"DOCKER_CONFIG":"/tmp/.docker"'
     '"GIT_CONFIG_COUNT":"1"'
     '"GIT_CONFIG_KEY_0":"credential.https://github.com.helper"'
     '"GIT_CONFIG_VALUE_0":"!/usr/bin/gh auth git-credential"'
   )
+fi
+if [[ ! -e "${root}/mode" && -f "${root}/docker-data" ]]; then
+  config="$(./script/local/run/compose.sh --base-only config devel)"
+  docker_host="$(sed -n 's/^      DOCKER_HOST: *//p' <<<"${config}")"
+  if [[ -n "${docker_host}" && "${docker_host}" != '""' && "${docker_host}" != "''" && "${docker_host}" != null ]]; then
+    echo "just run: DOCKER_HOST is set in the container; skipping the docker-data mount" >&2
+  else
+    dir="$(<"${root}/docker-data")"
+    name="ai-agent-${AI_AGENT_PROFILE:+profile-}${AI_AGENT_PROFILE:-default}"
+    if [[ "${dir}" != /*/"${name}" || ! -d "${dir}" || -L "${dir}" || ( -x "${dir}" && ! -f "${dir}/.ai-agent-docker" ) ]]; then
+      echo "just run: missing or unmanaged Docker data directory: ${dir}" >&2
+      exit 1
+    fi
+    fs="$(findmnt -n -o FSTYPE -T "${dir}")"
+    case "${fs}" in
+      nfs* | cifs | smb* | 9p | ceph | fuse.* | lustre | afs)
+        echo "just run: ${dir} is on ${fs}; overlay2 requires local storage" >&2
+        exit 1 ;;
+    esac
+    for target in "${targets[@]}"; do
+      if [[ "${target}/" == /var/lib/docker/* ]]; then
+        echo "just run: ${target} conflicts with docker-data" >&2
+        exit 1
+      fi
+    done
+    add "${dir}" /var/lib/docker
+    service+=",\"entrypoint\":[\"/usr/local/bin/docker-data\",\"start\",$(json "${name}")]"
+  fi
 fi
 while IFS= read -r mount; do
   [[ "${mount}" == \"* ]] || mount="\"${mount}\""
@@ -224,6 +297,17 @@ follow() {
     fi
   done
 }
+emit() {
+  for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
+  IFS=,
+  printf '{"services":{"devel":{"command":["sleep","infinity"],"volumes": %s[%s],"environment":{%s}%s}}}\n' \
+    "${override}" "${volumes[*]:-}" "${environment[*]:-}" "${service}"
+}
+
+if [[ "${preview}" == --preview ]]; then
+  emit
+  exit
+fi
 while IFS=$'\t' read -r _ target; do
   if ! follow "${target}"; then
     hint="create it with 'mkdir -p $(printf '%q' "${missing}")'"
@@ -239,7 +323,4 @@ while IFS=$'\t' read -r _ target; do
   mounted["${reached}"]="${sources["${target}"]}"
   origin["${reached}"]="${target}"
 done < <(for target in "${!sources[@]}"; do slashes="${target//[^\/]/}"; printf '%s\t%s\n' "${#slashes}" "${target}"; done | LC_ALL=C sort -n)
-for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
-IFS=,
-printf '{"services":{"devel":{"volumes": %s[%s],"environment":{%s}%s}}}\n' \
-  "${override}" "${volumes[*]:-}" "${environment[*]:-}" "${service}" >"${state}/compose.host.yaml"
+emit >"${state}/compose.host.yaml"

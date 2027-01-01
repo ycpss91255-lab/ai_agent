@@ -12,11 +12,12 @@
 在同一个容器中使用 Claude Code、OpenAI Codex 与 Antigravity CLI（`agy`），并共用主机的记忆、设置与登录。
 
 > [!WARNING]
-> 这不是沙箱。容器内的 agent 可以读写你的工作区，以及主机的 agent 设置与 hooks，而主机会执行这些 hooks；也可以使用你的 GitHub 登录。容器内有自己的 Docker daemon，所以以 privileged 模式运行。
+> 这不是沙箱。容器内的 agent 可以读写你的工作区，以及主机的 agent 设置与 hooks，而主机会执行这些 hooks；也可以使用你的 GitHub 登录。容器内有自己的 Docker daemon，所以以 privileged 模式运行；[主机模式](#主机模式)两者都没有，但可以使用主机的 Docker。
 
 ## 目录
 
 - [快速开始](#快速开始)
+- [集中到一个私有目录](#集中到一个私有目录)
 - [登录](#登录)
 - [日常使用](#日常使用)
 - [与主机共用的内容](#与主机共用的内容)
@@ -25,9 +26,10 @@
 - [多个工作区](#多个工作区)
 - [herdr](#herdr)
 - [Session 之间的消息](#session-之间的消息)
+- [主机模式](#主机模式)
 - [设置](#设置)
 - [Rootless Docker](#rootless-docker)
-- [更新 CLI](#更新-cli)
+- [更新](#更新)
 - [清理](#清理)
 - [开发与测试](#开发与测试)
 - [限制](#限制)
@@ -73,6 +75,29 @@ just run agy
 just run shell
 ```
 
+## 集中到一个私有目录
+
+在多人共用、使用本机 rootful Docker 的主机上，请准备新的私有目录和 Bash、`python3`，直接在该目录内克隆仓库。进入仓库后，**安装前**先在专用 shell 执行 `source script/local/one-directory.sh ..`，再安装 `just`。每个新 shell 都要重新执行，跳过修改启动文件的步骤。这会更改 `HOME`，停用历史记录保存，并断开这个 shell 与 ssh-agent、herdr 的连接。退出 shell 即可恢复。
+
+按上面的步骤安装和设置。先创建 `~/projects`，选好工作区后，在构建前执行 `just setup memory separate` 和 `just check ..`。任何一步失败就停下来。所有工作区和额外挂载都要放在指定目录内。
+
+主机写入位置，均相对于私有目录
+
+- 安装程序 — `home/.local/bin/just`
+- Docker CLI 与 buildx — `home/.docker/`, `home/.docker/buildx/`
+- 临时文件和运行时 socket — `tmp/`, `run/`
+- 主目录、XDG 设置、缓存和状态 — `home/`
+- 仓库、生成的设置、日志和独立记忆 — `ai_agent/`, `ai_agent/data/memory/`
+- 项目 — `home/projects/`
+
+**例外**是 Docker daemon 管理的镜像、容器层、卷、构建缓存和容器日志。检查会单独列出 daemon 报告的数据目录，不计入失败。本项目无法移动这些数据。如果规定也涵盖这些项目，请先由管理员确认 daemon 设置。
+
+`just check ..` 列出设置、仓库和各配置文件计划和运行中的 bind 挂载来源，包括只读挂载。会解析符号链接，路径越界或无法完成检查时返回非零。此模式下 `just run` 会在进入容器前检查。特权容器无法提供安全隔离，请只使用可信的文件，并避免同时更改。 启动时只检查本次配置。工作区位于容器家目录下时，挂入私有家目录会遮住工作区，请用 `just setup home off`。
+
+在这个 shell 中，`just setup mode host` 会请求挂载主机 Docker socket 和 `/tmp`。检查会列出越界路径并阻止启动。用 `just setup mode container` 恢复之前的设置。主机模式即使加上 `no-docker` 也不使用 `docker-data`。
+
+用 `just check .. --watch DIR -- COMMAND` 指定观察目录和命令，对比运行前后的文件。指定范围内的越界变更会列出并使检查失败。CI 从安装到清理都观察临时主目录。快照看不到中途创建又删除的文件和观察范围外的更改，也会计入其他程序的更改。硬链接和嵌套文件系统须另行确认。 观察目录必须在允许目录之外。此项 CI 检查只对三个 CLI 执行 `--version`。
+
 ## 登录
 
 已在主机登录的 CLI，容器会使用同一份登录。还没登录时，可以在主机登录，或从容器登录。每个命令都会显示网址；用任何浏览器打开，再按提示操作。
@@ -112,8 +137,9 @@ just docker stop
 | `just docker stop` | 停止并移除容器；共用目录以外的文件会丢失 |
 | `just docker build` | 更新后重新构建 image；运行中的容器在 `just docker stop` 之前仍使用旧的 |
 
-- 其他都是可选的：[分开记忆](#分开记忆与登录)、[多个工作区](#多个工作区)与[设置](#设置)。
+- 其他都是可选的：[分开记忆](#分开记忆与登录)、[多个工作区](#多个工作区)、[主机模式](#主机模式)与[设置](#设置)。
 - 要在某个项目中启动，先用 `just run shell` 打开 shell，再执行 `cd my-project` 与 `claude`。
+- 每个 agent 各用一个终端或 SSH 连接。把主仓库和三个 Git worktree 都放在工作区内，在各 shell 切换到不同 worktree，各用自己的分支。即使记忆分开，三个进程仍共用设置与登录。[实测与限制](test/TEST.md#concurrent-clis)涵盖三个 Claude Code 或三个 Codex 同时工作。`agy` 只测到登录前。
 - 先退出 CLI 或 shell，再关闭终端。否则它会继续在容器中运行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同样的 `just run` 命令。要让 agent 也能使用 herdr，请见 [herdr](#herdr)。
 
@@ -154,6 +180,15 @@ just docker stop
 - 容器检测不到 Wi-Fi 名称或 VPN，所以 `~/.ssh/config` 中检查它们的 `Match exec` 规则不会生效。请在这些规则之前加上容器用的固定规则，以 `Match host NAME exec "test -e /.dockerenv"` 开头。
 - 需要 Docker Compose 2.24.4 以上。
 
+### 保留内层 Docker 的镜像和构建缓存
+
+默认移除容器时，内层 Docker 的数据也会消失。用 `just setup docker-data DIR` 选择已有的本地目录，再运行 `just docker stop`。下次运行 `just run shell` 时会把 `DIR/ai-agent-default` 挂载到 `/var/lib/docker`。使用 profile 时请运行 `just in NAME docker-data DIR` 和 `just in NAME stop`，数据会存放在 `DIR/ai-agent-profile-NAME`。
+
+- 请用私有目录，文件系统须支持 `overlay2`，例如 ext4。请避免使用网络存储。overlay 或 BuildKit 只读挂载失败或其他实例持有锁时会停止启动。rootful 和 rootless Docker 请分开存放。容器设有 `DOCKER_HOST` 时会跳过此挂载。
+- **每个 checkout 请使用不同的 `DIR`。两个 checkout 指定相同的 `DIR` 会共用 Docker 数据，在任一边运行 `clean` 都会删除两边的镜像和卷。**
+- 用 `just setup docker-data` 查看选择。`just setup docker-data off` 在下次停止后禁用挂载并保留文件。已有镜像不会自动迁移。
+- 若要**删除内层 Docker 的所有数据**，包括卷和属于 root 或 subuid 的文件，请先停止容器，在禁用设置或移除镜像前运行 `just setup docker-data clean DIR` 或 `just in NAME docker-data clean DIR`。只会清空选定的子目录，并保留标记文件。
+
 ## 分开记忆与登录
 
 容器默认与主机共用记忆、设置与登录。要让这个 checkout 与主机分开：
@@ -164,6 +199,8 @@ just docker stop
 ```
 
 - 之后 agent 使用 checkout 中 Git 忽略的 `data/memory/`。请从容器重新登录。
+- 默认启动容器时不会在主机家目录创建 agent 与 GitHub CLI 的目录。若启用 `just setup sessions on`，启动时仍会按需创建 `~/.claude/sessions`。
+- 用 `just setup home` 或 `just in NAME home` 挂载整个家目录时，启动容器会在主机补齐缺少的 agent 与 GitHub CLI 目录，作为挂载点。
 - 不会复制主机的记忆、设置或登录，包含 GitHub 的登录。agent 需要时，在 `just run shell` 中执行 `gh auth login`。状态栏使用默认设置。仍会带入 ssh-agent。这不是沙箱：agent 仍可使用工作区的所有文件。
 - 执行 `just setup memory shared`，再执行 `just docker stop`，就会切回共用。两个命令都不会删除文件。
 
@@ -190,16 +227,16 @@ just in abc stop
 just in work stop
 ```
 
-- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell` 与 `stop`。参数会传给 CLI。
+- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell`、`stop`、`mount`、`home`、`herdr`、`sessions`、`mode`、`docker-data`。参数会传给 CLI。
 - 每个 profile 有自己的容器，全部使用这个 checkout 的 image，所以只要构建一次。
-- 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。加上 `login` 则只分开登录。都不加则与主机共用。
+- `separate` 分开记忆与登录，`login` 只分开登录。省略模式时，新 profile 与主机共用，已有 profile 保留原模式。加上 `shared` 可改回共用。
 - 设置在 `data/profile/NAME/setup.local.toml`，一开始是 `setup.local.toml` 的副本。可以直接编辑，执行 `just in NAME stop` 后生效。
 - 要更换目录或记忆的方式，就再执行一次 `just setup profile`。执行过 `just setup slug` 时，先执行 `just in NAME stop`，再执行 `just setup profile`。
 - 要移除 profile，先停止它，再删除 `data/profile/NAME/`。分开的登录与记忆也在里面。
 
 ## herdr
 
-执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。这会应用到此 checkout 的所有 profile。`just setup herdr off` 可以关闭。
+执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以关闭。 挂入整个家目录会一并挂入 `~/.config/herdr` 下的默认 socket，只关闭 herdr 仍可连接，请一并执行 `just setup home off`。
 
 > [!WARNING]
 > 开启后，agent 可以在主机上打开 pane、对每个 pane 输入并读取其输出。它们能以你的身份在主机上、容器之外执行任何命令。herdr 的 socket 所在目录也会挂入；默认 session 的目录包含 herdr 的设置与 log，以及所有具名 session 的 socket。
@@ -212,7 +249,7 @@ just in work stop
 
 ## Session 之间的消息
 
-执行 `just setup sessions on`，再执行 `just docker stop` 后，容器中、此 checkout 的其他容器中与主机上的 Claude Code session 可以互相列出并发送消息，记忆分开时也可以。这会应用到此 checkout 的所有 profile。`just setup sessions off` 可以关闭。
+执行 `just setup sessions on`，再执行 `just docker stop` 后，容器中、此 checkout 的其他容器中与主机上的 Claude Code session 可以互相列出并发送消息，记忆分开时也可以。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME sessions on` 或 `just in NAME sessions off`。`just setup sessions off` 可以关闭。
 
 > [!WARNING]
 > 开启后，容器中的 agent 可以发消息给你在主机上的 session，并得知它们的名称与目录。主机上的 session 可能按消息行动，使用的是它自己的权限，而且在容器之外。
@@ -220,9 +257,34 @@ just in work stop
 - 其他 checkout 的容器，也要在那里开启后才会加入。
 - 容器使用主机的 `XDG_RUNTIME_DIR`。主机没有设置时，socket 在 `/tmp/cc-socks`。
 
+## 主机模式
+
+只想用容器切换登录时，执行 `just setup mode host`，再执行 `just docker stop`，并从容器重新登录。其他部分会尽量和主机相同。`just setup mode container` 切回原本的模式，并还原先前的设置。
+
+| | 原本的模式 | 主机模式 |
+| --- | --- | --- |
+| 登录 | 与主机共用 | 分开，与 `just setup memory login` 相同 |
+| 网络与主机名 | 容器自己的 | 主机的 |
+| Docker | 自己的 daemon，容器使用 privileged | 通过 socket 使用主机的；不使用 privileged |
+| 文件 | 工作区与 agent 目录 | 整个主目录与 `/tmp` |
+| [herdr](#herdr)、[session 之间的消息](#session-之间的消息) | 关闭 | 开启 |
+| ssh-agent、`gh`、终端颜色 | 主机的 | 主机的 |
+
+> [!WARNING]
+> 能使用主机的 Docker socket，就等于有主机的管理权限：agent 可以启动一个能读取和修改所有文件的容器。rootless Docker 下，则只有你自己的权限。[整个主目录](#挂载更多目录)、[herdr](#herdr) 与 [session 之间的消息](#session-之间的消息)的风险也同样存在；`/tmp` 中有其他程序的 socket，例如 `tmux`，agent 可以通过它们在主机上执行命令。
+
+- 不共用网络时，执行 `just setup mode host no-network`。完全不使用 Docker 时，执行 `just setup mode host no-docker`。两个词可以一起使用。其他项目则在之后使用 `just setup memory separate`、`just setup home off`、`just setup herdr off` 与 `just setup sessions off`。再执行一次 `just setup mode host`，只会改变网络与 Docker。
+- 只有 `no-docker` 不是安全边界：agent 仍可通过 herdr、session 与主目录中的文件影响主机。主机与其他人共用时，还要执行 `just setup herdr off`、`just setup sessions off` 与 `just setup home off`。此时容器没有 socket 与 privileged，也没有主机的 `/tmp`。不能使用 `docker`；rootful Docker 下也不能使用 `sudo`；Codex 沙箱中的命令可能无法使用 `/proc`，例如 `ps`。
+- 在工作区、主目录与 `/tmp` 中，`docker run -v` 使用的路径与主机相同。其他目录以 `just setup mount` 加入。主机的主目录不是 `/home/USER` 时，请改用工作区的绝对路径。
+- 容器执行主机的 `docker` 与它的 plugin，例如 `docker compose`。除非登录由 credential helper 保存，否则会使用 `~/.docker` 的登录。Docker 必须是本机的 socket，由 `DOCKER_HOST` 与当前的 context 决定。
+- rootless Docker 早于 29.5，或设置了 `DOCKERD_ROOTLESS_ROOTLESSKIT_DETACH_NETNS=false` 时，有自己的网络：`ip addr` 不同，也连不到主机 `127.0.0.1` 的服务。能够判断时，`just setup mode host` 会提示。
+- 这个模式只用在 checkout 本身。profile 使用 `just in NAME mode host`。新的 profile 一开始是原本的模式。主机模式会取代 `[network] mode` 与 `[security] privileged`，并需要 Docker Compose 2.24.4 以上。
+
 ## 设置
 
 `setup.toml` 是默认值。把你的修改放在 Git 忽略的 `setup.local.toml`，再执行 `just docker setup apply` 与 `just docker stop`。下一次 `just run` 就会使用新的设置。修改 `[[build.args]]` 时，还要在 `just docker stop` 之前执行 `just docker build`。要修改名称，先执行 `just docker stop`，再执行 `just docker setup apply` 与 `just docker build`。`setup.local.toml` 中的列表会取代 `setup.toml` 的整份列表。
+
+从 rc4 升级会保留已移除的挂载和自定义来源。只补新增的 `~/.config/gh`。共用记忆使用主机登录，独立记忆使用 `data/memory/gh`。自定义记忆路径时只提示添加命令。要排除这项新挂载，删除该项并在 `setup.local.toml` 加上 `# omit-mount /home/${USER_NAME}/.config/gh`。挂入整个家目录仍可访问它。
 
 | 设置 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -244,7 +306,9 @@ just docker exec as-host-user python3 script.py
 
 其中不能使用 `sudo`。需要 root 时，使用 `docker exec -it -u root <container> bash`。容器名称是 `<project>-devel-1`，`<project>` 是 `.env.generated` 中的 `PROJECT_NAME`。
 
-## 更新 CLI
+## 更新
+
+执行 `git pull` 或将新版压缩包解压覆盖到原目录。`setup.local.toml` 与 `data/` 会保留。依次执行 `just docker build`、`just docker stop`。每个 profile 另执行 `just in NAME stop`。
 
 版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不会自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 与 `AGY_SHA512`，再执行 `just docker build` 与 `just docker stop`。下一次 `just run` 就会启动新版本。
 

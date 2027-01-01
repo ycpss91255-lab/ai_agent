@@ -103,6 +103,62 @@ install_pre_hook() {
   assert [ ! -e "${repo}/data/host-claude/claude.json" ]
 }
 
+@test "the pre-run hook leaves an empty host home empty with separate memory" {
+  install_pre_hook
+  export HOME="${BATS_TEST_TMPDIR}/empty"
+  mkdir "${HOME}"
+  printf '[[volumes]]\nsource = "./data/memory/host-claude"\n' >"${repo}/setup.local.toml"
+  run bash "${repo}/script/hooks/pre/run.sh" just-run
+  assert_success
+  assert_equal "$(find "${HOME}" -mindepth 1)" ""
+}
+
+@test "the pre-run hook accepts a read-only host home for a separate profile" {
+  install_pre_hook
+  export AI_AGENT_PROFILE=abc
+  mkdir -p "${repo}/data/profile/abc"
+  printf '[[volumes]]\nsource = "./data/profile/abc/memory/host-claude"\n' >"${repo}/data/profile/abc/setup.local.toml"
+  chmod 0500 "${HOME}"
+  run bash "${repo}/script/hooks/pre/run.sh" just-run
+  chmod 0700 "${HOME}"
+  assert_success
+}
+
+check_separate_home() {
+  install_pre_hook
+  local root="$1" conf="$2"
+  mkdir -p "${repo}/${root}"
+  touch "${repo}/${root}/home"
+  printf '[[volumes]]\nsource = "./%s/memory/host-claude"\n' "${root}" >"${repo}/${conf}"
+  echo '{}' >"${HOME}/.claude.json"
+  run bash "${repo}/script/hooks/pre/run.sh" just-run
+  assert_success
+  for dir in .claude .codex .gemini .agents .config/gh; do
+    assert [ -d "${HOME}/${dir}" ]
+  done
+  assert [ ! -e "${repo}/${root}/host-claude/claude.json" ]
+}
+
+@test "the pre-run hook creates mount points for separate memory with the home mounted" {
+  check_separate_home data setup.local.toml
+}
+
+@test "the pre-run hook creates mount points for a separate profile with its home mounted" {
+  export AI_AGENT_PROFILE=abc
+  check_separate_home data/profile/abc data/profile/abc/setup.local.toml
+}
+
+@test "the pre-run hook creates the shared directories with separate logins" {
+  install_pre_hook
+  mkdir -p "${repo}/data/login"
+  echo codex >"${repo}/data/login/enabled"
+  run bash "${repo}/script/hooks/pre/run.sh" just-run
+  assert_success
+  for dir in .claude .codex .gemini .agents .config/gh; do
+    assert [ -d "${HOME}/${dir}" ]
+  done
+}
+
 @test "the pre-run hook keeps no snapshot when the memory is separate" {
   install_pre_hook
   mkdir -p "${repo}/data/host-claude"
@@ -183,4 +239,24 @@ STUB
   chmod 700 "${WS_PATH%/*}"
   assert_success
   assert_output "${WS_PATH}/project"
+}
+
+@test "a late first start cannot overwrite another CLI's settings" {
+  export HOST_GITCONFIG="${BATS_TEST_TMPDIR}/gitconfig"
+  echo '[user] name = host' >"${HOST_GITCONFIG}"
+  echo '{"from":"host"}' >"${HOST_CLAUDE_JSON}"
+  mkdir "${BATS_TEST_TMPDIR}/bin"
+  cat >"${BATS_TEST_TMPDIR}/bin/install" <<'STUB'
+#!/bin/bash
+case "$3" in
+  "${HOST_CLAUDE_JSON}") echo '{"from":"cli"}' >"${HOME}/.claude.json" ;;
+  "${HOST_GITCONFIG}") echo '[user] name = cli' >"${HOME}/.gitconfig" ;;
+esac
+exec /usr/bin/install "$@"
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}/bin/install"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user true
+  assert_success
+  assert_equal "$(cat "${HOME}/.claude.json")" '{"from":"cli"}'
+  assert_equal "$(git config --global user.name)" cli
 }

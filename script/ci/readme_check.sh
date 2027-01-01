@@ -39,6 +39,7 @@ export DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
 HOME="$(mktemp -d)"
 export HOME
 cleanup() {
+  if [[ -n "${server:-}" ]]; then kill "${server}" 2>/dev/null || true; fi
   if [[ -f "${HOME}/ai_agent/.env.generated" ]]; then
     (
       cd "${HOME}/ai_agent"
@@ -75,12 +76,52 @@ run_block() {
   done 3< <(printf '%s' "${block[$1]}")
 }
 
+(
+  mkdir "${HOME}/allowed" "${HOME}/outside"
+  cd "${HOME}/allowed"
+  run_block 0
+  python3 script/local/check.py "${HOME}/allowed" --watch "${HOME}" -- bash script/ci/one_directory_check.sh "${block[1]}"
+)
+
 cd "${HOME}"
 run_block 0
 run_block 1
 [[ "$(command -v just)" == "${HOME}/.local/bin/just" ]] || fail "just was not installed from the README"
 run_block 2
+if (( $# )); then
+  bash "$1" "${2:-${HOME}}"
+  (
+    fixture="${HOME}/projects/unsupported-storage.sh"
+    cp .env.local "${HOME}/saved.env"
+    trap 'mv "${HOME}/saved.env" .env.local; rm -f -- "${fixture}"' EXIT
+    cat >"${fixture}" <<'EOF'
+if [[ "$0" == /usr/local/bin/docker-data && "${1:-}" == start ]]; then
+  set -e
+  sudo mount -t tmpfs tmpfs /mnt
+  sudo mkdir /mnt/upper /mnt/work
+  sudo mount -t overlay overlay -o lowerdir=/var/lib/docker,upperdir=/mnt/upper,workdir=/mnt/work /var/lib/docker
+fi
+EOF
+    printf '\nBASH_ENV=%s\n' "${fixture}" >>.env.local
+    bash "$1" "${2:-${HOME}}" unsupported
+  )
+fi
+rc4_settings() {
+  local slug
+  slug="$(sed -n 's/^IMAGE_NAME=//p' .env.generated)"
+  sed "s|ai_agent-000000000000|${slug}|g; s|/projects|${HOME}/projects|" "test/bats/smoke/devel-test/rc4/$1.toml" >setup.local.toml
+}
+rc4_settings shared
+sed -i "16,23d" setup.local.toml
+mkdir -p "${HOME}/.codex" "${HOME}/.claude"
+echo fake >"${HOME}/.codex/auth.json"
+echo fake >"${HOME}/.claude/.credentials.json"
+just run shell -c 'test ! -e "$HOME/.codex/auth.json" && test ! -e "$HOME/.claude/.credentials.json"' || fail "upgrade restored omitted logins"
+just docker stop
+rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
+rc4_settings shared
 run_block 3
+grep -Fq '"${HOME}/.config/gh"' setup.local.toml || fail "just run did not upgrade rc4 shared memory"
 run_block 4 2>&1 | tee "${HOME}/login.log"
 grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
 grep -Fq 'Usage: agy login' "${HOME}/login.log" || fail "agy has no login command"
@@ -106,7 +147,15 @@ done
 sandbox='codex sandbox -c "sandbox_mode=\"workspace-write\"" --'
 [[ "$(just run shell -c "${sandbox} sh -c 'echo ok >sandboxed && cat sandboxed'" 2>/dev/null </dev/null)" == ok ]] || fail "the Codex sandbox does not start"
 just run shell -c "! ${sandbox} touch \"\${HOME}/outside\" && ! ${sandbox} curl -sS -m 5 -o /dev/null https://github.com && curl -sS -m 30 -o /dev/null https://github.com" </dev/null || fail "the Codex sandbox does not limit writes and the network"
+load_hello() {
+  just run shell -c 'timeout 30 sh -c "until docker info >/dev/null 2>&1; do sleep 0.2; done" && docker load' <"${HOME}/hello.tar"
+}
+if docker image inspect hello-world >/dev/null 2>&1; then
+  docker save -o "${HOME}/hello.tar" hello-world
+  load_hello
+fi
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
+if [[ ! -s "${HOME}/hello.tar" ]]; then just run shell -c 'docker save hello-world' >"${HOME}/hello.tar"; fi
 
 mkdir -p "${HOME}/.config/gh"
 printf 'github.com:\n    oauth_token: token-of-host\n    user: nobody\n    git_protocol: https\n' >"${HOME}/.config/gh/hosts.yml"
@@ -115,7 +164,9 @@ git config --global user.name fromHost
 github_login() { just docker exec as-host-user sh -c 'gh auth token; git config --global user.name; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill | grep password' 2>/dev/null </dev/null || true; }
 echo '{"fromHost":true}' >"${HOME}/.claude.json"
 run_block 6
+rc4_settings separate
 just run claude --version
+grep -Fq '"./data/memory/gh"' setup.local.toml || fail "just run did not upgrade rc4 separate memory"
 just docker exec as-host-user sh -c '! grep -qs fromHost "${HOME}/.claude.json" && [ ! -e "${HOME}/.claude/made" ] && echo own >"${HOME}/.claude/own"' ||
   fail "just setup memory separate uses the host's files"
 [[ -z "$(github_login)" ]] || fail "just setup memory separate uses the host's GitHub login"
@@ -127,6 +178,10 @@ just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && 
 [[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
 cp script/ci/fake_model.mjs "${HOME}/projects/"
+project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
+docker wait "${project}-devel-1" >"${HOME}/exit-code" &
+watcher=$!
+just run shell -s -- fake_model.mjs <script/ci/three_clis.sh || fail "concurrent CLIs did not commit in their own worktrees"
 echo "be brief" | tee "${HOME}/.codex/AGENTS.md" >"${HOME}/.claude/CLAUDE.md"
 provider='model_providers.fake={name="fake",base_url="http://127.0.0.1:8123/v1",wire_api="responses"}'
 talk() {
@@ -143,6 +198,8 @@ talk 'ask_codex hi && ask_claude hi' || fail "the CLIs cannot talk to the test m
 codex_host="$(newest .codex/sessions)"
 claude_host="$(newest .claude/projects)"
 just docker stop
+wait "${watcher}"
+grep -Exq '0|143' "${HOME}/exit-code" || fail "the container did not exit on SIGTERM"
 just setup memory login
 talk "ask_codex hi && ask_claude hi" || fail "the CLIs cannot start a conversation with a separate login"
 codex_own="$(newest .codex/sessions)"
@@ -185,7 +242,8 @@ inventory() {
 }
 just setup home
 inventory >"/tmp/inventory.$$"
-just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
+load_hello
+just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm --pull=never hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
 for line in "${HOME}/projects" fromHost token-of-host password=token-of-host 'hostname from-host' extra own-login; do
   grep -Fxq -- "${line}" "/tmp/home.$$" || fail "with the home mounted, there is no: ${line}"
 done
@@ -196,6 +254,60 @@ rm "/tmp/inventory.$$" "/tmp/home.$$"
 just setup home off
 just setup mount "${HOME}/extra" off
 [[ -z "$(just setup mount)" ]] || fail "the mounts are not removed"
+echo from-host >"${HOME}/projects/served"
+echo host-login >"${HOME}/.codex/auth.json"
+python3 -m http.server 18123 --bind 127.0.0.1 --directory "${HOME}/projects" >/dev/null 2>&1 &
+server=$!
+devel="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
+firewall() { docker run --rm -u root --network host --cap-add NET_ADMIN --entrypoint iptables-save "${devel}" | grep '^-' | sort; }
+firewall >"/tmp/firewall.$$"
+[[ -s "/tmp/firewall.$$" ]] || fail "cannot read the firewall rules"
+cp setup.local.toml "/tmp/conf.$$"
+just setup docker-data "${HOME}"
+mode="$(just setup mode host)"
+just run shell -c 'set -e; ! grep -x host-login "${HOME}/.codex/auth.json"; hostname; docker ps --format "{{.Names}}"; docker compose version; docker run --rm -v "${PWD}:/w:ro" hello-world; docker run --rm --entrypoint cat -v "${PWD}:/w:ro" "$1" /w/served; codex sandbox -c "sandbox_mode=\"workspace-write\"" -- sh -c "echo sandbox-ok; ps -e | wc -l; ! touch \"\${HOME}/outside\""; cat "${HOME}/.claude/.credentials.json"' bash "${devel}" </dev/null 2>&1 | tee "/tmp/mode.$$" || fail "a command fails in host mode"
+if grep -Fq '"/var/lib/docker"' compose.host.yaml; then fail "host mode mounts the inner Docker data directory"; fi
+container="$(docker ps -q --filter "label=com.docker.compose.project=$(sed -n 's/^PROJECT_NAME=//p' .env.generated)")"
+for line in "$(hostname)" "$(docker inspect --format '{{slice .Name 1}}' "${container}")" from-host sandbox-ok own-login; do
+  grep -Fxq -- "${line}" "/tmp/mode.$$" || fail "in host mode, there is no: ${line}"
+done
+[[ "$(docker inspect --format '{{.HostConfig.Privileged}} {{.HostConfig.CapAdd}}' "${container}")" == 'false []' ]] || fail "host mode gives the container privileges"
+if [[ "${mode}" != *127.0.0.1* ]]; then
+  [[ "$(just run shell -c 'curl -sS http://127.0.0.1:18123/served; ip -o link | cut -d " " -f 2' 2>/dev/null </dev/null)" == "$(echo from-host; ip -o link | cut -d ' ' -f 2)" ]] || fail "host mode does not use the host's network"
+fi
+firewall | diff "/tmp/firewall.$$" - || fail "host mode changes the host's firewall"
+just docker stop
+just setup mode host no-docker
+printf 'probe:\n    #!/bin/sh\n    echo exec-ok\n' >"${HOME}/projects/justfile"
+XDG_RUNTIME_DIR="/run/user/$(id -u)" just run shell -c 'just probe' </dev/null | grep -Fxq exec-ok || fail "no-docker sessions cannot run a shebang recipe"
+just run shell -c '! docker ps && codex sandbox -c "sandbox_mode=\"workspace-write\"" -- sh -c "echo sandbox-ok"' </dev/null | grep -Fxq sandbox-ok || fail "host mode without Docker reaches a Docker, or the Codex sandbox does not start"
+if grep -Fq '"/var/lib/docker"' compose.host.yaml; then fail "host mode mounts the inner Docker data directory"; fi
+if [[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]] && just run shell -c 'sudo true' </dev/null; then fail "sudo works in host mode without Docker"; fi
+just docker stop
+[[ "$(cat "${HOME}/.codex/auth.json")" == host-login ]] || fail "host mode changes the host's login"
+just setup mode container
+just setup docker-data off
+diff "/tmp/conf.$$" setup.local.toml || fail "just setup mode container does not restore the settings"
+for before in none codex; do
+  rm setup.local.toml
+  if [[ "${before}" == codex ]]; then sed "s|\"\\\${HOME}/.codex\"|\"${HOME}/extra\"|" "/tmp/conf.$$" | tee "/tmp/own.$$" >setup.local.toml; fi
+  echo >data/login/enabled
+  just setup mode host
+  just setup mode container
+  if [[ "${before}" == none ]]; then
+    [[ ! -e setup.local.toml ]] || fail "just setup mode container leaves settings behind"
+    touch setup.local.toml
+  else
+    grep -Fq "\"${HOME}/extra\"" setup.local.toml || fail "the test did not set a mount of its own"
+    diff "/tmp/own.$$" setup.local.toml || fail "just setup mode container does not restore the user's own mounts"
+  fi
+done
+cp "/tmp/conf.$$" setup.local.toml
+./script/setup.sh apply
+load_hello
+[[ "$(just run shell -c 'docker run --rm hello-world; mountpoint "${HOME}"' 2>/dev/null </dev/null)" == *'Hello from Docker'*'is not a mountpoint'* ]] || fail "just setup mode container does not restore the original mode"
+just docker stop
+rm "/tmp/firewall.$$" "/tmp/mode.$$" "/tmp/conf.$$" "/tmp/own.$$"
 rm "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json"
 just setup memory shared
 echo host >"${HOME}/.codex/host-mark"

@@ -19,13 +19,13 @@ export AI_AGENT_PROFILE="${name}"
 case "${command}" in
   claude | codex | agy) exec ./script/local/run/agent.sh "${command}" "$@" ;;
   shell) exec ./script/local/run/agent.sh as-host-user bash "$@" ;;
-  mount)
-    script="${PWD}/script/local/setup/mount.sh"
+  mount | docker-data)
+    script="${PWD}/script/local/setup/${command}.sh"
     cd -- "${from}"
     exec "${script}" "$@"
     ;;
-  home) exec ./script/local/setup/home.sh "$@" ;;
+  home | herdr | sessions | mode) exec "./script/local/setup/${command}.sh" "$@" ;;
   stop) exec ./script/local/run/compose.sh down ;;
 esac
-echo "usage: just in ${name} claude|codex|agy|shell|stop|mount|home" >&2
+echo "usage: just in ${name} claude|codex|agy|shell|stop|mount|home|herdr|sessions|mode|docker-data" >&2
 exit 2

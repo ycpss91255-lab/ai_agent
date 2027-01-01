@@ -58,17 +58,38 @@ start() {
   ./script/local/run/compose.sh down >&2
   ./script/local/run/compose.sh up -d devel >&2
   ./script/local/run/gh_login.sh || true
+  if grep -Fqs '"/usr/local/bin/docker-data"' "${state}/compose.host.yaml"; then
+    if ! ./script/local/run/compose.sh exec -T -u root devel \
+      timeout 40 sh -c 'until [ -e /run/ai-agent-docker-ready ]; do sleep 0.1; done' </dev/null; then
+      echo "just run: inner Docker failed to start with overlay2; check the directory and rebuild with 'just docker build' if needed" >&2
+      ./script/local/run/compose.sh logs --tail 15 devel >&2
+      ./script/local/run/compose.sh down >&2
+      exit 1
+    fi
+    return
+  fi
   ./script/local/run/compose.sh exec -T -u root devel \
-    timeout 5 sh -c 'until [ -e /run/ai_agent-ready ]; do sleep 0.05; done' </dev/null >/dev/null 2>&1 || status=$?
+    timeout 5 sh -c 'until [ -e /run/ai_agent-ready ] || [ -e /var/tmp/ai_agent-ready ]; do sleep 0.05; done' </dev/null >/dev/null 2>&1 || status=$?
   if [[ "${status}" == 124 ]]; then
     echo "just run: the container is not ready after 5 seconds; if the image is older than this checkout, run 'just docker build', then '${stop}'" >&2
   fi
 }
 {
   flock 9
+  starting=0
   if ! running; then
+    starting=1
     require_workspace
+    ./script/local/setup/upgrade.sh
     update_settings
+  fi
+  if [[ -d "${HOME}/.ai-agent-one-directory" ]]; then
+    if ! paths="$(python3 -I script/local/check.py "${HOME%/*}" --refresh)"; then
+      printf '%s\n' "${paths}" >&2
+      exit 1
+    fi
+  fi
+  if (( starting )); then
     require_image
     start 9<&-
   fi
@@ -83,7 +104,7 @@ else
 fi
 if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then options+=(-e SSH_AUTH_SOCK); fi
 process=()
-if [[ -e data/herdr && "${HERDR_ENV:-}" == 1 ]]; then
+if [[ "${HERDR_ENV:-}" == 1 ]] && ./script/local/run/enabled.sh herdr; then
   if ./script/local/run/herdr_dir.sh >/dev/null; then
     if ./script/local/run/compose.sh exec -T -u root devel test -S "${HERDR_SOCKET_PATH}" </dev/null >/dev/null 2>&1; then
       for variable in "${!HERDR_@}"; do

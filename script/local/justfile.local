@@ -20,8 +20,14 @@
 mod? run 'run/justfile.run'
 mod? setup 'setup/justfile.setup'
 
-[doc('Use a profile: just in NAME claude|codex|agy|shell|stop|mount|home.')]
+[doc('Use a profile: just in NAME claude|codex|agy|shell|stop|mount|home|herdr|sessions|mode|docker-data.')]
 [no-exit-message]
 [positional-arguments]
 in profile command *args:
     @cd "{{invocation_directory()}}" && exec "{{justfile_directory()}}/script/local/run/in.sh" "$@"
+
+[doc('Check host paths against DIR, including running containers.')]
+[no-exit-message]
+[positional-arguments]
+check dir *args:
+    @cd "{{invocation_directory()}}" && exec python3 -I "{{justfile_directory()}}/script/local/check.py" "$@"
