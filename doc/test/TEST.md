@@ -1,10 +1,10 @@
 # TEST.md
 
-**73 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**76 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
-### AI tools (6)
+### AI tools (9)
 
 | Test | Description |
 |------|-------------|
@@ -12,6 +12,9 @@
 | `agy command is available` | Antigravity CLI installed at the pinned version |
 | `agy does not update itself` | The pinned version stays |
 | `codex command is available` | Codex CLI installed |
+| `codex does not start the daemon whose state is shared with the host` | `daemon_auto_start` is off with the user's other features set |
+| `the user's codex settings win over the image's` | `~/.codex/config.toml` overrides `/etc/codex/config.toml` |
+| `codex does not offer an update` | The pinned version stays |
 | `node is available` | Node.js runtime |
 | `npm is available` | npm package manager |
 

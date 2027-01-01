@@ -7,6 +7,27 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
 @test "agy command is available"       { run /usr/local/bin/agy --version; assert_success; assert_output --partial "1.6.2"; }
 @test "agy does not update itself"      { assert_equal "${AGY_CLI_DISABLE_AUTO_UPDATE:-}" "1"; }
 @test "codex command is available"     { run which codex;    assert_success; }
+@test "codex does not start the daemon whose state is shared with the host" {
+  export HOME="${BATS_TEST_TMPDIR}/home"
+  mkdir -p "${HOME}/.codex"
+  printf '[features]\nhooks = true\n' >"${HOME}/.codex/config.toml"
+  run /usr/local/bin/codex features list
+  assert_success
+  assert_line --regexp '^daemon_auto_start +[a-z ]+ +false$'
+}
+@test "the user's codex settings win over the image's" {
+  export HOME="${BATS_TEST_TMPDIR}/home"
+  mkdir -p "${HOME}/.codex"
+  printf '[features]\ndaemon_auto_start = true\n' >"${HOME}/.codex/config.toml"
+  run /usr/local/bin/codex features list
+  assert_success
+  assert_line --regexp '^daemon_auto_start +[a-z ]+ +true$'
+}
+@test "codex does not offer an update" {
+  run python3 -c 'import tomllib; print(tomllib.load(open("/etc/codex/config.toml", "rb"))["check_for_update_on_startup"])'
+  assert_success
+  assert_output "False"
+}
 @test "node is available"             { run node --version;  assert_success; }
 @test "npm is available"              { run npm --version;   assert_success; }
 
