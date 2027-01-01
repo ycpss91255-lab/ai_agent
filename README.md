@@ -150,8 +150,11 @@ just docker stop
 To use another account with the host's memory, settings and history, run `just setup memory login`, then `just docker stop`. Only the logins are separate. To choose the CLIs, name them: `just setup memory login codex`.
 
 - Log in again from the container. Its logins are in `data/login/`; logging in or out there does not change the host's. They are only kept apart, not hidden: the agents can still read the host's logins.
-- Settings, memory and history that the host does not have yet are created there. Other new top-level files and directories stay in `data/login/`.
+- Settings, memory and history that the host does not have yet are created there. Other new top-level files and directories stay in `data/login/`; those that the host gets later appear after `just docker stop`.
+- Other logins are still the host's: `gh`, and any token in the shared settings, such as `apiKeyHelper` or `env` in `~/.claude/settings.json`. With such a token, Claude Code may still use the host's account.
 - `~/.claude.json` is copied only once, without its account. Later changes to it on either side, such as those of `claude mcp add --scope user`, do not reach the other.
+- Archive Codex conversations with the `codex archive` command in `just run shell`. Archiving in the Codex screen only fails; the conversation stays as it is.
+- If `~/.codex/config.toml` on the host has `cli_auth_credentials_store = "keyring"`, Codex cannot log in from the container. Change it to `"auto"`: the container then uses a file, and the host its keyring.
 - With another account, `claude -r` asks for confirmation and copies the conversation to a new session. Continue with the new one; the old one would be copied again. This is how Claude Code works.
 
 ## Several workspaces
