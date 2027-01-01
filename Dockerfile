@@ -390,6 +390,7 @@ RUN curl -fsSL --retry 3 -o /tmp/agy.tgz "${AGY_URL}" && \
     install -m 0755 /tmp/antigravity /usr/local/bin/agy && \
     rm -f /tmp/agy.tgz /tmp/agy.sha512 /tmp/antigravity
 ENV AGY_CLI_DISABLE_AUTO_UPDATE=1
+COPY --chmod=0755 config/codex /etc/codex
 COPY --chmod=0755 encrypt_env.sh /usr/local/bin/encrypt_env.sh
 COPY --chmod=0755 script/docker/as-host-user.sh /usr/local/bin/as-host-user
 COPY --chmod=0755 script/docker/runc-rootless.sh /usr/local/bin/runc-rootless

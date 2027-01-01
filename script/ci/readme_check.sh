@@ -79,6 +79,7 @@ grep -Fq 'Usage: agy login' "${HOME}/login.log" || fail "agy has no login comman
 run_block 7
 [[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
 [[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
+grep -Eq '^daemon_auto_start .* false$' <<<"$(just run codex features list 2>/dev/null)" || fail "Codex in the container uses the host's daemon state"
 [[ "$(just run agy --version 2>/dev/null)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "just run agy does not start agy"
 just docker exec as-host-user sh -c 'echo made >"${HOME}/work/made" && echo made >"${HOME}/.claude/made"'
 for file in projects/made .claude/made; do
