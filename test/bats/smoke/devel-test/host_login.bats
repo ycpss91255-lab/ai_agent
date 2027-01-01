@@ -39,11 +39,11 @@ variable() { jq -r --arg name "$1" '.services.devel.environment[$name]' "${repo}
 
 @test "nothing but the logins is left out" {
   touch "${HOME}"/.claude/{remote-settings.json,policy-limits.json,other} "${HOME}/.codex/.credentials.json" "${HOME}"/.gemini/{oauth_creds.json,google_accounts.json}
-  mkdir "${HOME}/.claude/backups" "${HOME}/.codex/any"
+  mkdir "${HOME}/.claude/backups" "${HOME}/.codex/any" "${HOME}/.codex/secrets"
   run start
   assert_success
   refute_output
-  for file in claude/{.credentials.json,remote-settings.json,policy-limits.json,backups} codex/{auth.json,auth.json.lock,auth.lock,.credentials.json} \
+  for file in claude/{.credentials.json,remote-settings.json,policy-limits.json,backups} codex/{auth.json,auth.json.lock,auth.lock,.credentials.json,secrets} \
     gemini/{oauth_creds.json,google_accounts.json,antigravity-cli/antigravity-oauth-token}; do
     assert [ ! -e "${own}/${file}" ]
     assert [ ! -L "${own}/${file}" ]
@@ -55,6 +55,7 @@ variable() { jq -r --arg name "$1" '.services.devel.environment[$name]' "${repo}
   assert_line "${HOME}/.codex/any /home/me/.codex/any"
   assert_line "${HOME}/.gemini/antigravity-cli/brain /home/me/.gemini/antigravity-cli/brain"
   refute_line --partial "/home/me/.claude/backups"
+  refute_line --partial "/home/me/.codex/secrets"
   refute_line "${HOME}/.gemini/antigravity-cli /home/me/.gemini/antigravity-cli"
 }
 
@@ -120,15 +121,16 @@ variable() { jq -r --arg name "$1" '.services.devel.environment[$name]' "${repo}
 }
 
 @test "an entry that both sides have is reported and not hidden" {
-  mkdir -p "${own}/codex/log" "${HOME}/.codex/log" "${own}/codex/empty" "${HOME}/.codex/empty"
-  echo own | tee "${own}/codex/log/file" >"${own}/codex/config.toml"
+  mkdir -p "${own}"/codex/{notes,tmp,empty} "${HOME}"/.codex/{notes,tmp,empty}
+  echo own | tee "${own}/codex/notes/file" "${own}/codex/tmp/file" "${own}/codex/installation_id" >"${own}/codex/config.toml"
+  touch "${HOME}/.codex/installation_id"
   run start
   assert_success
-  assert_output --partial "config.toml log"
+  assert_output --partial "both have: config.toml notes. "
   assert_output --partial "data/login/codex"
-  assert_equal "$(cat "${own}/codex/config.toml" "${own}/codex/log/file")" $'own\nown'
+  assert_equal "$(cat "${own}/codex/config.toml" "${own}/codex/notes/file")" $'own\nown'
   run mounts
-  refute_line --partial "/home/me/.codex/log"
+  refute_line --partial "/home/me/.codex/notes"
   assert_line "${HOME}/.codex/empty /home/me/.codex/empty"
 }
 
@@ -167,4 +169,19 @@ variable() { jq -r --arg name "$1" '.services.devel.environment[$name]' "${repo}
   assert_output "[/usr/local/bin/codex][exec][archive]"
   HOST_HOME="${BATS_TEST_TMPDIR}/none" run /opt/agent-cli/bin/codex archive ID
   assert_output "[/usr/local/bin/codex][archive][ID]"
+}
+
+@test "codex archive sees the host's directory without its login" {
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  printf '#!/bin/bash\nprintf "[%%s]" "$@"\n' >"${BATS_TEST_TMPDIR}/bin/bwrap"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/bwrap"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+  export HOST_HOME="${HOME}" HOME=/home/me
+  run with-host-codex archive ID
+  assert_output "[--dev-bind][/][/][--bind][${HOST_HOME}/.codex][/home/me/.codex][--ro-bind][/dev/null][/home/me/.codex/auth.json][--][/usr/local/bin/codex][archive][ID]"
+  rm "${HOST_HOME}/.codex/auth.json"
+  touch "${HOST_HOME}/.codex/.credentials.json"
+  mkdir "${HOST_HOME}/.codex/secrets"
+  run with-host-codex unarchive ID
+  assert_output "[--dev-bind][/][/][--bind][${HOST_HOME}/.codex][/home/me/.codex][--ro-bind][/dev/null][/home/me/.codex/.credentials.json][--tmpfs][/home/me/.codex/secrets][--][/usr/local/bin/codex][unarchive][ID]"
 }

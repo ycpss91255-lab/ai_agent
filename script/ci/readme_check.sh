@@ -156,6 +156,7 @@ echo host-login | tee "${HOME}/.codex/auth.json" >"${HOME}/.claude/.credentials.
 just setup memory login
 just run shell -c 'echo own | codex login --with-api-key && codex mcp add shared -- true && [ -e "${HOME}/.claude/made" ] && [ ! -e "${HOME}/.claude/.credentials.json" ] && echo own-login >"${HOME}/.claude/.credentials.json"' </dev/null ||
   fail "just setup memory login does not share the settings or separate the logins"
+just run shell -c "codex archive ${codex_own} && codex unarchive ${codex_own}" </dev/null || fail "codex archive does not work next to the host's login"
 [[ "$(cat "${HOME}/.codex/auth.json" "${HOME}/.claude/.credentials.json")" == $'host-login\nhost-login' ]] || fail "logging in from the container changes the host's login"
 grep -q 'mcp_servers.shared' "${HOME}/.codex/config.toml" || fail "settings changed in the container do not reach the host"
 just docker stop
