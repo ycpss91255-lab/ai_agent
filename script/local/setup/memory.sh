@@ -14,6 +14,7 @@ fi
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
 home='/home/${USER_NAME}'
 source ./script/local/setup/mount_paths.sh
+mount_home="$(container_home)"
 root=./data
 base=()
 if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then

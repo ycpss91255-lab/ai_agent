@@ -19,6 +19,7 @@ current="$(show "${base[@]}")"
 [[ -n "${current}" ]] || exit 1
 mapfile -t mounts <<<"${current}"
 source ./script/local/setup/mount_paths.sh
+mount_home="$(container_home)"
 declare -A added=(["${mount_home}/.config/gh"]=1) seen=()
 custom=0
 separate=0

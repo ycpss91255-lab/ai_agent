@@ -3,7 +3,7 @@
 state=.
 if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then state="data/profile/${AI_AGENT_PROFILE}"; fi
 mount_user="$(sed -n 's/^USER_NAME=//p' "${state}/.env.generated" 2>/dev/null || true)"
-mount_home="/home/${mount_user:-$(id -un)}"
+container_home() { printf "/home/%s\n" "${mount_user:-$(id -un)}"; }
 mount_path() {
   local path="$1"
   path="${path//'${USER_NAME}'/${mount_home#/home/}}"
