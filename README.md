@@ -12,7 +12,7 @@
 Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that shares the host's memory, settings and logins.
 
 > [!WARNING]
-> This is not a sandbox. An agent in the container can read and write your workspace and the host's agent settings and hooks, which the host then runs. The container is privileged because it runs its own Docker daemon.
+> This is not a sandbox. An agent in the container can read and write your workspace and the host's agent settings and hooks, which the host then runs, and can use your GitHub login. The container is privileged because it runs its own Docker daemon.
 
 ## Table of contents
 
@@ -124,7 +124,7 @@ These are the commands you need:
 - The agents look up memory, trust and history by absolute path, so the workspace keeps its host path. A CLI started in `~/work` moves there; under rootless Docker, shells do too.
 - A token refreshed in the container is refreshed for the host.
 - Changes to `~/.claude.json` and `~/.gitconfig` in the container do not reach the host.
-- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host. SSH keys are not shared, so use `https://` remotes.
+- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host. SSH keys are not shared, so use `https://` remotes; settings in `~/.gitconfig` that need SSH, such as SSH commit signing, fail.
 - Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
 
 ## Separate memory and logins

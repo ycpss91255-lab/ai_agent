@@ -11,8 +11,8 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 ### Breaking changes
 
-- **Not a sandbox any more.** The host's `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
-- **The agents no longer use a data directory.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds a copy of `~/.claude.json`, and `memory/` after `just setup memory separate`.
+- **Not a sandbox any more.** The host's `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` and `~/.config/gh` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
+- **The agents no longer use a data directory.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds copies of `~/.claude.json` and `~/.gitconfig`, and `memory/` after `just setup memory separate`.
 - **Gemini CLI is replaced by Antigravity CLI (`agy`)** (#71).
 - **Commands run through `just`.** `build.sh`, `run.sh`, `exec.sh` and `stop.sh` are no longer in the repository root.
 - **Settings moved** from `.env` to `setup.toml` and `setup.local.toml`. `WS_PATH`, `DATA_DIR` and `*_HOST_DIR` in `.env` are ignored.
