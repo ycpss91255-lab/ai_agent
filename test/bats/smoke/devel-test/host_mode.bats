@@ -28,6 +28,7 @@ STUB
 case "$1" in
   context) [[ "$2" == inspect ]] && echo "${ENDPOINT}" ;;
   compose) echo "${COMPOSE-5.8.1}" ;;
+  info) echo "${SECURITY:-[name=seccomp,profile=builtin]}" ;;
 esac
 STUB
   chmod +x "${repo}/script/setup.sh" "${BATS_TEST_TMPDIR}/bin/docker"
@@ -54,6 +55,17 @@ codex"
   run mode container
   assert_success
   assert_equal "$(states)" ""
+}
+
+@test "just setup mode host says what differs under rootless Docker" {
+  run mode host
+  refute_output --partial "rootless"
+  SECURITY='[name=seccomp,profile=builtin name=rootless]' run mode host
+  assert_success
+  refute_output --partial "root on the host"
+  assert_output --partial "127.0.0.1"
+  SECURITY='[name=rootless]' run mode host no-network
+  refute_output --partial "127.0.0.1"
 }
 
 @test "just setup mode container restores the earlier settings" {
