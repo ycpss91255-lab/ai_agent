@@ -1,6 +1,6 @@
 # TEST.md
 
-**136 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**143 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -114,6 +114,14 @@
 | `pid files left by a previous start are removed before dockerd starts` | `docker restart`; dockerd and its containerd |
 | `the pid file of a running dockerd is kept` | |
 
+## test/bats/smoke/devel-test/entrypoint_pids.bats
+
+| Test | Description |
+|------|-------------|
+| `every container starts its pids at a place of its own` | Claude Code names its session list entries after them |
+| `the host's pids are left alone when the container shares them` | `pid: host` |
+| `a container that cannot choose its pids uses some up instead` | Not privileged |
+
 ## test/bats/smoke/devel-test/host_settings.bats
 
 | Test | Description |
@@ -140,6 +148,9 @@
 | `a profile gets its own list of mounts` | Separate profile |
 | `a separate login gets its own directory over the host's` | `data/login/` |
 | `herdr is mounted read-only in a herdr pane once the user turned it on` | Off by default |
+| `Claude Code's session list and sockets are mounted once the user turned it on` | Off by default |
+| `Claude Code's sockets are in /tmp when the host has no runtime directory` | Same place as on the host |
+| `the container starts without Claude Code's sockets when they cannot be shared` | The CLI still starts |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
@@ -193,6 +204,7 @@
 | `just setup memory refuses a CLI it does not know` | Nothing changes |
 | `just setup memory leaves the user's own env_90 alone` | Both directions |
 | `just setup memory changes nothing when it cannot separate everything` | Missing mount, wrong argument |
+| `just setup sessions turns messages between sessions on and off` | Wrong argument changes nothing |
 | `just setup herdr turns herdr on and off` | Wrong argument changes nothing |
 
 ## script/ci/release_archive_check.sh

@@ -7,7 +7,7 @@ setup() {
   mkdir -p "${repo}/script" "${HOME}"
   cp -r /lint/local "${repo}/script/local"
   echo "USER_NAME=me" >"${repo}/.env.generated"
-  unset SSH_AUTH_SOCK "${!HERDR_@}"
+  unset SSH_AUTH_SOCK XDG_RUNTIME_DIR "${!HERDR_@}"
 }
 
 mounts() {
@@ -99,4 +99,51 @@ ${HOME}/bin-herdr /usr/local/bin/herdr ro"
   run mounts
   assert_success
   assert_output ""
+}
+
+@test "Claude Code's session list and sockets are mounted once the user turned it on" {
+  export XDG_RUNTIME_DIR="${HOME}/run/"
+  mkdir -p "${HOME}/run" "${repo}/data"
+  run mounts
+  assert_success
+  assert_output ""
+  assert [ ! -e "${HOME}/run/cc-socks" ]
+  touch "${repo}/data/sessions"
+  run mounts
+  assert_success
+  assert_output "${HOME}/run/cc-socks ${HOME}/run/cc-socks"
+  assert_equal "$(stat -c %a "${HOME}/run/cc-socks")" "700"
+  run jq -r .services.devel.environment.XDG_RUNTIME_DIR "${repo}/compose.host.yaml"
+  assert_output "${HOME}/run/"
+  printf '[[volumes]]\nsource = "./data/memory/host-claude"\n' >"${repo}/setup.local.toml"
+  run mounts
+  assert_success
+  assert_output "${HOME}/run/cc-socks ${HOME}/run/cc-socks
+${HOME}/.claude/sessions /home/me/.claude/sessions"
+  assert_equal "$(stat -c %a "${HOME}/.claude/sessions")" "700"
+}
+
+@test "Claude Code's sockets are in /tmp when the host has no runtime directory" {
+  mkdir -p "${repo}/data/login"
+  touch "${repo}/data/sessions"
+  run mounts
+  assert_success
+  assert_output "/tmp/cc-socks /tmp/cc-socks"
+  run jq -c .services.devel.environment "${repo}/compose.host.yaml"
+  assert_output "{}"
+  echo claude >"${repo}/data/login/enabled"
+  XDG_RUNTIME_DIR="${HOME}" run mounts
+  assert_success
+  run jq -c .services.devel.environment "${repo}/compose.host.yaml"
+  assert_output "{\"XDG_RUNTIME_DIR\":\"${HOME}\",\"CLAUDE_CONFIG_DIR\":\"/home/me/.claude\"}"
+}
+
+@test "the container starts without Claude Code's sockets when they cannot be shared" {
+  mkdir -p "${repo}/data"
+  touch "${repo}/data/sessions" "${HOME}/file"
+  XDG_RUNTIME_DIR="${HOME}/file" run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  assert_output --partial "${HOME}/file/cc-socks"
+  run jq -c .services.devel "${repo}/compose.host.yaml"
+  assert_output '{"volumes":[],"environment":{}}'
 }

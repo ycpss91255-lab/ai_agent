@@ -356,6 +356,19 @@ STUB
   assert [ ! -e "${CALLS}" ]
 }
 
+@test "just setup sessions turns messages between sessions on and off" {
+  run bash "${repo}/script/local/setup/sessions.sh" on
+  assert_success
+  assert_output --partial "just docker stop"
+  assert [ -e "${repo}/data/sessions" ]
+  run bash "${repo}/script/local/setup/sessions.sh" off
+  assert_success
+  assert [ ! -e "${repo}/data/sessions" ]
+  run bash "${repo}/script/local/setup/sessions.sh" maybe
+  assert_failure 2
+  assert_output --partial "usage: just setup sessions on|off"
+}
+
 @test "just setup herdr turns herdr on and off" {
   run bash "${repo}/script/local/setup/herdr.sh" on
   assert_success

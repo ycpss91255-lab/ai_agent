@@ -4,7 +4,7 @@ setup() {
   load "${BATS_TEST_DIRNAME}/test_helper"
   bundle="${BATS_TEST_TMPDIR}/bundle"
   mkdir -p "${bundle}" "${BATS_TEST_TMPDIR}/bin"
-  export AS_HOST_USER_UID_MAP="${BATS_TEST_TMPDIR}/uid_map"
+  export AS_HOST_USER_UID_MAP="${BATS_TEST_TMPDIR}/uid_map" PROC_DIR="${BATS_TEST_TMPDIR}"
 }
 
 spec() { echo "{\"process\":{\"oomScoreAdj\":$1}}" >"${bundle}/config.json"; }
