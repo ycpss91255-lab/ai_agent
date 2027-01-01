@@ -43,8 +43,15 @@ done < <(cat "${root}/mounts" 2>/dev/null || true)
 kept_apart() {
   case "$1" in
     .claude/.credentials.json | .claude/.claude.json | .claude/backups | .claude/remote-settings.json* | .claude/policy-limits.json* | \
-      .codex/auth.json* | .codex/auth.lock | .codex/.credentials.json | .codex/*.sqlite* | \
+      .codex/auth.json* | .codex/auth.lock | .codex/.credentials.json | .codex/secrets | .codex/*.sqlite* | \
       .gemini/oauth_creds.json | .gemini/google_accounts.json | .gemini/antigravity-cli | */antigravity-oauth-token | *-wal | *-shm) return 0 ;;
+  esac
+  return 1
+}
+disposable() {
+  case "$1" in
+    */tmp | */.tmp | */cache | */log | *.log | */debug | */telemetry | */statsig | */crashes | */builtin | */installation_id | \
+      .claude/sessions | .claude/session-env | .claude/shell-snapshots | .codex/shell_snapshots | .codex/.sandbox_migration | .codex/version.json | .codex/models_cache.json) return 0 ;;
   esac
   return 1
 }
@@ -79,6 +86,9 @@ share() {
       if [[ -L "${entry}" ]]; then link="$(readlink -- "${entry}")"; fi
       ln -s -- "${link}" "${target}"
     fi
+  done
+  for name in "${!both[@]}"; do
+    if disposable "$1/${both[name]}"; then unset 'both[name]'; fi
   done
   if (( ${#both[@]} )); then
     echo "just run: ${own#./} and ~/$1 both have: ${both[*]}. The container uses its own; delete them in ${own#./} to use the host's." >&2

@@ -169,6 +169,8 @@ just docker stop
 - ホストにまだない設定、メモリ、履歴は、ホストに作成されます。それ以外の新しい最上位のファイルとディレクトリは、`data/login/` に残ります。ホストに後から追加されたものは、`just docker stop` の後に現れます。
 - その他のログインはホストのものを使います。`gh` と、共有する設定に含まれる token（`~/.claude/settings.json` の `apiKeyHelper` や `env` など）です。このような token がある場合、Claude Code がホストのアカウントを使うことがあります。
 - `~/.claude.json` は、アカウントを除いて一度だけコピーされます。その後の変更（`claude mcp add --scope user` など）は、どちらの側で行っても、もう一方には反映されません。
+- Codex の会話をアーカイブするには、`just run shell` で `codex archive` コマンドを使います。Codex の画面でのアーカイブは失敗するだけで、会話はそのまま残ります。
+- ホストの `~/.codex/config.toml` に `cli_auth_credentials_store = "keyring"` がある場合、コンテナから Codex にログインできません。`"auto"` に変更すると、コンテナはファイルを、ホストは引き続き keyring を使います。
 - 別のアカウントで `claude -r` を実行すると、確認のうえ、会話が新しい session にコピーされます。その後は新しい方を続けてください。古い方を続けると、もう一度コピーされます。これは Claude Code の動作です。
 
 ## 複数のワークスペース

@@ -1,6 +1,6 @@
 # TEST.md
 
-**148 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**149 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -100,6 +100,7 @@
 | `an entry that both sides have is reported and not hidden` | Message with the directory |
 | `the host's claude.json is copied once and without its account` | No mixed accounts, race, bad JSON |
 | `codex archive runs where a rename between the host's directories works` | `with-host-codex` |
+| `codex archive sees the host's directory without its login` | `bwrap`, which AppArmor allows |
 
 ## test/bats/smoke/devel-test/runc_rootless.bats
 
