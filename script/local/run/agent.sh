@@ -54,6 +54,8 @@ start() {
   ./script/local/run/host_mounts.sh
   ./script/local/run/compose.sh down >&2
   ./script/local/run/compose.sh up -d devel >&2
+  ./script/local/run/compose.sh exec -T -u root devel \
+    timeout 5 sh -c 'until [ -e /run/ai_agent-ready ]; do sleep 0.05; done' </dev/null >/dev/null 2>&1 || true
 }
 {
   flock 9
