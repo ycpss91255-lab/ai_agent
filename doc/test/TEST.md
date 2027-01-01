@@ -1,6 +1,6 @@
 # TEST.md
 
-**150 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**151 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -179,13 +179,14 @@
 | `just in asks for a build when the image is missing` | Image is shared |
 | `just in stop removes only the profile's container` | Others keep running |
 | `just in names the profiles that exist and the commands it knows` | Help for a wrong name |
+| `just in asks for a build when the container does not become ready` | Names the profile's stop command |
 
 ## test/bats/smoke/devel-test/just_recipes.bats
 
 | Test | Description |
 |------|-------------|
 | `just run starts the container first when it is not running` | Arguments are passed on |
-| `just run starts the CLI even if the container does not become ready` | It waits at most 5 seconds |
+| `just run asks for a build when the container does not become ready` | The image is older; the CLI starts after 5 seconds |
 | `just run asks for a build when the image is missing` | Docker's own errors stay |
 | `just run asks for a build in a checkout that was never set up` | No `.env.generated` |
 | `just run enters the running container when its image is gone` | No build needed |

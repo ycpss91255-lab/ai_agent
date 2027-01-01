@@ -277,3 +277,11 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   assert_failure
   assert_output --partial "claude|codex|agy|shell|stop"
 }
+
+@test "just in asks for a build when the container does not become ready" {
+  profile
+  printf '#!/bin/bash\n[[ "$*" != *ai_agent-ready* ]] || exit 124\n' >"${repo}/script/local/run/compose.sh"
+  run --separate-stderr in_profile abc claude
+  assert_success
+  [[ "${stderr}" == *"just docker build"*"just in abc stop"* ]]
+}
