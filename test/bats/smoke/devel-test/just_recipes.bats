@@ -34,7 +34,7 @@ STUB
   mkdir -p "${dir}/script/hooks/pre"
   printf '#!/bin/bash\n' >"${dir}/script/hooks/pre/run.sh"
   chmod +x "${dir}/script/hooks/pre/run.sh"
-  touch "${dir}/setup.toml"
+  touch "${dir}/setup.toml" "${dir}/compose.yaml"
   touch -d 2099-01-01 "${dir}/.env.generated"
   chmod +x "${dir}"/script/*.sh
   echo "${dir}"
@@ -132,6 +132,13 @@ STUB
 
 @test "just run applies edited settings before it starts the container" {
   DRIFT=1 run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(head -n 2 "${CALLS}")" "[setup][apply]
+[down]"
+}
+
+@test "just run writes compose.yaml again when it is missing" {
+  rm "${repo}/compose.yaml"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_equal "$(head -n 2 "${CALLS}")" "[setup][apply]
 [down]"
 }

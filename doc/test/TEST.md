@@ -1,6 +1,6 @@
 # TEST.md
 
-**136 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**138 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -89,6 +89,7 @@
 | Test | Description |
 |------|-------------|
 | `everything but the logins is linked to the host` | Writes reach the host |
+| `settings, memory and history the host does not have yet are created there` | New host |
 | `only the mounted CLIs are linked` | Per-CLI choice |
 | `linking again adds new entries, drops stale ones and keeps the container's files` | Nothing is overwritten |
 | `a directory shared with the host is left alone` | Only the chosen CLIs |
@@ -187,6 +188,7 @@
 | `just run passes the host's ssh-agent on` | Same name and path |
 | `just run refuses to start without the chosen workspace` | No empty directory |
 | `just run applies edited settings before it starts the container` | Like a profile |
+| `just run writes compose.yaml again when it is missing` | Only `.env.generated` is left |
 | `just run returns the CLI's exit code and keeps stdout clean` | Usable in scripts |
 | `two just run at the same time start the container once` | No race |
 | `just setup slug gives each checkout its own image and project name` | Two checkouts |
