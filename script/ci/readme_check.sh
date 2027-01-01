@@ -100,6 +100,9 @@ output="$(just run shell -c 'echo lost >&2; exit 3' 2>&1 </dev/null)" || status=
 for cli in claude codex agy; do
   if [[ "$(just run "${cli}" --no-such-flag 2>&1 </dev/null)" == *recipe* ]]; then fail "just run ${cli} adds its own error message"; fi
 done
+sandbox='codex sandbox -c "sandbox_mode=\"workspace-write\"" --'
+[[ "$(just run shell -c "${sandbox} sh -c 'echo ok >sandboxed && cat sandboxed'" 2>/dev/null </dev/null)" == ok ]] || fail "the Codex sandbox does not start"
+just run shell -c "! ${sandbox} touch \"\${HOME}/outside\" && ! ${sandbox} curl -sS -m 5 -o /dev/null https://github.com && curl -sS -m 30 -o /dev/null https://github.com" </dev/null || fail "the Codex sandbox does not limit writes and the network"
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
 
 mkdir -p "${HOME}/.config/gh"

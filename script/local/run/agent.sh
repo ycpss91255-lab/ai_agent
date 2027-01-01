@@ -18,12 +18,15 @@ running() {
     --filter "label=com.docker.compose.service=devel")" ]]
 }
 require_workspace() {
-  local mount dir
-  [[ -n "${AI_AGENT_PROFILE:-}" ]] || return 0
-  mount="$(./script/setup.sh show volumes --base-path "./${state}" | sed -n 's/^mount_1 = //p' || true)"
+  local mount dir base=() hint='just setup workspace DIR'
+  if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
+    base=(--base-path "./${state}")
+    hint="just setup profile ${AI_AGENT_PROFILE} DIR"
+  fi
+  mount="$(./script/setup.sh show volumes "${base[@]}" | sed -n 's/^mount_1 = //p' || true)"
   dir="${mount%%:*}"
   if [[ -n "${dir}" && "${dir}" != *WS_PATH* && ! ( "${dir}" == /* && -d "${dir}" ) ]]; then
-    echo "just in: the workspace ${dir} is not an existing absolute path; choose one with 'just setup profile ${AI_AGENT_PROFILE} DIR'" >&2
+    echo "just run: the workspace ${dir} is not an existing absolute path; choose one with '${hint}'" >&2
     exit 1
   fi
 }
@@ -33,7 +36,7 @@ outdated() {
 }
 update_settings() {
   if [[ -z "${AI_AGENT_PROFILE:-}" ]]; then
-    [[ -f .env.generated ]] || ./script/setup.sh apply >&2
+    if [[ ! -f .env.generated || ! -f compose.yaml ]] || ! ./script/setup.sh check-drift >&2; then ./script/setup.sh apply >&2; fi
   elif outdated; then
     ./script/setup.sh apply --local-conf "${state}/setup.local.toml" -o "${state}" >&2
   fi
@@ -47,13 +50,10 @@ require_image() {
   fi
 }
 start() {
-  if [[ -z "${AI_AGENT_PROFILE:-}" ]]; then
-    ./script/run.sh -d >&2
-    return
-  fi
   ./script/hooks/pre/run.sh
-  ./script/local/run/profile_compose.sh down >&2
-  ./script/local/run/profile_compose.sh up -d devel >&2
+  ./script/local/run/host_mounts.sh
+  ./script/local/run/compose.sh down >&2
+  ./script/local/run/compose.sh up -d devel >&2
 }
 {
   flock 9
@@ -64,9 +64,13 @@ start() {
     start 9<&-
   fi
 } 9<"${lock}"
-tty=()
-if [[ ! -t 0 || ! -t 1 ]]; then tty=(-T); fi
-if [[ -n "${AI_AGENT_PROFILE:-}" ]]; then
-  exec ./script/local/run/profile_compose.sh exec "${tty[@]}" devel "$@"
+options=()
+if [[ ! -t 0 || ! -t 1 ]]; then
+  options=(-T)
+else
+  for variable in TERM COLORTERM; do
+    [[ -z "${!variable:-}" ]] || options+=(-e "${variable}")
+  done
 fi
-exec ./script/exec.sh "${tty[@]}" -- "$@"
+if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then options+=(-e SSH_AUTH_SOCK); fi
+exec ./script/local/run/compose.sh exec "${options[@]}" devel "$@"

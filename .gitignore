@@ -10,6 +10,7 @@ CLAUDE.md
 # managed by template (do not remove)
 .env.bak
 compose.yaml
+compose.host.yaml
 setup.conf.bak
 coverage/
 .Dockerfile.generated

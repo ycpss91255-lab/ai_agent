@@ -44,6 +44,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
 - `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
+- The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).
@@ -56,6 +57,9 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 - Error messages from commands in the container were lost without a terminal (#96). `just` no longer keeps logs of `build` and `stop` in `log/` until base fixes this.
 - Codex in the container replaced the state of the host's Codex daemon. It no longer starts the daemon by itself, and no longer offers an update that the next container would lose (#99).
+- The container uses the host's terminal type and colours (#116).
+- The Codex sandbox could not start on hosts whose AppArmor limits user namespaces (#119).
+- `just run` stops when the chosen workspace does not exist, instead of creating an empty directory (#117).
 - The inner `dockerd` could not start, because the unprivileged user cannot write its log to `/var/log`.
 - The inner Docker did not come back after the container restarted, because of stale pid files (#80).
 - The release archives hold everything needed to build. CI unpacks and builds both before a release (#81).

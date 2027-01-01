@@ -1,0 +1,60 @@
+#!/usr/bin/env bats
+
+setup() {
+  load "${BATS_TEST_DIRNAME}/test_helper"
+  repo="${BATS_TEST_TMPDIR}/repo"
+  export HOME="${BATS_TEST_TMPDIR}/host"
+  mkdir -p "${repo}/script" "${HOME}"
+  cp -r /lint/local "${repo}/script/local"
+  echo "USER_NAME=me" >"${repo}/.env.generated"
+  unset SSH_AUTH_SOCK
+}
+
+mounts() {
+  run bash "${repo}/script/local/run/host_mounts.sh"
+  assert_success
+  python3 - "${repo}/${1:-compose.host.yaml}" <<'PY'
+import json, sys
+for volume in json.load(open(sys.argv[1]))["services"]["devel"]["volumes"]:
+    assert volume["type"] == "bind"
+    assert volume["bind"] == {"create_host_path": False}
+    print(volume["source"], volume["target"])
+PY
+}
+
+agent() { python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$1"; }
+
+@test "nothing is mounted for what the host does not have" {
+  SSH_AUTH_SOCK="${BATS_TEST_TMPDIR}/gone" run mounts
+  assert_success
+  assert_output ""
+  assert [ ! -e "${HOME}/.config" ]
+}
+
+@test "the host's ssh-agent is mounted at the same path" {
+  agent "${BATS_TEST_TMPDIR}/a \$x.sock"
+  SSH_AUTH_SOCK="${BATS_TEST_TMPDIR}/a \$x.sock" run mounts
+  assert_success
+  assert_output "${BATS_TEST_TMPDIR}/a \$\$x.sock ${BATS_TEST_TMPDIR}/a \$\$x.sock"
+}
+
+@test "the host's ccstatusline settings are mounted unless the memory is separate" {
+  mkdir -p "${HOME}/.config/ccstatusline"
+  run mounts
+  assert_success
+  assert_output "${HOME}/.config/ccstatusline /home/me/.config/ccstatusline"
+  printf '[[volumes]]\nsource = "./data/memory/host-claude"\n' >"${repo}/setup.local.toml"
+  run mounts
+  assert_success
+  assert_output ""
+}
+
+@test "a profile gets its own list of mounts" {
+  mkdir -p "${repo}/data/profile/abc" "${HOME}/.config/ccstatusline"
+  echo "USER_NAME=me" >"${repo}/data/profile/abc/.env.generated"
+  printf '[[volumes]]\nsource = "./data/profile/abc/memory/host-claude"\n' >"${repo}/data/profile/abc/setup.local.toml"
+  AI_AGENT_PROFILE=abc run mounts data/profile/abc/compose.host.yaml
+  assert_success
+  assert_output ""
+  assert [ ! -e "${repo}/compose.host.yaml" ]
+}

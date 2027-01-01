@@ -6,6 +6,7 @@ setup() {
   mkdir -p "${BATS_TEST_TMPDIR}/bin"
   export CALLS="${BATS_TEST_TMPDIR}/calls"
   export RUNNING=""
+  unset SSH_AUTH_SOCK
   cat >"${BATS_TEST_TMPDIR}/bin/docker" <<'STUB'
 #!/bin/bash
 [[ "$*" == *"project=me-ai_agent"* && "$*" == *"service=devel"* ]] && echo "${RUNNING}"
@@ -20,10 +21,21 @@ checkout() {
   mkdir -p "${dir}/script"
   cp -r /lint/local "${dir}/script/local"
   echo "PROJECT_NAME=me-ai_agent" >"${dir}/.env.generated"
-  for name in run exec setup; do
-    printf '#!/bin/bash\necho %s\nprintf "[%%s]" %s "$@" >>"${CALLS}"; echo >>"${CALLS}"\n' "${name}-output" "${name}" >"${dir}/script/${name}.sh"
-  done
-  echo 'exit "${EXEC_STATUS:-0}"' >>"${dir}/script/exec.sh"
+  cat >"${dir}/script/setup.sh" <<'STUB'
+#!/bin/bash
+case "$1" in
+  show) echo "mount_1 = ${WORKSPACE:-\${WS_PATH\}}:/home/\${USER_NAME}/work"; exit 0 ;;
+  check-drift) exit "${DRIFT:-0}" ;;
+esac
+echo setup-output
+printf "[%s]" setup "$@" >>"${CALLS}"; echo >>"${CALLS}"
+STUB
+  printf '#!/bin/bash\necho "$1-output"\nprintf "[%%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"\n[[ "$1" != exec ]] || exit "${EXEC_STATUS:-0}"\n' >"${dir}/script/local/run/compose.sh"
+  mkdir -p "${dir}/script/hooks/pre"
+  printf '#!/bin/bash\n' >"${dir}/script/hooks/pre/run.sh"
+  chmod +x "${dir}/script/hooks/pre/run.sh"
+  touch "${dir}/setup.toml" "${dir}/compose.yaml"
+  touch -d 2099-01-01 "${dir}/.env.generated"
   chmod +x "${dir}"/script/*.sh
   echo "${dir}"
 }
@@ -31,8 +43,9 @@ checkout() {
 @test "just run starts the container first when it is not running" {
   run bash "${repo}/script/local/run/agent.sh" claude -p "a b" </dev/null
   assert_success
-  assert_equal "$(cat "${CALLS}")" "[run][-d]
-[exec][-T][--][claude][-p][a b]"
+  assert_equal "$(cat "${CALLS}")" "[down]
+[up][-d][devel]
+[exec][-T][devel][claude][-p][a b]"
 }
 
 @test "just run asks for a build when the image is missing" {
@@ -49,7 +62,7 @@ STUB
   assert [ ! -e "${CALLS}" ]
   INSPECT_ERROR="failed to connect to the docker API" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   refute_output --partial "just docker build"
-  assert_equal "$(head -n 1 "${CALLS}")" "[run][-d]"
+  assert_equal "$(head -n 1 "${CALLS}")" "[down]"
 }
 
 @test "just run asks for a build in a checkout that was never set up" {
@@ -69,13 +82,49 @@ STUB
   printf '#!/bin/bash\n[[ "$1" == image ]] || { echo abc123; exit 0; }\necho "No such image: $3" >&2\nexit 1\n' >"${BATS_TEST_TMPDIR}/bin/docker"
   run bash "${repo}/script/local/run/agent.sh" agy </dev/null
   assert_success
-  assert_equal "$(cat "${CALLS}")" "[exec][-T][--][agy]"
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][agy]"
 }
 
 @test "just run enters the running container" {
   RUNNING=abc123 run bash "${repo}/script/local/run/agent.sh" agy </dev/null
   assert_success
-  assert_equal "$(cat "${CALLS}")" "[exec][-T][--][agy]"
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][agy]"
+}
+
+@test "just run passes the host's terminal type and colours on" {
+  tty_run() { run env "$@" script -qec "bash ${repo}/script/local/run/agent.sh claude" /dev/null </dev/null; }
+  RUNNING=abc123 tty_run TERM=tmux-256color COLORTERM=truecolor
+  RUNNING=abc123 tty_run -u COLORTERM TERM=xterm
+  RUNNING=abc123 run env TERM=xterm COLORTERM=truecolor bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(cat "${CALLS}")" "[exec][-e][TERM][-e][COLORTERM][devel][claude]
+[exec][-e][TERM][devel][claude]
+[exec][-T][devel][claude]"
+}
+
+@test "just run passes the host's ssh-agent on" {
+  RUNNING=abc123 SSH_AUTH_SOCK=/run/agent.sock run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(cat "${CALLS}")" "[exec][-T][-e][SSH_AUTH_SOCK][devel][claude]"
+}
+
+@test "just run refuses to start without the chosen workspace" {
+  WORKSPACE="${BATS_TEST_TMPDIR}/gone" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_failure
+  assert_output --partial "${BATS_TEST_TMPDIR}/gone"
+  assert_output --partial "just setup workspace"
+  assert [ ! -e "${CALLS}" ]
+}
+
+@test "just run applies edited settings before it starts the container" {
+  DRIFT=1 run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(head -n 2 "${CALLS}")" "[setup][apply]
+[down]"
+}
+
+@test "just run writes compose.yaml again when it is missing" {
+  rm "${repo}/compose.yaml"
+  run bash "${repo}/script/local/run/agent.sh" claude </dev/null
+  assert_equal "$(head -n 2 "${CALLS}")" "[setup][apply]
+[down]"
 }
 
 @test "just run returns the CLI's exit code and keeps stdout clean" {
@@ -90,7 +139,7 @@ STUB
 cat "${CALLS}.up" 2>/dev/null
 exit 0
 STUB
-  printf '#!/bin/bash\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/run.sh"
+  printf '#!/bin/bash\n[[ "$1" != exec ]] || { echo "[exec]" >>"${CALLS}"; exit; }\n[[ "$1" == up ]] || exit 0\necho run >>"${CALLS}"; sleep 1; echo abc123 >"${CALLS}.up"\n' >"${repo}/script/local/run/compose.sh"
   bash "${repo}/script/local/run/agent.sh" claude </dev/null >/dev/null 2>&1 &
   bash "${repo}/script/local/run/agent.sh" codex </dev/null >/dev/null 2>&1
   wait

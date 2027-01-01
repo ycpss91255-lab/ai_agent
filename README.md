@@ -120,12 +120,16 @@ These are the commands you need:
 | --- | --- | --- |
 | `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.config/gh` | Same path under the home directory | Read-write; created if missing |
 | The workspace | The same absolute path, and `~/work` | Read-write |
+| `~/.config/ccstatusline` | Same path under the home directory | Read-write; only if it exists |
+| The ssh-agent in `SSH_AUTH_SOCK` | Same path | Only if it is running |
 | `~/.claude.json`, `~/.gitconfig` | Same path | Copied when the container is created |
 
 - The agents look up memory, trust and history by absolute path, so the workspace keeps its host path. A CLI started in `~/work` moves there; under rootless Docker, shells do too.
 - A token refreshed in the container is refreshed for the host.
 - Changes to `~/.claude.json` and `~/.gitconfig` in the container do not reach the host.
-- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host. SSH keys are not shared, so use `https://` remotes; settings in `~/.gitconfig` that need SSH, such as SSH commit signing, fail.
+- `gh`, and Git over HTTPS, use the host's GitHub login, so the agents can push and open pull requests with your permissions. If `gh` keeps its token in the system keyring, run `gh auth login --insecure-storage` on the host.
+- SSH uses the host's ssh-agent, so the agents can use every key in it. Key files are not shared, and the container has its own `~/.ssh/known_hosts`. To keep the ssh-agent out, start the container with `SSH_AUTH_SOCK= just run shell`. If the host's ssh-agent was restarted or `SSH_AUTH_SOCK` changed, for example after you logged in to the host again over SSH, run `just docker stop` first.
+- The first SSH connection to a server asks to accept its key, so it fails without a terminal; make it once in `just run shell`. Git cannot sign if `user.signingkey` is the path of a key file; use `key::<public key>` instead.
 - Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
 
 ## Separate memory and logins
@@ -138,7 +142,7 @@ just docker stop
 ```
 
 - The agents then use `data/memory/` in the checkout, which Git ignores. Log in again from the container.
-- Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. This is not a sandbox: the agents can still use every file in the workspace.
+- Nothing of the host's memory, settings or logins is copied, including GitHub's. Run `gh auth login` in `just run shell` if the agents need it. The status line uses its defaults. The ssh-agent is still passed on. This is not a sandbox: the agents can still use every file in the workspace.
 - `just setup memory shared`, then `just docker stop`, goes back. Neither command deletes any files.
 
 ## Several workspaces
