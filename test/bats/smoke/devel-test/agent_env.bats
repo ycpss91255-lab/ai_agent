@@ -55,6 +55,7 @@ setup() { load "${BATS_TEST_DIRNAME}/test_helper"; }
 @test "bwrap is available"            { run which bwrap;     assert_success; assert_output "/usr/bin/bwrap"; }
 @test "ssh is available"              { run which ssh;       assert_success; }
 @test "rsync is available"            { run which rsync;     assert_success; }
+@test "ip is available"               { run which ip;        assert_success; }
 @test "docker is available"           { run which docker;    assert_success; }
 @test "gpg is available"              { run which gpg;       assert_success; }
 
