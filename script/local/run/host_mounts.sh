@@ -290,7 +290,7 @@ follow() {
 emit() {
   for target in "${targets[@]}"; do volumes+=("${mounts["${target}"]}"); done
   IFS=,
-  printf '{"services":{"devel":{"volumes": %s[%s],"environment":{%s}%s}}}\n' \
+  printf '{"services":{"devel":{"command":["sleep","infinity"],"volumes": %s[%s],"environment":{%s}%s}}}\n' \
     "${override}" "${volumes[*]:-}" "${environment[*]:-}" "${service}"
 }
 

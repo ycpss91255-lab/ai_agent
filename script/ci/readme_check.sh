@@ -114,7 +114,15 @@ done
 sandbox='codex sandbox -c "sandbox_mode=\"workspace-write\"" --'
 [[ "$(just run shell -c "${sandbox} sh -c 'echo ok >sandboxed && cat sandboxed'" 2>/dev/null </dev/null)" == ok ]] || fail "the Codex sandbox does not start"
 just run shell -c "! ${sandbox} touch \"\${HOME}/outside\" && ! ${sandbox} curl -sS -m 5 -o /dev/null https://github.com && curl -sS -m 30 -o /dev/null https://github.com" </dev/null || fail "the Codex sandbox does not limit writes and the network"
+load_hello() {
+  just run shell -c 'timeout 30 sh -c "until docker info >/dev/null 2>&1; do sleep 0.2; done" && docker load' <"${HOME}/hello.tar"
+}
+if docker image inspect hello-world >/dev/null 2>&1; then
+  docker save -o "${HOME}/hello.tar" hello-world
+  load_hello
+fi
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
+if [[ ! -s "${HOME}/hello.tar" ]]; then just run shell -c 'docker save hello-world' >"${HOME}/hello.tar"; fi
 
 mkdir -p "${HOME}/.config/gh"
 printf 'github.com:\n    oauth_token: token-of-host\n    user: nobody\n    git_protocol: https\n' >"${HOME}/.config/gh/hosts.yml"
@@ -135,6 +143,10 @@ just docker exec as-host-user sh -c 'grep -q fromHost "${HOME}/.claude.json" && 
 [[ "$(github_login)" == $'token-of-host\nfromHost\npassword=token-of-host' ]] || fail "gh and git do not use the host's GitHub login"
 [[ -e data/memory/claude/own && ! -e "${HOME}/.claude/own" ]] || fail "the separate memory was not kept in the checkout"
 cp script/ci/fake_model.mjs "${HOME}/projects/"
+project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
+docker wait "${project}-devel-1" >"${HOME}/exit-code" &
+watcher=$!
+just run shell -s -- fake_model.mjs <script/ci/three_clis.sh || fail "concurrent CLIs did not commit in their own worktrees"
 echo "be brief" | tee "${HOME}/.codex/AGENTS.md" >"${HOME}/.claude/CLAUDE.md"
 provider='model_providers.fake={name="fake",base_url="http://127.0.0.1:8123/v1",wire_api="responses"}'
 talk() {
@@ -151,6 +163,8 @@ talk 'ask_codex hi && ask_claude hi' || fail "the CLIs cannot talk to the test m
 codex_host="$(newest .codex/sessions)"
 claude_host="$(newest .claude/projects)"
 just docker stop
+wait "${watcher}"
+grep -Exq '0|143' "${HOME}/exit-code" || fail "the container did not exit on SIGTERM"
 just setup memory login
 talk "ask_codex hi && ask_claude hi" || fail "the CLIs cannot start a conversation with a separate login"
 codex_own="$(newest .codex/sessions)"
@@ -193,7 +207,8 @@ inventory() {
 }
 just setup home
 inventory >"/tmp/inventory.$$"
-just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
+load_hello
+just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm --pull=never hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
 for line in "${HOME}/projects" fromHost token-of-host password=token-of-host 'hostname from-host' extra own-login; do
   grep -Fxq -- "${line}" "/tmp/home.$$" || fail "with the home mounted, there is no: ${line}"
 done
@@ -252,6 +267,7 @@ for before in none codex; do
 done
 cp "/tmp/conf.$$" setup.local.toml
 ./script/setup.sh apply
+load_hello
 [[ "$(just run shell -c 'docker run --rm hello-world; mountpoint "${HOME}"' 2>/dev/null </dev/null)" == *'Hello from Docker'*'is not a mountpoint'* ]] || fail "just setup mode container does not restore the original mode"
 just docker stop
 rm "/tmp/firewall.$$" "/tmp/mode.$$" "/tmp/conf.$$" "/tmp/own.$$"

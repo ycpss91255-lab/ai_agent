@@ -49,7 +49,7 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just docker build` | base | `readme`、`release-archive` | |
 | `just docker build test` | base | `docker-build` | build worker 直接建置同一個 target |
 | `just docker setup apply` | base | `release-archive` | |
-| `just run shell` | ai_agent | `readme` | 容器停止時先啟動；在 shell 中切換到專案目錄並啟動 CLI |
+| `just run shell` | ai_agent | `readme` | 容器停止時先啟動；在 shell 中切換到專案目錄並啟動 CLI。以本機假模型檢查三個 Claude Code、三個 Codex 分別在不同 worktree 提交 |
 | `just setup profile abc ~/projects/abc_ws` | ai_agent | `readme` | 檢查使用自己的工作區與主機的登入 |
 | `just setup profile work ~/projects/work_ws separate` | ai_agent | `readme` | 檢查不使用主機的登入 |
 | `just in abc claude` | ai_agent | `readme` | 加上 `--version` |

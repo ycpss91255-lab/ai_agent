@@ -165,3 +165,37 @@ ${HOME}/.cache
 ${HOME}/a b
 ${HOME}/own"
 }
+
+@test "rootless ownership and seeding exclude other starts but the CLI holds no lock" {
+  rootless
+  export HOME="${BATS_TEST_TMPDIR}/home" HOST_GITCONFIG="${BATS_TEST_TMPDIR}/gitconfig"
+  mkdir "${HOME}"
+  echo '[user] name = fixture' >"${HOST_GITCONFIG}"
+  stub sudo '
+    if [ "$1" = find ]; then
+      if flock -n /run true; then
+        tmp=$(mktemp "${HOME}/.gitconfig.XXXXXXXX")
+        rm "$tmp"
+        exec find "$tmp"
+      fi
+      touch "${HOME}/found"
+      exit 0
+    fi
+    while [ "$1" != -- ]; do shift; done
+    shift
+    exec "$@"'
+  stub install '
+    if flock -n /run true; then exit 42; fi
+    touch "${HOME}/seeded"
+    exec /usr/bin/install "$@"'
+  run as-host-user sh -c '
+    flock -n /run true || exit 1
+    for fd in /proc/self/fd/*; do
+      [ ! "$fd" -ef /run ] || exit 2
+    done
+    git config --global user.name'
+  assert_success
+  assert_output fixture
+  assert [ -f "${HOME}/found" ]
+  assert [ -f "${HOME}/seeded" ]
+}

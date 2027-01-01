@@ -1,6 +1,6 @@
 # TEST.md
 
-**224 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**226 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -23,7 +23,7 @@
 | `node is available` | Node.js runtime |
 | `npm is available` | npm package manager |
 
-### Dev tools (12)
+### Dev tools (15)
 
 | Test | Description |
 |------|-------------|
@@ -106,6 +106,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `the entrypoint runs its command through as-host-user` | Entrypoint workload |
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
 | `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
+| `rootless ownership and seeding exclude other starts but the CLI holds no lock` | A competing start cannot remove a temporary file during the ownership scan or snapshot copy. The CLI can take the lock and inherits no descriptor. |
 
 ## test/bats/smoke/devel-test/host_login.bats
 
@@ -196,6 +197,7 @@ Runs in both `devel-test` and `runtime-test`.
 | `the host's claude.json is copied in under rootless Docker` | First start |
 | `nothing in a mounted home is copied, chowned or taken for the workspace` | Rootful and rootless |
 | `a command in ~/work still moves when the workspace is the home` | Agents find the host's memory |
+| `a late first start cannot overwrite another CLI's settings` | Concurrent creation of Claude and Git settings |
 
 ## test/bats/smoke/devel-test/host_mounts.bats
 
@@ -347,3 +349,46 @@ Runs in the `readme` CI job. It checks that the four READMEs have the same comma
 ## script/ci/release_notes_check.sh
 
 Runs in the `readme` CI job. It checks that the release notes hold only the section of the released version, that a version without a section is refused, and that the changelog's links exist.
+
+## Concurrent CLIs
+
+Keep the main repository and its linked worktrees under the mounted workspace so Git can follow both directions of the links. Use a separate branch per agent. The worktrees share Git objects, refs and repository configuration. `just setup memory separate` separates the checkout from the host. It still gives all three processes the same home.
+
+The `readme` job runs [three_clis.sh](../../script/ci/three_clis.sh) in a disposable test home. [fake_model.mjs](../../script/ci/fake_model.mjs) serves Claude's `/v1/messages` and Codex's `/v1/responses` on loopback. Each tool call writes a different value to the same relative path, stages it and commits. A pre-commit hook waits for all three branches of the group before releasing any of them. CI checks the CLI results, each branch's diff and file contents, and clean worktrees. The fixture grants Bash and unrestricted Codex command execution for its temporary repositories. Run it only in a disposable test environment.
+
+### Monitoring from another machine
+
+- For interactive panes, enable [herdr](../../README.md#herdr) and start the CLI directly via `just run`. Query `herdr agent list`, then `herdr agent get` or `herdr agent wait` by pane. A CLI launched inside `just run shell` is invisible to herdr. Treat `blocked` as a request for attention and `unknown` as inconclusive. An idle pane alone does not prove that a commit succeeded.
+- For SSH jobs, use one connection per worktree, for example `just run shell -c 'cd tree-a && exec claude -p --output-format json "task"'`. Capture stdout and stderr separately. Wait for the remote exit status and check the JSON result for `is_error: false`. With `codex exec --json`, read JSON lines through `turn.completed` and check the exit status. Check the resulting commit in both cases. A disconnected client may leave a process running.
+- `agy login --status` checks authentication only. With no account, `agy -p` can wait for browser authorization. Bound the wait inside the container.
+
+### Lab procedure and limits
+
+Run the short check in a scratch checkout with an empty home and a disposable workspace. Copy `script/ci/fake_model.mjs` into that workspace and run `just run shell -s -- fake_model.mjs <script/ci/three_clis.sh`. The model polls unfinished Codex commands via `write_stdin`. A final model reply can otherwise precede completion of a long command.
+
+For the manual run, repeat with shared and separate memory. Use a fresh set of worktrees per group. In the mixed group, run `agy -p` in the third worktree with a 30-second timeout. For sustained overlap, have each pre-commit hook append a timestamp once a second for 182 seconds. Sample `ps -eo pid,ppid,comm,rss,pcpu,stat` every two seconds. For the interruption check, kill one Claude process after both Claude processes and Codex enter the hooks. Verify the other two commits. In a fresh run stop the container during the hooks, check the container exit status with `docker wait` and verify removal.
+
+This workload tests concurrent tool execution and waiting. It does not measure model inference or establish a capacity limit. Fake credentials cannot verify OAuth refresh or provider account limits. The lab had no herdr session. Rootless ran inside a test container without systemd resource limits. The rootful simulation reproduces file ownership with a user namespace still in effect.
+
+### Observations for #138
+
+With Claude Code 2.1.355, Codex 0.179.0 and agy 1.6.2, the counts below are successful CLI runs with verified commits. Each row used one container at a time. The stop column reports the container exit code after the fix.
+
+| Docker | Memory | Three Claude | Three Codex | One of each | Survivors after SIGKILL | Stop |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rootful (simulated) | shared | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+| Rootful (simulated) | separate | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+| Rootless (nested) | shared | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+| Rootless (nested) | separate | 3/3 | 3/3 | 2/3 | 2/2 | 143, removed |
+
+- All three processes overlapped in the mixed group. Claude and Codex committed. `agy` requested Google authorization and timed out (124). Its help offered no model endpoint override. No agy tool calls or commits were verified.
+- The fake Codex API key remained configured. Its file and both CLIs' settings retained their checksums. Claude reported a login with the supplied fake API key. JSON, TOML and session JSONL parsed, and Codex SQLite integrity checks passed. These checks cannot detect every lost update. On a fresh home concurrent Codex starts logged a system skills installation error (`Directory not empty`) even though all three tasks succeeded. Verify required skills before dispatch.
+- The killed Claude exited with 137. Its already running Git child still completed the commit in every run. Check the branch before retrying. Originally the background shell ignored SIGTERM and Docker sent SIGKILL after ten seconds. With the new background command the container exited on SIGTERM (143). The attached job still exited with 137, so finish work before stopping.
+- Inside the container, a separate clone of base at `0ead654` passed `script/test/check_test_md_drift.sh` and 19 tests in `just_version_spec.bats` and `adr_numbering_spec.bats` using the inner Docker.
+
+Two groups ran the long hook. Each yielded 92 samples with all three CLI processes alive. Other groups used short hooks. RSS sums can count shared pages twice. CPU sums are the three processes' lifetime averages from `ps` (100% = one core). The process count includes all container processes, including the sampler and concurrent checks.
+
+| Group | Combined RSS (MiB) | Highest sampled CPU | Last sampled CPU | Container processes |
+| --- | --- | --- | --- | --- |
+| Three Claude, simulated rootful, shared | 441–452 | 86.9% | 1.2% | 18–31 |
+| Three Codex, nested rootless, separate | 454–474 | 100.9% | 0.6% | 15–27 |

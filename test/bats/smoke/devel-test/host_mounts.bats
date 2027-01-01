@@ -125,7 +125,7 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   assert_success
   assert_output --partial "${HOME}/file/cc-socks"
   run jq -c .services.devel "${repo}/compose.host.yaml"
-  assert_output '{"volumes":[],"environment":{}}'
+  assert_output '{"command":["sleep","infinity"],"volumes":[],"environment":{}}'
 }
 
 @test "a socket directory of somebody else is not mounted" {
@@ -136,7 +136,7 @@ ${HOME}/.claude/sessions /home/me/.claude/sessions"
   assert_success
   assert_output --partial "${HOME}/run/cc-socks"
   run jq -c .services.devel "${repo}/compose.host.yaml"
-  assert_output '{"volumes":[],"environment":{}}'
+  assert_output '{"command":["sleep","infinity"],"volumes":[],"environment":{}}'
 }
 
 @test "herdr is not mounted when its socket is directly in a directory others use" {

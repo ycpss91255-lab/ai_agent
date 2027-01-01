@@ -240,3 +240,23 @@ STUB
   assert_success
   assert_output "${WS_PATH}/project"
 }
+
+@test "a late first start cannot overwrite another CLI's settings" {
+  export HOST_GITCONFIG="${BATS_TEST_TMPDIR}/gitconfig"
+  echo '[user] name = host' >"${HOST_GITCONFIG}"
+  echo '{"from":"host"}' >"${HOST_CLAUDE_JSON}"
+  mkdir "${BATS_TEST_TMPDIR}/bin"
+  cat >"${BATS_TEST_TMPDIR}/bin/install" <<'STUB'
+#!/bin/bash
+case "$3" in
+  "${HOST_CLAUDE_JSON}") echo '{"from":"cli"}' >"${HOME}/.claude.json" ;;
+  "${HOST_GITCONFIG}") echo '[user] name = cli' >"${HOME}/.gitconfig" ;;
+esac
+exec /usr/bin/install "$@"
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}/bin/install"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run as-host-user true
+  assert_success
+  assert_equal "$(cat "${HOME}/.claude.json")" '{"from":"cli"}'
+  assert_equal "$(git config --global user.name)" cli
+}

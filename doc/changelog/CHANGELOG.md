@@ -5,23 +5,14 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
-
-- `just setup docker-data DIR` and `just in NAME docker-data DIR` keep inner Docker images, build cache and volumes across container recreation. Each instance locks its own directory and checks overlay2 before use. Stop it before using `clean DIR` to delete its data (#137).
-- Keep host files in one private directory with `source script/local/one-directory.sh ..`. Inspect settings and bind mounts with `just check ..` and compare files around a command with `--watch`. The Docker daemon manages its own storage (#136).
-
-### Fixed
-
-- With separate memory, the pre-run hook works with a read-only home by default. It creates agent and GitHub CLI directories as mount points only when the checkout or profile mounts the whole home (#135).
-
 ## [v3.0.0]
 
 One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's memory, settings and logins. The repository now builds on [base](https://github.com/ycpss91255-lab/base) v0.43.0-rc9.
 
 ### Breaking changes
 
-- **Not a sandbox any more.** The host's `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` and `~/.config/gh` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
-- **The agents no longer use a data directory.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds copies of `~/.claude.json` and `~/.gitconfig`, and `memory/` after `just setup memory separate`.
+- **The default container has broad host access.** The host's `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` and `~/.config/gh` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
+- **The default storage location changed.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds copies of `~/.claude.json` and `~/.gitconfig`, and `memory/` after `just setup memory separate`.
 - **Gemini CLI is replaced by Antigravity CLI (`agy`)** (#71).
 - **Commands run through `just`.** `build.sh`, `run.sh`, `exec.sh` and `stop.sh` are no longer in the repository root.
 - **Settings moved** from `.env` to `setup.toml` and `setup.local.toml`. `WS_PATH`, `DATA_DIR` and `*_HOST_DIR` in `.env` are ignored.
@@ -35,11 +26,13 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 ### Upgrade from v2.0.0
 
 1. Stop the old container with `./stop.sh`.
-2. Log in to `claude`, `codex` and `agy` on the host.
+2. For shared memory, log in to `claude`, `codex` and `agy` on the host. For separate accounts, choose `just setup memory login` or `just setup memory separate` in the new checkout before the first run and log in inside the container.
 3. Make a new clone and follow the [Quick start](https://github.com/ycpss91255-lab/ai_agent#quick-start). Use `just setup workspace DIR` for the directory that `WS_PATH` named.
 4. Copy what you still need from the old data directory by hand.
 
-After an update of the checkout, also between release candidates, run `just docker build`, then `just docker stop`. With an older image, `just run` waits 5 seconds when it starts the container, and says so.
+### Upgrade from an earlier v3.0.0 release candidate
+
+Save any inner Docker data you need before removing containers. Enabling `docker-data` does not migrate existing images or volumes. Run `just docker build`, then `just docker stop` and `just in NAME stop` for each active profile. The next launch uses the rebuilt image. Existing settings remain in effect. Use a different Docker data directory for each checkout and Docker daemon.
 
 | v2.0.0 | v3.0.0 |
 | --- | --- |
@@ -51,6 +44,8 @@ After an update of the checkout, also between release candidates, run `just dock
 
 ### Added
 
+- `just setup docker-data DIR` and `just in NAME docker-data DIR` keep inner Docker images, build cache and volumes across container recreation. Each instance locks its own directory and checks overlay2 before use. Stop it before using `clean DIR` to delete its data (#137).
+- Keep host files in one private directory with `source script/local/one-directory.sh ..`. Inspect settings and bind mounts with `just check ..` and compare files around a command with `--watch`. The Docker daemon manages its own storage (#136).
 - `just run claude`, `just run codex` and `just run agy` start a CLI, and `just run shell` a shell (#102). Each starts the container if needed. `just setup slug` gives a checkout its own image and container names (#82).
 - `just setup workspace DIR` chooses the directory to mount (#87). The workspace keeps its host path in the container, so the agents find the same memory and history (#72).
 - `just setup memory separate` keeps the logins, settings and memory of a checkout apart from the host, in `data/memory/`; `shared` is the default (#92).
@@ -60,7 +55,7 @@ After an update of the checkout, also between release candidates, run `just dock
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
 - `just setup herdr on` lets the agents in the container use the host's herdr, and herdr lists them as agents (#122). Off by default: it gives the container control of the host's panes.
 - `just setup sessions on` lets Claude Code sessions in the containers and on the host list and message each other (#124). Off by default.
-- `just setup mode host` uses the container only for its separate logins: the network, Docker, home directory, herdr and sessions are the host's, and the container is not privileged (#123). `no-network` and `no-docker` keep those out, and `just setup mode container` goes back.
+- `just setup mode host` uses the container only for its separate logins: the network, Docker, home directory, herdr and sessions are the host's, and the container is not privileged (#123). `no-network` and `no-docker` keep those out, and `just setup mode container` restores the previous settings. Access to a rootful socket gives host administrator privileges. Single-directory checks reject the external socket and `/tmp` mounts. Host mode leaves inner Docker data unused.
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).
@@ -72,6 +67,8 @@ After an update of the checkout, also between release candidates, run `just dock
 
 ### Fixed
 
+- With separate memory, the pre-run hook leaves the host home untouched unless it needs mount points for the whole home. Explicitly shared Claude sessions still use the host session directory (#135).
+- Concurrent starts copy initial settings atomically and serialize rootless ownership changes. Containers started by `just run` and `just in` now respond to the stop signal. See the [three-worktree tests and authentication limits](../test/TEST.md#concurrent-clis) (#138).
 - Error messages from commands in the container were lost without a terminal (#96). `just` no longer keeps logs of `build` and `stop` in `log/` until base fixes this.
 - Codex in the container replaced the state of the host's Codex daemon. It no longer starts the daemon by itself, and no longer offers an update that the next container would lose (#99).
 - Claude Code sessions in two containers could overwrite each other in the shared session list, because their pids were the same (#124).
