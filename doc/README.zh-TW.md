@@ -23,6 +23,7 @@
 - [分開記憶與登入](#分開記憶與登入)
 - [多個工作區](#多個工作區)
 - [herdr](#herdr)
+- [Session 之間的訊息](#session-之間的訊息)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
 - [更新 CLI](#更新-cli)
@@ -123,6 +124,7 @@ just docker stop
 | 工作區 | 相同的絕對路徑，以及 `~/work` | 可讀寫 |
 | `~/.config/ccstatusline` | 家目錄下的相同路徑 | 可讀寫；存在時才掛入 |
 | `SSH_AUTH_SOCK` 的 ssh-agent | 相同路徑 | 正在執行時才帶入 |
+| Claude Code 的 session 名單與 socket | `~/.claude/sessions` 與 `$XDG_RUNTIME_DIR/cc-socks` | 可讀寫；執行 `just setup sessions on` 後才帶入 socket |
 | herdr 與它的 socket | `/usr/local/bin/herdr`；socket 為相同路徑 | 唯讀；執行 `just setup herdr on` 後才帶入 |
 | `~/.claude.json`、`~/.gitconfig` | 相同路徑 | 建立容器時複製 |
 
@@ -186,6 +188,16 @@ just in work stop
 - herdr 開啟的 pane 是主機上的 shell。要從那裡啟動容器中的 agent，請在 checkout 中使用 `just run`。
 - 容器若在 herdr 之外或從另一個 herdr session 啟動，`just run` 會提示，並在沒有 herdr 的情況下啟動 CLI。請執行 `just docker stop`，再從該 pane 啟動。herdr 更新後也要這樣做。
 - herdr 重新啟動時，它的 Claude Code 與 Codex integration 會在主機上接續對話，而不是在容器中。若不要這樣，請在 herdr 設定檔的 `[session]` 下設定 `resume_agents_on_restore = false`。
+
+## Session 之間的訊息
+
+執行 `just setup sessions on`，再執行 `just docker stop` 後，容器中、此 checkout 的其他容器中與主機上的 Claude Code session 可以互相列出並傳送訊息，記憶分開時也可以。這會套用到此 checkout 的所有 profile。`just setup sessions off` 可以關閉。
+
+> [!WARNING]
+> 開啟後，容器中的 agent 可以傳訊息給你在主機上的 session，並得知它們的名稱與目錄。主機上的 session 可能依訊息行動，使用的是它自己的權限，而且在容器之外。
+
+- 其他 checkout 的容器，也要在那裡開啟後才會加入。
+- 容器使用主機的 `XDG_RUNTIME_DIR`。主機沒有設定時，socket 在 `/tmp/cc-socks`。
 
 ## 設定
 

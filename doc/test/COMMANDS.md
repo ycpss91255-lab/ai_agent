@@ -14,6 +14,8 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup memory login codex` | ai_agent | `docker-build` | 檢查只選擇指定的 CLI |
 | `just setup herdr on` | ai_agent | `readme` | CI 沒有 herdr；檢查 CLI 照常啟動並提示，實機以獨立的 herdr session 手動驗證 |
 | `just setup herdr off` | ai_agent | `readme` | 檢查恢復原本的行為 |
+| `just setup sessions on` | ai_agent | `readme` | 檢查共用 socket 目錄與容器的 pid 起點；訊息以假的 API 手動驗證 |
+| `just setup sessions off` | ai_agent | `docker-build` | |
 | `just run claude` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run codex` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |
 | `just run agy` | ai_agent | `readme` | 加上 `--version`；CI 沒有登入 |

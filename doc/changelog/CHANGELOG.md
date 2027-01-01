@@ -47,6 +47,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 - `gh` and `just` in the image, and the host's GitHub login for `gh` and for Git over HTTPS, so the agents can push and open pull requests (#105).
 - The host's ssh-agent (#125) and ccstatusline settings (#117), if they exist, and `ssh` and `rsync` in the image (#114).
 - `just setup herdr on` lets the agents in the container use the host's herdr, and herdr lists them as agents (#122). Off by default: it gives the container control of the host's panes.
+- `just setup sessions on` lets Claude Code sessions in the containers and on the host list and message each other (#124). Off by default.
 - Rootless Docker support. The agents run as the host user, without root, and the inner Docker can run containers (#69, #70).
 - Rewritten READMEs, from a clean host to a running agent, and to login, separate memory and cleanup. CI runs their commands and checks that the four languages match (#83).
 - `LICENSE` (Apache 2.0) (#41).
@@ -59,6 +60,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 - Error messages from commands in the container were lost without a terminal (#96). `just` no longer keeps logs of `build` and `stop` in `log/` until base fixes this.
 - Codex in the container replaced the state of the host's Codex daemon. It no longer starts the daemon by itself, and no longer offers an update that the next container would lose (#99).
+- Claude Code sessions in two containers could overwrite each other in the shared session list, because their pids were the same (#124).
 - The container uses the host's terminal type and colours (#116).
 - The Codex sandbox could not start on hosts whose AppArmor limits user namespaces (#119).
 - `just run` stops when the chosen workspace does not exist, instead of creating an empty directory (#117).

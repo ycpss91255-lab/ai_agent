@@ -3,6 +3,17 @@
 # ai_agent container bringup. SOURCED by base's orchestrator
 # (/usr/local/lib/base/entrypoint.sh), so: no exec, no base plumbing.
 
+# ── Claude Code names its session list entries after pids: start them apart ──
+_spread_pids() {
+  local proc="${PROC_DIR:-/proc}" max first
+  [[ "${proc}/1/ns/mnt" -ef "${proc}/self/ns/mnt" ]] || return 0
+  max="$(<"${proc}/sys/kernel/pid_max")"
+  first="$(shuf -i "1000-$((max / 8 * 7))" -n 1)"
+  if ! sudo sh -c "echo ${first} >${proc}/sys/kernel/ns_last_pid" 2>/dev/null; then
+    for ((first = RANDOM % 4096 + 256; first > 0; first--)); do : & wait; done
+  fi
+}
+
 # ── DinD: start the internal Docker daemon ──
 _start_dockerd() {
   local host_uid args=""
@@ -33,6 +44,7 @@ _load_encrypted_env() {
   echo "API keys loaded."
 }
 
+_spread_pids
 _start_dockerd
 _load_encrypted_env
 set -- as-host-user "$@"

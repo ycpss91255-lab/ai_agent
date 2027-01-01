@@ -14,7 +14,7 @@ setup() {
   PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
 }
 
-entrypoint() { HOME="${BATS_TEST_TMPDIR}" bash -euo pipefail -c 'before="${BASHPID}"; source /entrypoint.sh true >/dev/null 2>&1; sh -c "echo \$((\$\$ - ${before}))"'; }
+entrypoint() { HOME="${BATS_TEST_TMPDIR}" bash -euo pipefail -c 'before="${BASHPID}"; source /entrypoint.sh true >/dev/null 2>&1; sh -c "echo \$((\$\$ - ${before}))"; :'; }
 
 @test "every container starts its pids at a place of its own" {
   run entrypoint

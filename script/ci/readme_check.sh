@@ -147,6 +147,13 @@ output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr.sock" just run claude --v
 just setup herdr off
 output="$(HERDR_ENV=1 HERDR_SOCKET_PATH="${HOME}/herdr.sock" just run claude --version 2>&1 </dev/null)"
 [[ "${output}" != *herdr* ]] || fail "just setup herdr off does not turn herdr off"
+just docker stop
+mkdir -m 0700 "${HOME}/runtime"
+just setup sessions on
+[[ "$(XDG_RUNTIME_DIR="${HOME}/runtime" just run shell -c 'touch "${XDG_RUNTIME_DIR}/cc-socks/made"; (( $$ > 1000 )) && echo "${XDG_RUNTIME_DIR}"' 2>/dev/null </dev/null)" == "${HOME}/runtime" ]] || fail "just setup sessions does not share the host's runtime directory, or the pids start at 1"
+[[ "$(stat -c %u "${HOME}/runtime/cc-socks/made")" == "$(id -u)" ]] || fail "the container writes sockets as another user"
+just setup sessions off
+just docker stop
 just run shell -c true
 [[ "$(just in abc shell -c '[ -e "${HOME}/.codex/host-mark" ] && pwd' 2>/dev/null)" == "${HOME}/projects/abc_ws" ]] || fail "a shared profile does not use its workspace and the host's files"
 just in abc stop
