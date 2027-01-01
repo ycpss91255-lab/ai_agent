@@ -16,7 +16,7 @@ add() {
     path="${path//\"/\\\"}"
     json+=("\"${path//\$/\$\$}\"")
   done
-  volumes+=("{\"type\":\"bind\",\"source\":${json[0]},\"target\":${json[1]}}")
+  volumes+=("{\"type\":\"bind\",\"source\":${json[0]},\"target\":${json[1]},\"bind\":{\"create_host_path\":false}}")
 }
 
 if [[ -S "${SSH_AUTH_SOCK:-}" ]]; then add "${SSH_AUTH_SOCK}" "${SSH_AUTH_SOCK}"; fi

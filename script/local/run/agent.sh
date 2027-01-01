@@ -36,7 +36,7 @@ outdated() {
 }
 update_settings() {
   if [[ -z "${AI_AGENT_PROFILE:-}" ]]; then
-    if [[ ! -f .env.generated ]] || ! ./script/setup.sh check-drift >&2; then ./script/setup.sh apply >&2; fi
+    if [[ ! -f .env.generated || ! -f compose.yaml ]] || ! ./script/setup.sh check-drift >&2; then ./script/setup.sh apply >&2; fi
   elif outdated; then
     ./script/setup.sh apply --local-conf "${state}/setup.local.toml" -o "${state}" >&2
   fi
