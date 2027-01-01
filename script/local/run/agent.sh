@@ -66,6 +66,12 @@ start() {
 }
 {
   flock 9
+  if [[ -d "${HOME}/.ai-agent-one-directory" ]]; then
+    if ! paths="$(python3 -I script/local/check.py "${HOME%/*}")"; then
+      printf '%s\n' "${paths}" >&2
+      exit 1
+    fi
+  fi
   if ! running; then
     require_workspace
     update_settings

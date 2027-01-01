@@ -25,3 +25,9 @@ mod? setup 'setup/justfile.setup'
 [positional-arguments]
 in profile command *args:
     @cd "{{invocation_directory()}}" && exec "{{justfile_directory()}}/script/local/run/in.sh" "$@"
+
+[doc('Check host paths against DIR, including running containers.')]
+[no-exit-message]
+[positional-arguments]
+check dir:
+    @cd "{{invocation_directory()}}" && exec python3 -I "{{justfile_directory()}}/script/local/check.py" "$1"
