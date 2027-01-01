@@ -1,6 +1,6 @@
 # TEST.md
 
-**131 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**138 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -64,6 +64,25 @@
 | `fzf is NOT installed` | Agent containers exclude fzf |
 | `terminator is NOT installed` | Agent containers exclude terminator |
 | `gemini is NOT installed` | Replaced by agy |
+
+## test/bats/smoke/shared/image_content.bats
+
+Runs in both `devel-test` and `runtime-test`.
+
+| Test | Description |
+|------|-------------|
+| `npm's download cache is not in the image` | Image size |
+
+## test/bats/smoke/runtime-test/runtime_env.bats
+
+| Test | Description |
+|------|-------------|
+| `the three CLIs run` | `claude`, `codex`, `agy` |
+| `the agents' tools are installed` | Everything the scripts and agents call |
+| `the build tools are not installed` | They stay in `devel` |
+| `the CLIs start through as-host-user` | Each CLI on PATH is the wrapper |
+| `an interactive shell has the host user drop-in` | bashrc drop-in |
+| `user is not root and can sudo` | Non-root user |
 
 ## test/bats/smoke/devel-test/as_host_user.bats
 
