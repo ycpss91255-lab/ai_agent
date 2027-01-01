@@ -91,6 +91,12 @@
 | `everything but the logins is linked to the host` | Writes reach the host |
 | `only the mounted CLIs are linked` | Per-CLI choice |
 | `linking again adds new entries, drops stale ones and keeps the container's files` | Nothing is overwritten |
+| `a directory shared with the host is left alone` | Only the chosen CLIs |
+| `an empty host directory is filled in later` | New CLI on the host |
+| `files that belong to an account stay apart` | Organization settings, MCP logins |
+| `the host's symbolic links work in the container` | Skills, dotfiles |
+| `CLIs that start at the same time link the same entries and leave nothing else` | Race |
+| `a claude.json that cannot be read stops nothing and leaves nothing` | Bad JSON |
 | `the host's claude.json is copied once and without its account` | No mixed accounts |
 | `every command in the container sees the linked entries` | `as-host-user` |
 
@@ -151,6 +157,7 @@
 | `just setup profile gives a workspace its own settings and shares the image` | One checkout, several workspaces |
 | `just setup profile separate keeps the logins inside the profile` | Accounts are kept apart |
 | `just setup profile login keeps only the logins inside the profile` | Second account |
+| `just docker run refuses a separate login it cannot mount` | The host's login is not used by accident |
 | `just setup profile again keeps the user's settings and logins` | Edits and logins stay |
 | `just setup profile refuses bad input and leaves nothing behind` | Name, directory and mode |
 | `just in starts the profile's own container and passes arguments and exit code` | Usable in scripts |

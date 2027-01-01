@@ -271,7 +271,10 @@ STUB
   assert_line '[set][--local][volumes.mount_2][${HOME}/.claude:/home/${USER_NAME}/.claude]'
   assert_line "[apply]"
   run bash "${repo}/script/local/setup/memory.sh" login
-  assert_equal "$(cat "${repo}/data/login/enabled")" $'claude\ncodex\nagy'
+  assert_equal "$(cat "${repo}/data/login/enabled")" $'agy\nclaude\ncodex'
+  run bash "${repo}/script/local/setup/memory.sh" login codex claude codex
+  assert_success
+  assert_equal "$(cat "${repo}/data/login/enabled")" $'claude\ncodex'
   touch "${repo}/data/login/keep"
   for mode in shared separate; do
     echo claude >"${repo}/data/login/enabled"

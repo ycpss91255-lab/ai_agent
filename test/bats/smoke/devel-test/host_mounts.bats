@@ -64,8 +64,10 @@ agent() { python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys
   run mounts
   assert_success
   assert_output "${HOME}/.claude /run/host-home/.claude
-${repo}/data/login/claude /home/me/.claude
+${HOME}/.codex /run/host-home/.codex
 ${HOME}/.gemini /run/host-home/.gemini
+${HOME}/.agents /run/host-home/.agents
+${repo}/data/login/claude /home/me/.claude
 ${repo}/data/login/gemini /home/me/.gemini"
   assert_equal "$(stat -c %a "${repo}/data/login/claude")" "700"
   run jq -r .services.devel.environment.CLAUDE_CONFIG_DIR "${repo}/compose.host.yaml"
