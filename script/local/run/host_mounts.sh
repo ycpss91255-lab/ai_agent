@@ -150,7 +150,7 @@ if ./script/local/run/enabled.sh sessions; then
     if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then environment+=("\"XDG_RUNTIME_DIR\":$(json "${XDG_RUNTIME_DIR}")"); fi
     if [[ -n "${no_sudo}" && "${XDG_RUNTIME_DIR:-}" == /run/* ]]; then
       ids="$(sed -n 's/^USER_\([UG]ID\)=/\L\1=/p' "${state}/.env.generated" | sort -r | paste -sd ,)"
-      service+=",\"tmpfs\":[$(json "${XDG_RUNTIME_DIR%/}:${ids},mode=0700")]"
+      service+=",\"tmpfs\":[$(json "${XDG_RUNTIME_DIR%/}:${ids},mode=0700,exec")]"
     fi
   else
     echo "just run: the sessions in this container cannot be reached: ${sockets} is not usable" >&2

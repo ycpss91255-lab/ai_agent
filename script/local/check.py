@@ -40,7 +40,7 @@ def output(*args, **kwargs):
     return subprocess.check_output(args, text=True, **kwargs).strip()
 
 
-def check(root):
+def check(root, refresh):
     failed = False
 
     def report(label, path):
@@ -83,15 +83,22 @@ def check(root):
         data = state if profile else repo / "data"
         report("snapshot", data / "host-claude")
         report("memory", data / "memory")
-        if not (state / ".env.generated").is_file() or not (state / "compose.yaml").is_file():
-            raise ValueError(f"{state}: run just docker setup apply first")
+        generated = state / ".env.generated"
+        stale = not generated.is_file() or not (state / "compose.yaml").is_file()
+        apply = ["./script/setup.sh", "apply"]
+        hint = "just docker setup apply"
         if profile:
-            stamp = (state / ".env.generated").stat().st_mtime_ns
-            if any(p.stat().st_mtime_ns > stamp for p in
-                   (repo / "setup.toml", state / "setup.local.toml")):
-                raise ValueError(f"{state}: refresh this profile first")
-        else:
-            output("./script/setup.sh", "check-drift")
+            local = state / "setup.local.toml"
+            stale = stale or any(path.stat().st_mtime_ns > generated.stat().st_mtime_ns
+                                 for path in (repo / "setup.toml", local))
+            apply.extend(["--local-conf", str(local.relative_to(repo)), "-o", str(state.relative_to(repo))])
+            hint = f"just in {profile} shell"
+        elif not stale:
+            stale = subprocess.run(["./script/setup.sh", "check-drift"], stdout=subprocess.DEVNULL).returncode != 0
+        if stale:
+            if not refresh:
+                raise ValueError(f"{state}: refresh settings with '{hint}'")
+            output(*apply, env=env)
         preview = output("./script/local/run/host_mounts.sh", "--preview", env=env)
         config = json.loads(output("./script/local/run/compose.sh", "--preview",
                                    "config", "--format", "json", input=preview, env=env))
@@ -113,6 +120,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
     parser.add_argument("--watch", type=Path)
+    parser.add_argument("--refresh", action="store_true")
     args, command = parser.parse_known_args()
     root = args.root.resolve(strict=True)
     if not root.is_dir() or root == Path("/"):
@@ -120,10 +128,13 @@ def main():
     if args.watch:
         if len(command) < 2 or command[0] != "--":
             parser.error("expected --watch DIR -- COMMAND ...")
-        return watch(root, args.watch, command[1:])
+        directory = args.watch.resolve(strict=True)
+        if directory == root or root in directory.parents:
+            parser.error("--watch DIR must be outside the allowed directory")
+        return watch(root, directory, command[1:])
     if command:
         parser.error("unexpected arguments")
-    return check(root)
+    return check(root, args.refresh)
 
 
 if __name__ == "__main__":

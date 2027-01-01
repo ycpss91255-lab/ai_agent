@@ -76,15 +76,19 @@ start() {
 }
 {
   flock 9
+  starting=0
+  if ! running; then
+    starting=1
+    require_workspace
+    update_settings
+  fi
   if [[ -d "${HOME}/.ai-agent-one-directory" ]]; then
-    if ! paths="$(python3 -I script/local/check.py "${HOME%/*}")"; then
+    if ! paths="$(python3 -I script/local/check.py "${HOME%/*}" --refresh)"; then
       printf '%s\n' "${paths}" >&2
       exit 1
     fi
   fi
-  if ! running; then
-    require_workspace
-    update_settings
+  if (( starting )); then
     require_image
     start 9<&-
   fi
