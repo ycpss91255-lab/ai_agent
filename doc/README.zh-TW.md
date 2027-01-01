@@ -120,6 +120,7 @@ just docker stop
 - agent 以絕對路徑查找記憶、信任設定與歷史，所以工作區保留主機的路徑。在 `~/work` 啟動的 CLI 會切換過去；rootless Docker 下，shell 也會。
 - 在容器內更新的 token，主機也會同步更新。
 - 容器內的 Claude 對 `~/.claude.json` 的修改不會寫回主機。
+- 容器內的 Codex 不使用背景 daemon。不要在容器內用 `codex app-server daemon` 或 `codex remote-control` 啟動它：它的狀態放在 `~/.codex`，會覆蓋主機 daemon 的狀態。
 
 ## 分開記憶與登入
 
@@ -156,7 +157,7 @@ just docker stop
 just docker exec as-host-user python3 script.py
 ```
 
-其中不能使用 `sudo`。需要 root 時，使用 `docker exec -it -u root <container> bash`。
+其中不能使用 `sudo`。需要 root 時，使用 `docker exec -it -u root <container> bash`。容器名稱是 `<project>-devel-1`，`<project>` 是 `.env.generated` 中的 `PROJECT_NAME`。
 
 ## 更新 CLI
 

@@ -120,6 +120,7 @@ just docker stop
 - agent はメモリ、信頼設定、履歴を絶対パスで探すため、ワークスペースはホストのパスのままです。`~/work` で起動した CLI はそのパスに移動します。rootless Docker ではシェルも移動します。
 - コンテナ内で更新された token は、ホストにも反映されます。
 - コンテナ内の Claude が `~/.claude.json` に加えた変更は、ホストに反映されません。
+- コンテナ内の Codex はバックグラウンドの daemon を使いません。コンテナ内で `codex app-server daemon` や `codex remote-control` を使って起動しないでください。daemon の状態は `~/.codex` にあるため、ホストの daemon の状態を上書きします。
 
 ## メモリとログインを分ける
 
@@ -156,7 +157,7 @@ rootless Docker では、ホストのユーザーがコンテナ内で uid 0 に
 just docker exec as-host-user python3 script.py
 ```
 
-この中では `sudo` を使えません。root が必要な場合は `docker exec -it -u root <container> bash` を使います。
+この中では `sudo` を使えません。root が必要な場合は `docker exec -it -u root <container> bash` を使います。コンテナ名は `<project>-devel-1` で、`<project>` は `.env.generated` の `PROJECT_NAME` です。
 
 ## CLI の更新
 
