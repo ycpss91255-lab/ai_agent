@@ -114,7 +114,7 @@
 | `pid files left by a previous start are removed before dockerd starts` | `docker restart`; dockerd and its containerd |
 | `the pid file of a running dockerd is kept` | |
 
-## test/bats/smoke/devel-test/entrypoint.bats
+## test/bats/smoke/devel-test/container_start.bats
 
 | Test | Description |
 |------|-------------|
