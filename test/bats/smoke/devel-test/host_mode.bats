@@ -261,7 +261,8 @@ rootless_daemon() {
 @test "the original mode sets no network, privileges or Docker" {
   run start
   assert_success
-  assert_equal "$(service 'keys')" '["environment","volumes"]'
+  assert_equal "$(service 'keys')" '["command","environment","volumes"]'
+  assert_equal "$(service '.command')" '["sleep","infinity"]'
   assert_equal "$(service '[.environment, .volumes]')" '[{},[]]'
 }
 
