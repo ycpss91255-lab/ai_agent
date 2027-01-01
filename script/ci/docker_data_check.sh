@@ -34,7 +34,12 @@ printf "FROM scratch\nCOPY payload /payload\n" >Dockerfile
 DOCKER_BUILDKIT=1 docker build --progress=plain -t docker-data-check .'
 just run shell -c "${build}"
 if just setup docker-data clean "${parent}"; then exit 1; fi
+docker wait "$(./script/local/run/compose.sh ps -q devel)" >"${parent}/status" &
+watcher=$!
 just docker stop
+wait "${watcher}"
+status="$(<"${parent}/status")"
+rm -- "${parent}/status"
 just run shell -c 'docker image inspect docker-data-check --format "{{.Id}}"'
 just run shell -c "${build}" 2>&1 | grep -F CACHED
 just docker stop
@@ -44,3 +49,5 @@ just setup docker-data clean "${parent}"
 just setup docker-data off
 rm -- "${dir}/.ai-agent-docker"
 rmdir -- "${dir}" "${parent}"
+echo "docker-data: container exit status ${status}"
+[[ "${status}" == 0 || "${status}" == 143 ]]
