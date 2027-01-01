@@ -12,7 +12,7 @@
 在同一個容器中使用 Claude Code、OpenAI Codex 與 Antigravity CLI（`agy`），並共用主機的記憶、設定與登入。
 
 > [!WARNING]
-> 這不是沙箱。容器內的 agent 可以讀寫你的工作區，以及主機的 agent 設定與 hooks，而主機會執行這些 hooks；也可以使用你的 GitHub 登入。容器內有自己的 Docker daemon，所以以 privileged 模式執行；[主機模式](#主機模式)兩者都沒有，但可以使用主機的 Docker。
+> 這不是沙箱。容器內的 agent 可以讀寫你的工作區，以及主機的 agent 設定與 hooks，而主機會執行這些 hooks；也可以使用你的 GitHub 登入。容器內有自己的 Docker daemon，因此以 privileged 模式執行；[主機模式](#主機模式)兩者都沒有，但可以使用主機的 Docker。
 
 ## 目錄
 
@@ -29,7 +29,7 @@
 - [主機模式](#主機模式)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
-- [更新 CLI](#更新-cli)
+- [更新](#更新)
 - [清理](#清理)
 - [開發與測試](#開發與測試)
 - [限制](#限制)
@@ -96,7 +96,7 @@ just run shell
 
 在這個 shell 中，`just setup mode host` 會要求掛載主機 Docker socket 與 `/tmp`。檢查會列出越界路徑並阻止啟動。用 `just setup mode container` 還原先前設定。主機模式即使加上 `no-docker` 也不使用 `docker-data`。
 
-用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定觀察目錄與指令，比對執行前後的檔案。指定範圍內的越界變更會列出並使檢查失敗。CI 從安裝到清理都觀察拋棄式家目錄。快照看不到中途建立又刪除的檔案和觀察範圍外的變更，也會計入其他程式的變更。硬連結與巢狀檔案系統須另行確認。
+用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定觀察目錄與指令，比對執行前後的檔案。指定範圍內的越界變更會列出並使檢查失敗。CI 從安裝到清理都觀察拋棄式家目錄。快照看不到中途建立又刪除的檔案和觀察範圍外的變更，也會計入其他程式的變更。硬連結與巢狀檔案系統須另行確認。 觀察目錄必須在允許目錄之外。此項 CI 檢查只對三個 CLI 執行 `--version`。
 
 ## 登入
 
@@ -159,7 +159,7 @@ just docker stop
 - 在容器內更新的 token，主機也會同步更新。
 - 容器內對 `~/.claude.json` 與 `~/.gitconfig` 的修改不會寫回主機。
 - `gh` 與使用 HTTPS 的 Git 會使用主機的 GitHub 登入，所以 agent 能以你的權限 push 與開 PR。如果 `gh` 的 token 存在系統 keyring，容器無法讀取，`just run` 會在啟動容器時提示。要共用登入，請在主機執行 `gh auth login --insecure-storage`。之後 token 會以明文存在 `~/.config/gh/hosts.yml`。
-- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。除非你[掛入金鑰檔案](#掛入更多目錄)，否則不共用；容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動，或 `SSH_AUTH_SOCK` 改變（例如重新以 SSH 登入主機）時，請先執行 `just docker stop`。
+- SSH 使用主機的 ssh-agent，所以 agent 可以使用其中所有的金鑰。金鑰檔案不會共用，除非你[掛入它們](#掛入更多目錄)；容器有自己的 `~/.ssh/known_hosts`。不想帶入時，以 `SSH_AUTH_SOCK= just run shell` 啟動容器。主機的 ssh-agent 重新啟動，或 `SSH_AUTH_SOCK` 改變（例如重新以 SSH 登入主機）時，請先執行 `just docker stop`。
 - 第一次以 SSH 連線到某台伺服器時，會要求確認它的金鑰，所以沒有終端機時會失敗；請先在 `just run shell` 中連線一次。`user.signingkey` 是金鑰檔案的路徑時，Git 無法簽署；請改用 `key::<public key>`。
 - 容器內的 Codex 不會自動啟動背景 daemon。不要在容器內執行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它們會啟動 daemon，而 daemon 的狀態放在 `~/.codex`，會覆蓋主機 daemon 的狀態。請改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
 
@@ -227,16 +227,16 @@ just in abc stop
 just in work stop
 ```
 
-- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell` 與 `stop`。參數會傳給 CLI。
+- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell`、`stop`、`mount`、`home`、`herdr`、`sessions`、`mode`、`docker-data`。參數會傳給 CLI。
 - 每個 profile 有自己的容器，全部使用這個 checkout 的 image，所以只要建置一次。
-- 加上 `separate`，profile 就有自己的記憶與登入，例如使用第二個帳號。加上 `login` 則只分開登入。都不加則與主機共用。
+- `separate` 分開記憶與登入，`login` 只分開登入。省略模式時，新 profile 與主機共用，既有 profile 保留原模式。加上 `shared` 可改回共用。
 - 設定在 `data/profile/NAME/setup.local.toml`，一開始是 `setup.local.toml` 的副本。可以直接編輯，執行 `just in NAME stop` 後生效。
 - 要更換目錄或記憶的方式，就再執行一次 `just setup profile`。執行過 `just setup slug` 時，先執行 `just in NAME stop`，再執行 `just setup profile`。
 - 要移除 profile，先停止它，再刪除 `data/profile/NAME/`。分開的登入與記憶也在裡面。
 
 ## herdr
 
-執行 `just setup herdr on` 後，容器中的 agent 可以使用啟動它的 pane 的 `herdr`，herdr 也會把它們列為 agent。接著執行 `just docker stop`，再從 herdr 的 pane 啟動容器。這會套用到此 checkout 的所有 profile；只用在一個 profile 時，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以關閉。
+執行 `just setup herdr on` 後，容器中的 agent 可以使用啟動它的 pane 的 `herdr`，herdr 也會把它們列為 agent。接著執行 `just docker stop`，再從 herdr 的 pane 啟動容器。這會套用到此 checkout 的所有 profile；只用在一個 profile 時，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以關閉。 掛入整個家目錄會一併掛入 `~/.config/herdr` 下的預設 socket，只關閉 herdr 仍可連線，請一併執行 `just setup home off`。
 
 > [!WARNING]
 > 開啟後，agent 可以在主機上開啟 pane、對每個 pane 輸入並讀取其輸出。它們能以你的身分在主機上、容器之外執行任何指令。herdr 的 socket 所在目錄也會掛入；預設 session 的目錄包含 herdr 的設定與 log，以及所有具名 session 的 socket。
@@ -304,7 +304,9 @@ just docker exec as-host-user python3 script.py
 
 其中不能使用 `sudo`。需要 root 時，使用 `docker exec -it -u root <container> bash`。容器名稱是 `<project>-devel-1`，`<project>` 是 `.env.generated` 中的 `PROJECT_NAME`。
 
-## 更新 CLI
+## 更新
+
+執行 `git pull` 或將新版壓縮檔解壓縮覆蓋到原目錄。`setup.local.toml` 與 `data/` 會保留。依序執行 `just docker build`、`just docker stop`。每個 profile 另執行 `just in NAME stop`。
 
 版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不會自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 與 `AGY_SHA512`，再執行 `just docker build` 與 `just docker stop`。下一次 `just run` 就會啟動新版本。
 

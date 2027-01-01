@@ -29,7 +29,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - [ホストモード](#ホストモード)
 - [設定](#設定)
 - [Rootless Docker](#rootless-docker)
-- [CLI の更新](#cli-の更新)
+- [更新](#更新)
 - [削除](#削除)
 - [開発とテスト](#開発とテスト)
 - [制限](#制限)
@@ -96,7 +96,7 @@ just run shell
 
 このシェルで `just setup mode host` を選ぶと、ホストの Docker ソケットと `/tmp` のマウントが必要になります。検査で範囲外のパスを表示し、起動を拒否します。`just setup mode container` で以前の設定に戻せます。ホストモードでは `no-docker` を指定した場合も `docker-data` を使いません。
 
-`python3 script/local/check.py .. --watch DIR -- COMMAND` で監視ディレクトリとコマンドを指定し、実行前後を比較できます。許可範囲外の変更を表示して失敗します。CI ではインストールから削除まで一時ホームを監視します。途中で消えたファイルや監視範囲外の変更は検出できず、他のプロセスの変更も含まれます。ハードリンクと入れ子のファイルシステムは別途確認してください。
+`python3 script/local/check.py .. --watch DIR -- COMMAND` で監視ディレクトリとコマンドを指定し、実行前後を比較できます。許可範囲外の変更を表示して失敗します。CI ではインストールから削除まで一時ホームを監視します。途中で消えたファイルや監視範囲外の変更は検出できず、他のプロセスの変更も含まれます。ハードリンクと入れ子のファイルシステムは別途確認してください。 監視先は許可ディレクトリの外に置きます。この CI 検査では各 CLI に `--version` だけを実行します。
 
 ## ログイン
 
@@ -227,16 +227,16 @@ just in abc stop
 just in work stop
 ```
 
-- `just in NAME` には `claude`、`codex`、`agy`、`shell`、`stop` を指定できます。引数は CLI に渡されます。
+- `just in NAME` には `claude`、`codex`、`agy`、`shell`、`stop`、`mount`、`home`、`herdr`、`sessions`、`mode`、`docker-data` を指定できます。引数は CLI に渡されます。
 - profile ごとに専用のコンテナがあります。すべてこの checkout の image を使うため、ビルドは 1 回で済みます。
-- `separate` を付けると、profile 専用のメモリとログインになります。2 つ目のアカウントなどに使えます。`login` を付けると、ログインだけを分けます。どちらも付けない場合はホストと共有します。
+- `separate` はメモリとログインを、`login` はログインだけを分けます。省略すると新規 profile はホストと共有し、既存 profile は現在のモードを維持します。`shared` で共有に戻せます。
 - 設定は `data/profile/NAME/setup.local.toml` にあり、最初は `setup.local.toml` のコピーです。直接編集でき、`just in NAME stop` の後に反映されます。
 - ディレクトリやメモリの方式を変えるときは、`just setup profile` をもう一度実行します。`just setup slug` を実行した後は、先に `just in NAME stop`、次に `just setup profile` を実行します。
 - profile を削除するには、停止してから `data/profile/NAME/` を削除します。分けたログインとメモリもその中にあります。
 
 ## herdr
 
-`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME herdr on` または `just in NAME herdr off` を使います。`just setup herdr off` で無効にします。
+`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME herdr on` または `just in NAME herdr off` を使います。`just setup herdr off` で無効にします。 ホーム全体をマウントすると `~/.config/herdr` の既定のソケットも共有されるため、完全に切断するには `just setup home off` も実行してください。
 
 > [!WARNING]
 > 有効にすると、agent はホスト上で pane を開き、すべての pane に入力し、その出力を読めます。コンテナの外で、あなたの権限でホストの任意のコマンドを実行できます。herdr のソケットがあるディレクトリもマウントされます。既定のセッションのディレクトリには、herdr の設定とログ、およびすべての名前付きセッションのソケットが含まれます。
@@ -304,7 +304,9 @@ just docker exec as-host-user python3 script.py
 
 この中では `sudo` を使えません。root が必要な場合は `docker exec -it -u root <container> bash` を使います。コンテナ名は `<project>-devel-1` で、`<project>` は `.env.generated` の `PROJECT_NAME` です。
 
-## CLI の更新
+## 更新
+
+`git pull` を実行するか、新しいアーカイブを元のディレクトリに上書き展開します。`setup.local.toml` と `data/` は保持されます。`just docker build`、`just docker stop` の順に実行し、各 profile で `just in NAME stop` も実行します。
 
 バージョンは [`Dockerfile`](../Dockerfile) で固定され、CLI は自動更新しません。npm のバージョン、または [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) に従って `AGY_URL` と `AGY_SHA512` を変更し、`just docker build` と `just docker stop` を実行します。次の `just run` から新しいバージョンが起動します。
 

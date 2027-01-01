@@ -29,7 +29,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - [Host mode](#host-mode)
 - [Configuration](#configuration)
 - [Rootless Docker](#rootless-docker)
-- [Update the CLIs](#update-the-clis)
+- [Update](#update)
 - [Clean up](#clean-up)
 - [Development and tests](#development-and-tests)
 - [Limitations](#limitations)
@@ -96,7 +96,7 @@ Host writes relative to the private directory
 
 In this shell, `just setup mode host` requests the host Docker socket and `/tmp`. The check lists external paths and blocks startup. Use `just setup mode container` to restore the previous settings. Host mode skips `docker-data` even with `no-docker`.
 
-For a before/after comparison use `python3 script/local/check.py .. --watch DIR -- COMMAND` with the directory to observe and the command to run. Changes outside the allowed tree are printed and fail the check. CI watches a disposable home from installation through cleanup. Snapshots miss short-lived files and changes beyond the watched tree, and include other processes’ changes. Hard links and nested filesystems need separate review.
+For a before/after comparison use `python3 script/local/check.py .. --watch DIR -- COMMAND` with the directory to observe and the command to run. Changes outside the allowed tree are printed and fail the check. CI watches a disposable home from installation through cleanup. Snapshots miss short-lived files and changes beyond the watched tree, and include other processes’ changes. Hard links and nested filesystems need separate review. Choose a watch directory outside the allowed tree. In this check CI runs each CLI only with `--version`.
 
 ## Log in
 
@@ -227,16 +227,16 @@ just in abc stop
 just in work stop
 ```
 
-- `just in NAME` takes `claude`, `codex`, `agy`, `shell` and `stop`. Arguments go to the CLI.
+- `just in NAME` takes `claude`, `codex`, `agy`, `shell`, `stop`, `mount`, `home`, `herdr`, `sessions`, `mode`, `docker-data`. Arguments go to the CLI.
 - Every profile has its own container. All use the image of this checkout, so build it once.
-- Add `separate` to give a profile its own memory and logins, for example for a second account. Add `login` to separate only the logins. Without either, the profile shares everything with the host.
+- Use `separate` for separate memory and logins or `login` for separate logins only. Omitting the mode shares with the host for a new profile and keeps the current mode for an existing one. Use `shared` to switch back.
 - The settings are in `data/profile/NAME/setup.local.toml`, which starts as a copy of `setup.local.toml`. You can edit it; the changes apply after `just in NAME stop`.
 - Run `just setup profile` again to change the directory or the memory. After `just setup slug`, run `just in NAME stop` first, then `just setup profile`.
 - To remove a profile, stop it, then delete `data/profile/NAME/`. Separate logins and memory are in there.
 
 ## herdr
 
-With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout; for one profile, use `just in NAME herdr on` or `just in NAME herdr off`. `just setup herdr off` turns it off.
+With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout; for one profile, use `just in NAME herdr on` or `just in NAME herdr off`. `just setup herdr off` turns it off. Mounting the whole home also exposes the default socket in `~/.config/herdr`. To disconnect it, also run `just setup home off`.
 
 > [!WARNING]
 > The agents can then open panes on the host, type into every pane and read its output. They can run any command on the host as you, outside the container. The directory of herdr's socket is mounted too; for the default session it holds herdr's settings and logs, and the sockets of all named sessions.
@@ -304,7 +304,9 @@ just docker exec as-host-user python3 script.py
 
 `sudo` does not work inside it. For root, use `docker exec -it -u root <container> bash`. The container is `<project>-devel-1`, where `<project>` is `PROJECT_NAME` in `.env.generated`.
 
-## Update the CLIs
+## Update
+
+Run `git pull` or extract the new archive over the existing checkout. Both preserve `setup.local.toml` and `data/`. Run `just docker build`, then `just docker stop`. For each profile, also run `just in NAME stop`.
 
 The versions are pinned in the [`Dockerfile`](Dockerfile) and the CLIs do not update themselves. Edit the npm versions, or `AGY_URL` and `AGY_SHA512` from the [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json), then run `just docker build` and `just docker stop`. The next `just run` starts the new versions.
 

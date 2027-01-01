@@ -1,6 +1,6 @@
 # TEST.md
 
-**231 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**232 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -332,6 +332,7 @@ The `readme` job runs this script after building the image, then repeats it with
 | `one directory redirects the installer, Docker, buildx and temporary files` | Overrides inherited paths |
 | `one directory refuses a symlink before creating anything through it` | No writes through the link |
 | `check lists all outside settings including symlink destinations and sibling prefixes` | Nonzero exit |
+| `watch rejects the allowed directory and its descendants before running a command` | No empty comparison |
 | `watch reports added and changed files but ignores the allowed tree` | Deliberate writes to a sibling |
 | `watch returns the command status when nothing escaped` | Command failure stays visible |
 | `one directory refuses an outside checkout before installation` | No setup files created |
@@ -339,7 +340,7 @@ The `readme` job runs this script after building the image, then repeats it with
 
 ## script/ci/one_directory_check.sh
 
-The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. It verifies that both the check and startup reject host mode’s external `/tmp` mount. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
+The README job compares a temporary host home's metadata before installation and after image and checkout removal. The allowed subtree is excluded. It runs the pinned installer, setup with separate memory, build, all three CLIs with `--version`, and stop. It changes the workspace and checks that a stale profile refreshes automatically. It checks planned and active mounts and adds an outside mount targeting `/var/lib/docker` to verify rejection before it can be used. It verifies that both the check and startup reject host mode’s external `/tmp` mount. The comparison cannot see transient files removed between snapshots or writes beyond the watched directory.
 
 ## script/ci/release_archive_check.sh
 

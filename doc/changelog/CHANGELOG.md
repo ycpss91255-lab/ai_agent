@@ -12,7 +12,7 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 ### Breaking changes
 
 - **The default container has broad host access.** The host's `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents` and `~/.config/gh` are mounted read-write, and the container is privileged. v2.0.0 copied the logins and kept everything else in a data directory (#72).
-- **The default storage location changed.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds copies of `~/.claude.json` and `~/.gitconfig`, and `memory/` after `just setup memory separate`.
+- **The default storage location changed.** v2.0.0 kept their conversations in `DATA_DIR`, by default `./data/`. They are not imported, and nothing deletes them. `./data/` now holds copies of `~/.claude.json` and `~/.gitconfig`, plus `memory/`, `login/`, `profile/` and optional settings for mounts, home, herdr, sessions, host mode and `docker-data`. The latter records a path. Docker stores the data in the selected directory.
 - **Gemini CLI is replaced by Antigravity CLI (`agy`)** (#71).
 - **Commands run through `just`.** `build.sh`, `run.sh`, `exec.sh` and `stop.sh` are no longer in the repository root.
 - **Settings moved** from `.env` to `setup.toml` and `setup.local.toml`. `WS_PATH`, `DATA_DIR` and `*_HOST_DIR` in `.env` are ignored.
@@ -40,10 +40,11 @@ One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's
 
 ### Upgrade from an earlier v3.0.0 release candidate
 
-Save any inner Docker data you need before removing containers. Enabling `docker-data` does not migrate existing images or volumes. Run `just docker build`, then `just docker stop` and `just in NAME stop` for each active profile. The next launch uses the rebuilt image. Existing settings remain in effect. A five-second readiness warning can indicate an old image. Use a different Docker data directory for each checkout and Docker daemon.
+Run `git pull` or extract the archive over the checkout, keeping `setup.local.toml` and `data/`. Save any inner Docker data you need before removing containers. Enabling `docker-data` does not migrate existing images or volumes. Run `just docker build`, then `just docker stop` and `just in NAME stop` for each active profile. The next launch uses the rebuilt image. Existing settings remain in effect. A five-second readiness warning can indicate an old image. Use a different Docker data directory for each checkout and Docker daemon.
 
 ### Added
 
+- Use `just setup profile NAME DIR` and `just in NAME` for independent workspaces sharing one image. Existing profiles keep their memory mode unless you select another (#113).
 - `just setup docker-data DIR` and `just in NAME docker-data DIR` keep inner Docker images, build cache and volumes across container recreation. Each instance locks its own directory and checks overlay2 before use. Stop it before using `clean DIR` to delete its data (#137).
 - Keep host files in one private directory with `source script/local/one-directory.sh ..`. Inspect settings and bind mounts with `just check ..` and compare files around a command with `--watch`. The Docker daemon manages its own storage (#136).
 - `just run claude`, `just run codex` and `just run agy` start a CLI, and `just run shell` a shell (#102). Each starts the container if needed. `just setup slug` gives a checkout its own image and container names (#82).

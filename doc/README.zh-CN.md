@@ -29,7 +29,7 @@
 - [主机模式](#主机模式)
 - [设置](#设置)
 - [Rootless Docker](#rootless-docker)
-- [更新 CLI](#更新-cli)
+- [更新](#更新)
 - [清理](#清理)
 - [开发与测试](#开发与测试)
 - [限制](#限制)
@@ -96,7 +96,7 @@ just run shell
 
 在这个 shell 中，`just setup mode host` 会请求挂载主机 Docker socket 和 `/tmp`。检查会列出越界路径并阻止启动。用 `just setup mode container` 恢复之前的设置。主机模式即使加上 `no-docker` 也不使用 `docker-data`。
 
-用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定观察目录和命令，对比运行前后的文件。指定范围内的越界变更会列出并使检查失败。CI 从安装到清理都观察临时主目录。快照看不到中途创建又删除的文件和观察范围外的更改，也会计入其他程序的更改。硬链接和嵌套文件系统须另行确认。
+用 `python3 script/local/check.py .. --watch DIR -- COMMAND` 指定观察目录和命令，对比运行前后的文件。指定范围内的越界变更会列出并使检查失败。CI 从安装到清理都观察临时主目录。快照看不到中途创建又删除的文件和观察范围外的更改，也会计入其他程序的更改。硬链接和嵌套文件系统须另行确认。 观察目录必须在允许目录之外。此项 CI 检查只对三个 CLI 执行 `--version`。
 
 ## 登录
 
@@ -227,16 +227,16 @@ just in abc stop
 just in work stop
 ```
 
-- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell` 与 `stop`。参数会传给 CLI。
+- `just in NAME` 可以接 `claude`、`codex`、`agy`、`shell`、`stop`、`mount`、`home`、`herdr`、`sessions`、`mode`、`docker-data`。参数会传给 CLI。
 - 每个 profile 有自己的容器，全部使用这个 checkout 的 image，所以只要构建一次。
-- 加上 `separate`，profile 就有自己的记忆与登录，例如使用第二个账号。加上 `login` 则只分开登录。都不加则与主机共用。
+- `separate` 分开记忆与登录，`login` 只分开登录。省略模式时，新 profile 与主机共用，已有 profile 保留原模式。加上 `shared` 可改回共用。
 - 设置在 `data/profile/NAME/setup.local.toml`，一开始是 `setup.local.toml` 的副本。可以直接编辑，执行 `just in NAME stop` 后生效。
 - 要更换目录或记忆的方式，就再执行一次 `just setup profile`。执行过 `just setup slug` 时，先执行 `just in NAME stop`，再执行 `just setup profile`。
 - 要移除 profile，先停止它，再删除 `data/profile/NAME/`。分开的登录与记忆也在里面。
 
 ## herdr
 
-执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以关闭。
+执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以关闭。 挂入整个家目录会一并挂入 `~/.config/herdr` 下的默认 socket，只关闭 herdr 仍可连接，请一并执行 `just setup home off`。
 
 > [!WARNING]
 > 开启后，agent 可以在主机上打开 pane、对每个 pane 输入并读取其输出。它们能以你的身份在主机上、容器之外执行任何命令。herdr 的 socket 所在目录也会挂入；默认 session 的目录包含 herdr 的设置与 log，以及所有具名 session 的 socket。
@@ -304,7 +304,9 @@ just docker exec as-host-user python3 script.py
 
 其中不能使用 `sudo`。需要 root 时，使用 `docker exec -it -u root <container> bash`。容器名称是 `<project>-devel-1`，`<project>` 是 `.env.generated` 中的 `PROJECT_NAME`。
 
-## 更新 CLI
+## 更新
+
+执行 `git pull` 或将新版压缩包解压覆盖到原目录。`setup.local.toml` 与 `data/` 会保留。依次执行 `just docker build`、`just docker stop`。每个 profile 另执行 `just in NAME stop`。
 
 版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不会自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 与 `AGY_SHA512`，再执行 `just docker build` 与 `just docker stop`。下一次 `just run` 就会启动新版本。
 
