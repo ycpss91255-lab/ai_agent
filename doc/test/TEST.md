@@ -1,6 +1,6 @@
 # TEST.md
 
-**97 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**100 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -121,6 +121,9 @@
 | `just in never copies the host's settings into a separate profile` | `~/.claude.json` and `~/.gitconfig` |
 | `just in enters the running container of the profile` | Host variables do not change the target |
 | `just in applies edited settings before it starts the container` | Only when the settings changed |
+| `just in refuses to start without the profile's workspace` | No empty or wrong directory |
+| `just in generates the settings again after the checkout moved` | Separate logins stay visible |
+| `just setup profile asks to stop a container whose name would change` | No container is left behind |
 | `just in does not generate the settings again when nothing is newer` | Same time stamp |
 | `just in asks for a build when the image is missing` | Image is shared |
 | `just in stop removes only the profile's container` | Others keep running |

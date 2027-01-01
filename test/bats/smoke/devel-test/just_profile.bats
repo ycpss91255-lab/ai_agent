@@ -13,17 +13,18 @@ setup() {
   cat >"${repo}/script/setup.sh" <<'STUB'
 #!/bin/bash
 if [[ "$1" == show ]]; then
-  [[ "$2" == volumes ]] && printf '%s\n' 'mount_1 = ${WS_PATH}:/home/${USER_NAME}/work' 'mount_2 = ${HOME}/.claude:/home/${USER_NAME}/.claude' \
+  [[ "$2" == volumes ]] && printf '%s\n' "mount_1 = ${WORKSPACE:-\${WS_PATH\}}:/home/\${USER_NAME}/work" 'mount_2 = ${HOME}/.claude:/home/${USER_NAME}/.claude' \
     'mount_3 = ${HOME}/.codex:/home/${USER_NAME}/.codex' 'mount_4 = ${HOME}/.gemini:/home/${USER_NAME}/.gemini' \
     'mount_5 = ${HOME}/.agents:/home/${USER_NAME}/.agents' 'mount_6 = ${HOME}/.config/gh:/home/${USER_NAME}/.config/gh' \
     'mount_7 = ./data/host-claude:/run/host-claude:ro'
   exit 0
 fi
 printf "[%s]" "$@" >>"${CALLS}"; echo >>"${CALLS}"
-[[ -z "${SETUP_FAILS:-}" ]] || exit 1
 if [[ "$1" == set && "$2" == --base-path ]]; then echo "# ${*:4}" >>"$3/setup.local.toml"; fi
+[[ -z "${SETUP_FAILS:-}" ]] || exit 1
 if [[ "$1" == apply && "$4" == -o ]]; then
   printf 'DOCKER_HUB_USER=me\nIMAGE_NAME=ai_agent-1\nPROJECT_NAME=me-ai_agent-abc\n' >"$5/.env.generated"
+  echo "      - ${PWD}/$5/host-claude:/run/host-claude:ro" >"$5/compose.yaml"
 fi
 exit 0
 STUB
@@ -88,6 +89,7 @@ in_profile() { bash "${repo}/script/local/run/in.sh" "$@" </dev/null; }
   run cat "${CALLS}"
   refute_line --partial 'memory/claude'
   refute_line --partial 'env_90'
+  refute_line --partial 'profile/abc/host-claude'
 }
 
 @test "just setup profile refuses bad input and leaves nothing behind" {
@@ -152,6 +154,43 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
   SETUP_FAILS=1 run in_profile abc agy
   assert_failure
   assert_equal "$(grep -c '\[up\]' "${CALLS}")" "2"
+  touch -d 2020-01-01 "${state}/setup.local.toml"
+  touch -d 2099-01-01 "${repo}/setup.toml"
+  run in_profile abc agy
+  assert_equal "$(grep -c '^\[apply\]' "${CALLS}")" "4"
+}
+
+@test "just in refuses to start without the profile's workspace" {
+  run profile
+  rm "${CALLS}"
+  WORKSPACE="${BATS_TEST_TMPDIR}/gone" run in_profile abc claude
+  assert_failure
+  assert_output --partial "${BATS_TEST_TMPDIR}/gone"
+  assert_output --partial "just setup profile abc"
+  assert [ ! -e "${CALLS}" ]
+}
+
+@test "just in generates the settings again after the checkout moved" {
+  run profile
+  touch -d 2024-01-01 "${repo}/setup.toml" "${state}/setup.local.toml" "${state}/.env.generated"
+  mv "${repo}" "${repo}_moved"
+  repo="${repo}_moved"
+  rm "${CALLS}"
+  run in_profile abc agy
+  assert_success
+  assert_equal "$(grep -c '^\[apply\]' "${CALLS}")" "1"
+}
+
+@test "just setup profile asks to stop a container whose name would change" {
+  run profile
+  sed -i 's/^PROJECT_NAME=.*/PROJECT_NAME=renamed/' "${repo}/.env.generated"
+  rm "${CALLS}"
+  RUNNING=abc123 run profile
+  assert_failure
+  assert_output --partial "just in abc stop"
+  assert [ ! -e "${CALLS}" ]
+  run profile
+  assert_success
 }
 
 @test "just in does not generate the settings again when nothing is newer" {
