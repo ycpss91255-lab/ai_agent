@@ -106,7 +106,15 @@ done
 sandbox='codex sandbox -c "sandbox_mode=\"workspace-write\"" --'
 [[ "$(just run shell -c "${sandbox} sh -c 'echo ok >sandboxed && cat sandboxed'" 2>/dev/null </dev/null)" == ok ]] || fail "the Codex sandbox does not start"
 just run shell -c "! ${sandbox} touch \"\${HOME}/outside\" && ! ${sandbox} curl -sS -m 5 -o /dev/null https://github.com && curl -sS -m 30 -o /dev/null https://github.com" </dev/null || fail "the Codex sandbox does not limit writes and the network"
+load_hello() {
+  just run shell -c 'timeout 30 sh -c "until docker info >/dev/null 2>&1; do sleep 0.2; done" && docker load' <"${HOME}/hello.tar"
+}
+if docker image inspect hello-world >/dev/null 2>&1; then
+  docker save -o "${HOME}/hello.tar" hello-world
+  load_hello
+fi
 [[ "$(just docker exec as-host-user docker run --rm hello-world)" == *'Hello from Docker'* ]] || fail "the inner Docker cannot run a container"
+if [[ ! -s "${HOME}/hello.tar" ]]; then just run shell -c 'docker save hello-world' >"${HOME}/hello.tar"; fi
 
 mkdir -p "${HOME}/.config/gh"
 printf 'github.com:\n    oauth_token: token-of-host\n    user: nobody\n    git_protocol: https\n' >"${HOME}/.config/gh/hosts.yml"
@@ -191,6 +199,7 @@ inventory() {
 }
 just setup home
 inventory >"/tmp/inventory.$$"
+load_hello
 just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm --pull=never hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
 for line in "${HOME}/projects" fromHost token-of-host password=token-of-host 'hostname from-host' extra own-login; do
   grep -Fxq -- "${line}" "/tmp/home.$$" || fail "with the home mounted, there is no: ${line}"
