@@ -277,7 +277,7 @@ Runs in both `devel-test` and `runtime-test`.
 
 ## script/ci/docker_data_check.sh
 
-Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built checkout. Choose a local directory that supports overlay2. It checks the mount and driver, a refused cleanup while in use, the image and BuildKit cache after recreation, and ownership after cleanup.
+Run `bash script/ci/docker_data_check.sh DIR` manually in an idle, freshly built checkout. Choose a local directory that supports overlay2. It checks the mount and driver, a refused cleanup while in use, the image and BuildKit cache after recreation, and ownership after cleanup. On storage known to reject overlay2 or BuildKit read-only mounts, use `bash script/ci/docker_data_check.sh DIR unsupported` to check that startup fails.
 
 ## script/ci/release_archive_check.sh
 

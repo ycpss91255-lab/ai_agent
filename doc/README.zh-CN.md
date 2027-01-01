@@ -158,7 +158,7 @@ just docker stop
 
 默认移除容器时，内层 Docker 的数据也会消失。用 `just setup docker-data DIR` 选择已有的本地目录，再运行 `just docker stop`。下次运行 `just run shell` 时会把 `DIR/ai-agent-default` 挂载到 `/var/lib/docker`。使用 profile 时请运行 `just in NAME docker-data DIR` 和 `just in NAME stop`，数据会存放在 `DIR/ai-agent-profile-NAME`。
 
-- 请用私有目录，文件系统须支持 `overlay2`，例如 ext4。请避免使用网络存储。挂载失败或其他实例持有锁时会停止启动。rootful 和 rootless Docker 请分开存放。容器设有 `DOCKER_HOST` 时会跳过此挂载。
+- 请用私有目录，文件系统须支持 `overlay2`，例如 ext4。请避免使用网络存储。overlay 或 BuildKit 只读挂载失败或其他实例持有锁时会停止启动。rootful 和 rootless Docker 请分开存放。容器设有 `DOCKER_HOST` 时会跳过此挂载。
 - 用 `just setup docker-data` 查看选择。`just setup docker-data off` 在下次停止后禁用挂载并保留文件。已有镜像不会自动迁移。
 - 若要**删除内层 Docker 的所有数据**，包括卷和属于 root 或 subuid 的文件，请先停止容器，在禁用设置或移除镜像前运行 `just setup docker-data clean DIR` 或 `just in NAME docker-data clean DIR`。只会清空选定的子目录，并保留标记文件。
 

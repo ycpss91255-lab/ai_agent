@@ -26,6 +26,13 @@ case "$1" in
       fail "overlay2 cannot mount on $(stat -f -c %T .); choose a local filesystem that supports overlay2"
     fi
     umount "${probe}/merged"
+    if ! mount --rbind "${probe}/lower" "${probe}/merged" ||
+       ! mount -o remount,bind,ro "${probe}/lower" "${probe}/merged"; then
+      if mountpoint -q "${probe}/merged"; then umount "${probe}/merged"; fi
+      rm -rf -- "${probe}"
+      fail "BuildKit cannot create a read-only bind mount here; choose a local filesystem without mount restrictions"
+    fi
+    umount "${probe}/merged"
     rm -rf -- "${probe}"
     dockerd --storage-driver=overlay2 "$@"
     ;;
