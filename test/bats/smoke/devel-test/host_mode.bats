@@ -127,6 +127,8 @@ rootless_daemon() {
   run mode host
   assert_success
   assert_equal "$(cat "${repo}/data/login/enabled")" "codex"
+  bash "${repo}/script/local/setup/memory.sh" login claude
+  assert_equal "$(cat "${repo}/data/login/enabled")" "claude"
   bash "${repo}/script/local/setup/herdr.sh" off
   assert_equal "$(states)" "home login/enabled mode sessions"
   run mode container
@@ -303,7 +305,7 @@ rootless_daemon() {
   mode host no-docker
   sudo install -d -m 0777 /run/user/runtime
   XDG_RUNTIME_DIR=/run/user/runtime start
-  assert_equal "$(service .tmpfs)" '["/run/user/runtime:uid=1234,gid=1235,mode=0700"]'
+  assert_equal "$(service .tmpfs)" '["/run/user/runtime:uid=1234,gid=1235,mode=0700,exec"]'
   XDG_RUNTIME_DIR="${HOME}" start
   assert_equal "$(service .tmpfs)" null
   mode host

@@ -261,6 +261,8 @@ fi
 firewall | diff "/tmp/firewall.$$" - || fail "host mode changes the host's firewall"
 just docker stop
 just setup mode host no-docker
+printf 'probe:\n    #!/bin/sh\n    echo exec-ok\n' >"${HOME}/projects/justfile"
+XDG_RUNTIME_DIR="/run/user/$(id -u)" just run shell -c 'just probe' </dev/null | grep -Fxq exec-ok || fail "no-docker sessions cannot run a shebang recipe"
 just run shell -c '! docker ps && codex sandbox -c "sandbox_mode=\"workspace-write\"" -- sh -c "echo sandbox-ok"' </dev/null | grep -Fxq sandbox-ok || fail "host mode without Docker reaches a Docker, or the Codex sandbox does not start"
 if grep -Fq '"/var/lib/docker"' compose.host.yaml; then fail "host mode mounts the inner Docker data directory"; fi
 if [[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]] && just run shell -c 'sudo true' </dev/null; then fail "sudo works in host mode without Docker"; fi

@@ -31,7 +31,7 @@ setup() {
   ln -s "${outside}" "${root}/link"
   DOCKER_CONFIG="${root}/link/config" TMPDIR="${outside}/tmp" run python3 script/local/check.py "${root}"
   assert_failure
-  assert_output --partial "${outside}/config"
+  assert_line --regexp "^outside DOCKER_CONFIG .* -> ${outside}/config$"
   assert_output --partial "${outside}/tmp"
 }
 
@@ -62,4 +62,13 @@ setup() {
   assert_equal "${JUST_TEMPDIR}" "${TMPDIR}"
   assert_equal "${TMP}" "${TMPDIR}"
   assert_equal "${TEMP}" "${TMPDIR}"
+}
+
+@test "watch rejects the allowed directory and its descendants before running a command" {
+  for dir in "${root}" "${root}/repo"; do
+    run python3 script/local/check.py "${root}" --watch "${dir}" -- touch ran
+    assert_failure
+    assert_output --partial "outside the allowed directory"
+    assert [ ! -e ran ]
+  done
 }

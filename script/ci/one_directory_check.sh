@@ -14,6 +14,17 @@ just setup workspace ~/projects
 just setup memory separate
 just check ..
 just docker build
+mkdir -p "${HOME}/next"
+just setup workspace ~/next
+[[ "$(just run shell -c pwd)" == "${HOME}/next" ]]
+just docker stop
+just setup profile old ~/projects separate
+touch setup.toml
+just docker setup apply
+if output="$(just check .. 2>&1)"; then exit 1; fi
+grep -F 'just in old shell' <<<"${output}"
+just run shell -c true
+just check ..
 for cli in claude codex agy; do just run "${cli}" --version; done
 just check ..
 just setup mount "${outside}" /var/lib/docker ro
