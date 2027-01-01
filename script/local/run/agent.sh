@@ -25,9 +25,8 @@ require_workspace() {
   fi
   mount="$(./script/setup.sh show volumes "${base[@]}" | sed -n 's/^mount_1 = //p' || true)"
   dir="${mount%%:*}"
-  dir="${dir/#\$\{HOME\}/${HOME}}"
-  if [[ "${dir}" == /* && ! -d "${dir}" ]]; then
-    echo "just run: the workspace ${dir} does not exist; choose one with '${hint}'" >&2
+  if [[ -n "${dir}" && "${dir}" != *WS_PATH* && ! ( "${dir}" == /* && -d "${dir}" ) ]]; then
+    echo "just run: the workspace ${dir} is not an existing absolute path; choose one with '${hint}'" >&2
     exit 1
   fi
 }

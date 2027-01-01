@@ -165,10 +165,13 @@ ${compose}[exec][-T][devel][claude][-p][a b] project=me-ai_agent-abc"
 @test "just in refuses to start without the profile's workspace" {
   run profile
   rm "${CALLS}"
-  WORKSPACE="${BATS_TEST_TMPDIR}/gone" run in_profile abc claude
-  assert_failure
-  assert_output --partial "${BATS_TEST_TMPDIR}/gone"
-  assert_output --partial "just setup profile abc"
+  mkdir -p "${HOME}/ws"
+  for workspace in "${BATS_TEST_TMPDIR}/gone" '${HOME}/ws' '~/ws'; do
+    WORKSPACE="${workspace}" run in_profile abc claude
+    assert_failure
+    assert_output --partial "${workspace}"
+    assert_output --partial "just setup profile abc"
+  done
   assert [ ! -e "${CALLS}" ]
 }
 
