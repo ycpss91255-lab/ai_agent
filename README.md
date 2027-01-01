@@ -120,7 +120,7 @@ just docker stop
 - The agents look up memory, trust and history by absolute path, so the workspace keeps its host path. A CLI started in `~/work` moves there; under rootless Docker, shells do too.
 - A token refreshed in the container is refreshed for the host.
 - Changes Claude makes to `~/.claude.json` in the container do not reach the host.
-- Codex runs without its background daemon in the container. Do not start one there with `codex app-server daemon` or `codex remote-control`: its state is in `~/.codex`, so it would overwrite that of the host's daemon.
+- Codex does not start its background daemon by itself in the container. Do not run `codex agents`, `codex app-server daemon` or `codex remote-control` there: they start one, and its state is in `~/.codex`, so it would overwrite that of the host's daemon. Use `codex agents --no-daemon`, or press `←` in Codex, instead.
 
 ## Separate memory and logins
 

@@ -120,7 +120,7 @@ just docker stop
 - agent 以绝对路径查找记忆、信任设置与历史，所以工作区保留主机的路径。在 `~/work` 启动的 CLI 会切换过去；rootless Docker 下，shell 也会。
 - 在容器内更新的 token，主机也会同步更新。
 - 容器内的 Claude 对 `~/.claude.json` 的修改不会写回主机。
-- 容器内的 Codex 不使用后台 daemon。不要在容器内用 `codex app-server daemon` 或 `codex remote-control` 启动它：它的状态放在 `~/.codex`，会覆盖主机 daemon 的状态。
+- 容器内的 Codex 不会自动启动后台 daemon。不要在容器内执行 `codex agents`、`codex app-server daemon` 或 `codex remote-control`：它们会启动 daemon，而 daemon 的状态放在 `~/.codex`，会覆盖主机 daemon 的状态。请改用 `codex agents --no-daemon`，或在 Codex 中按 `←`。
 
 ## 分开记忆与登录
 
