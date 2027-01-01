@@ -28,7 +28,12 @@ for mount in "${mounts[@]}"; do
     exit 1
   fi
   seen["${target}"]=1
-  if [[ "${mount}" == "${root}/memory/"* ]]; then separate=1; fi
+  case "${target}" in
+    '/home/${USER_NAME}/.'* | /run/host-claude)
+      name="${target##*/}"
+      if [[ "${mount%%:*}" == "${root}/memory/${name#.}" ]]; then separate=1; fi
+      ;;
+  esac
 done
 dir="$(mktemp -d)"
 trap 'rm -f -- "${dir}/setup.toml"; rmdir -- "${dir}"' EXIT

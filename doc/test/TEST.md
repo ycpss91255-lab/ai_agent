@@ -1,6 +1,6 @@
 # TEST.md
 
-**230 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**232 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -247,7 +247,7 @@ Runs in both `devel-test` and `runtime-test`.
 
 ## test/bats/smoke/devel-test/upgrade.bats
 
-### Earlier release candidates (4)
+### Earlier release candidates (6)
 
 The fixtures come from rc4 slug and workspace setup, with and without separate memory. Only the slug and workspace path are normalized. The README check also starts containers from both lists.
 
@@ -257,6 +257,8 @@ The fixtures come from rc4 slug and workspace setup, with and without separate m
 | `rc4 separate gains private gh storage without importing a host login` | Create storage under the checkout |
 | `upgrade preserves custom sources and extra mounts and restores other missing defaults` | Restore the read-only snapshot alongside gh |
 | `an explicit omission keeps a default mount out` | Respect a target marked with omit-mount |
+| `a custom mount under memory does not change shared mode during startup` | Ignore unrelated sources |
+| `startup uses private storage for new home mounts and keeps their access mode` | Add a new read-only default to the test configuration |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
