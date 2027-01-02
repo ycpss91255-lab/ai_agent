@@ -17,8 +17,13 @@
 #   local-hello:
 #       @./local.sh
 
-mod? run 'run/justfile.run'
 mod? setup 'setup/justfile.setup'
+
+[doc('Start claude, codex, agy or shell, or run one quoted Bash command in the container.')]
+[no-exit-message]
+[positional-arguments]
+run *args:
+    @exec "{{justfile_directory()}}/script/local/run/agent.sh" "$@"
 
 [doc('Use a profile: just in NAME claude|codex|agy|shell|stop|mount|home|herdr|sessions|mode|docker-data.')]
 [no-exit-message]

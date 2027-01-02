@@ -5,6 +5,10 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `just run "cd ~/projects/my-project && claude -r"` runs a Bash command in the container. With herdr enabled, the first recognized CLI supplies the host process name (#149).
+
 ### Fixed
 
 - `just setup memory separate` warns when custom sources or extra mounts keep directories outside separate memory. The four READMEs cover these exceptions, host login selection, conversation history, profile overrides, archive updates and safe cleanup (#144).

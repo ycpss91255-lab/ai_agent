@@ -49,6 +49,7 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just docker build` | base | `readme`、`release-archive` | |
 | `just docker build test` | base | `docker-build` | build worker 直接建置同一個 target |
 | `just docker setup apply` | base | `release-archive` | |
+| `just run "cd ~/projects/my-project && claude -r"` | ai_agent | `docker-build`、`readme` | Bats 檢查程序名稱、引號、TTY、退出碼與缺少掛載的提示。readme 以 `--version` 代替互動選單 |
 | `just run shell` | ai_agent | `readme` | 另以 rc4 共用與分開記憶的設定檢查升級只補新 gh 掛載，移除的登入目錄保持隔離。容器停止時先啟動；在 shell 中切換到專案目錄並啟動 CLI。以本機假模型檢查三個 Claude Code、三個 Codex 分別在不同 worktree 提交 |
 | `claude --resume` | Claude Code | 手動 | 互動選單。readme 以假模型和指定的 session ID 檢查接續對話 |
 | `codex resume` | Codex | 手動 | 互動選單。readme 以假模型和 codex exec resume 檢查接續對話 |
