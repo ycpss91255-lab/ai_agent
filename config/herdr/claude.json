@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}],
+    "PermissionRequest": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}],
+    "PreToolUse": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}],
+    "PostToolUse": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}],
+    "Interrupt": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}],
+    "PostToolUseFailure": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}],
+    "StopFailure": [{"hooks": [{"type": "command", "command": "/usr/local/bin/herdr-run"}]}]
+  }
+}

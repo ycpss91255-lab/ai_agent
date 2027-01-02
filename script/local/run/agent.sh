@@ -111,6 +111,7 @@ if [[ "${HERDR_ENV:-}" == 1 ]] && ./script/local/run/enabled.sh herdr; then
         [[ "${variable}" != HERDR_BIN_PATH ]] || variable=HERDR_BIN_PATH=/usr/local/bin/herdr
         options+=(-e "${variable}")
       done
+      if [[ "$1" == as-host-user ]]; then options+=(-e AI_AGENT_HERDR_SHELL=1); fi
     else
       echo "just run: this container was started without this herdr; to use it, run '${stop}', then start again from a herdr pane" >&2
     fi
