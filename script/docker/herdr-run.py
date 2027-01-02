@@ -94,6 +94,7 @@ def mounted(mounts, env, argv):
         os.setgid(int(os.environ["SUDO_GID"]))
         os.setuid(int(os.environ["SUDO_UID"]))
     environment = json.loads(Path(env).read_text())
+    Path(env).unlink()
     if not root:
         argv = ["/usr/bin/setpriv", "--inh-caps=-all", "--ambient-caps=-all", "--", *argv]
     os.execve(argv[0], argv, environment)
@@ -104,14 +105,20 @@ def launch(argv):
     os.environ.pop("AI_AGENT_HERDR_SHELL", None)
     os.environ["AI_AGENT_HERDR_CLI"] = cli
     with tempfile.TemporaryDirectory() as tmp:
-        argv = private_command(cli, argv, Path(tmp))
+        command = private_command(cli, argv.copy(), Path(tmp))
         report(cli, "idle")
         try:
-            child = subprocess.Popen(argv)
+            child = subprocess.Popen(command)
             for sig in (signal.SIGHUP, signal.SIGTERM):
                 signal.signal(sig, lambda signum, frame: child.send_signal(signum))
             signal.signal(signal.SIGINT, signal.SIG_IGN)
             status = child.wait()
+            if status and (Path(tmp) / "environment").exists():
+                print(f"{cli}: cannot mount private hooks, starting with original hooks", file=sys.stderr)
+                signal.signal(signal.SIGINT, signal.SIG_DFL)
+                child = subprocess.Popen(argv)
+                signal.signal(signal.SIGINT, signal.SIG_IGN)
+                status = child.wait()
             return status if status >= 0 else 128 - status
         finally:
             report(cli, "release")
