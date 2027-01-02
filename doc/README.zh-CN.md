@@ -255,6 +255,7 @@ just in work stop
 
 - 主机需有可执行的 herdr。`HERDR_SOCKET_PATH` 须指向专用目录内有效的 socket，例如 `$XDG_RUNTIME_DIR/herdr/herdr.sock`。容器会挂入整个目录。
 - herdr 会列出 `just run claude`、`just run codex`、`just run agy`，以及 `just in NAME` 启动的 CLI，并显示状态：`working`；`blocked` 表示 agent 正在等待批准；`idle` 或 `done`。脚本可使用 `herdr agent list`、`herdr agent get` 或 `herdr agent wait`。
+- 整串命令或 `just run shell -c` 如果能识别 CLI，herdr 会使用原生名称。如果未识别出 CLI，之后在 shell 中启动的 CLI 会使用下列自定义名称。
 - 在 `just run shell` 或 profile 的 shell 中，每个 pane 启动一个 CLI。名称为 `container-claude`、`container-codex` 或 `container-agy`。启动时及每轮结束上报 `idle`，工作时上报 `working`，退出时释放 pane。Claude Code 和 Codex 收到 `PermissionRequest` 时上报 `blocked`。agy 没有等待批准的 hook，等待时仍可能显示工作中。
 - 从 shell 启动时保留 `HERDR_*`，只在独立挂载空间屏蔽已安装的 herdr session 脚本，不改写共享配置。如果挂载失败，CLI 会沿用原来的 hook，状态可能停止更新。直接启动保持原生识别。如果 `~/.gemini/config/hooks.json` 不存在或格式错误，agy 仅上报启动与退出。已在运行的 agy server 可能沿用先前的 hook。
 - herdr 打开的 pane 是主机上的 shell。要从那里启动容器中的 agent，请在 checkout 中使用 `just run`。

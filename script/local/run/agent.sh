@@ -37,7 +37,6 @@ command_cli() {
 }
 
 cli=
-command_line=
 case "${1:-}" in
   claude | codex | agy) cli="$1" ;;
   shell) shift; set -- as-host-user bash "$@" ;;
@@ -48,8 +47,7 @@ case "${1:-}" in
       (( $# == 0 )) && exit 0
       exit 2
     fi
-    command_line="$1"
-    set -- as-host-user bash -c -- "${command_line}" 'just run (container, check mounts with just setup mount)'
+    set -- as-host-user bash -c -- "$1" 'just run (container, check mounts with just setup mount)'
     ;;
 esac
 
@@ -156,18 +154,22 @@ fi
 if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then options+=(-e SSH_AUTH_SOCK); fi
 process=()
 if [[ "${HERDR_ENV:-}" == 1 ]] && ./script/local/run/enabled.sh herdr; then
+  if [[ "$1" == as-host-user && "${2:-}" == bash && "${3:-}" == -c ]]; then
+    command_line="${4:-}"
+    if [[ "${command_line}" == -- ]]; then command_line="${5:-}"; fi
+    cli="$(command_cli "${command_line}")"
+  fi
+  if [[ -n "${cli}" ]]; then process=(--process-name "${cli}"); fi
   if ./script/local/run/herdr_dir.sh >/dev/null; then
     if ./script/local/run/compose.sh exec -T -u root devel test -S "${HERDR_SOCKET_PATH}" </dev/null >/dev/null 2>&1; then
       for variable in "${!HERDR_@}"; do
         [[ "${variable}" != HERDR_BIN_PATH ]] || variable=HERDR_BIN_PATH=/usr/local/bin/herdr
         options+=(-e "${variable}")
       done
-      if [[ "$1" == as-host-user ]]; then options+=(-e AI_AGENT_HERDR_SHELL=1); fi
+      if [[ -z "${cli}" ]]; then options+=(-e AI_AGENT_HERDR_SHELL=1); fi
     else
       echo "just run: this container was started without this herdr; to use it, run '${stop}', then start again from a herdr pane" >&2
     fi
   fi
-  if [[ -n "${command_line}" ]]; then cli="$(command_cli "${command_line}")"; fi
-  if [[ -n "${cli}" ]]; then process=(--process-name "${cli}"); fi
 fi
 exec ./script/local/run/compose.sh "${process[@]}" exec "${options[@]}" devel "$@"
