@@ -185,7 +185,8 @@ agent にホストの別のディレクトリを使わせるには、それを�
 
 - `~/.claude.json`、`~/.gitconfig`、`~/.ssh` はコピーではなくホストのファイルなので、変更はホストに反映されます。ワークスペースは絶対パスだけにあり、`~/work` にはありません。
 - [メモリとログインの分離](#メモリとログインを分ける)も使えます。分けたディレクトリがホストのディレクトリを覆います。
-- シェルはホストの `~/.bashrc` を読み込み、コンテナで動くものであれば `~/.local/bin` のプログラムも使えます。シェルで入力した `claude`、`codex`、`agy` は、image のものです。内側の Docker は `~/.docker` を使いません。その context と credential helper はホストのものなので、`DOCKER_CONFIG` は別の場所を指します。`~/.gitconfig` にある `gh` のパスがコンテナにない場合があるため、`GIT_CONFIG_*` 変数で image の `gh` を追加します。
+- Bash は起動方法に応じてホストの `~/.bashrc` や `~/.profile` を読み込みます。そこで `~/.local/bin` が先頭に追加されても、直接起動した場合も、一連のコマンドやシェルで実行した場合も、`claude`、`codex`、`agy` は image で固定したバージョンを使います。ホストのほかのツールは検索パスに残ります。Bash は設定を読み込んだ後にコンテナの `DOCKER_HOST` を復元します。Docker は内側のデーモンに接続し、ホストモードでは選択したホストのソケットに接続します。
+- 内側の Docker は `~/.docker` を使いません。その context と credential helper はホストのものなので、`DOCKER_CONFIG` は別の場所を指します。`~/.gitconfig` にある `gh` のパスがコンテナにない場合があるため、`GIT_CONFIG_*` 変数で image の `gh` を追加します。
 - コンテナからは Wi-Fi 名や VPN が見えないため、それらを調べる `~/.ssh/config` の `Match exec` ルールは適用されません。その前に、`Match host NAME exec "test -e /.dockerenv"` で始まるコンテナ用の固定ルールを追加してください。
 - Docker Compose 2.24.4 以降が必要です。
 

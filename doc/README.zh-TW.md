@@ -185,7 +185,8 @@ just docker stop
 
 - `~/.claude.json`、`~/.gitconfig` 與 `~/.ssh` 是主機的檔案，不是副本，所以修改會寫回主機。工作區只在它的絕對路徑，不在 `~/work`。
 - [分開記憶與登入](#分開記憶與登入)仍然有效：分開的目錄會蓋住主機的目錄。
-- shell 會讀取主機的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器執行的程式。在 shell 中輸入的 `claude`、`codex` 與 `agy` 仍是 image 的版本。內層 Docker 不使用 `~/.docker`，因為其中的 context 與 credential helper 屬於主機；`DOCKER_CONFIG` 會指向別處。`GIT_CONFIG_*` 變數會加上 image 的 `gh`，因為 `~/.gitconfig` 中 `gh` 的路徑在容器內可能不存在。
+- Bash 會依啟動方式讀取主機的 `~/.bashrc` 或 `~/.profile` 等設定檔。即使這些檔案把 `~/.local/bin` 排在最前面，直接啟動、執行整串指令或在 shell 中輸入的 `claude`、`codex` 與 `agy` 都使用 image 固定的版本。其他主機工具仍在搜尋路徑中。Bash 讀完設定後會還原容器的 `DOCKER_HOST`，讓 Docker 連到內層 daemon，主機模式則使用選定的主機 socket。
+- 內層 Docker 不使用 `~/.docker`，因為其中的 context 與 credential helper 屬於主機；`DOCKER_CONFIG` 會指向別處。`GIT_CONFIG_*` 變數會加上 image 的 `gh`，因為 `~/.gitconfig` 中 `gh` 的路徑在容器內可能不存在。
 - 容器偵測不到 Wi-Fi 名稱或 VPN，所以 `~/.ssh/config` 中檢查它們的 `Match exec` 規則不會生效。請在這些規則之前加上容器用的固定規則，以 `Match host NAME exec "test -e /.dockerenv"` 開頭。
 - 需要 Docker Compose 2.24.4 以上。
 

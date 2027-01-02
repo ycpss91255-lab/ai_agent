@@ -420,7 +420,11 @@ RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/agy
 ENV PATH="/opt/agent-cli/bin:${PATH}"
 RUN echo "PATH=\"/opt/agent-cli/bin:\${PATH}\"" > /etc/profile.d/agent-cli.sh
 COPY config/shell/bash.bashrc /etc/agent-cli.bashrc
-RUN echo ". /etc/agent-cli.bashrc" >> /etc/bash.bashrc
+COPY config/shell/startup.bash /etc/agent-cli/startup.bash
+COPY config/shell/user-startup.bash /etc/agent-cli/.bashrc
+RUN ln -s .bashrc /etc/agent-cli/.bash_profile && \
+    echo ". /etc/agent-cli.bashrc" >> /etc/bash.bashrc && \
+    echo "if [ -n \"\${BASH_VERSION:-}\" ] && shopt -q login_shell; then . /etc/agent-cli/startup.bash; fi" >> /etc/profile
 
 # The repo's BRINGUP -- not the container ENTRYPOINT. base's orchestrator
 # (below) is, and it SOURCES this file, so it holds only the repo's own
