@@ -139,7 +139,8 @@ These are the commands you need:
 | `just docker build` | Build the image again after an update; a running container keeps the old one until `just docker stop` |
 
 - Everything else is optional: [separate memory](#separate-memory-and-logins), [several workspaces](#several-workspaces), [host mode](#host-mode) and [configuration](#configuration).
-- To start in one project, open a shell with `just run shell`, then run `cd my-project` and `claude`.
+- Run a whole Bash command in the container with `just run "cd ~/projects/my-project && claude -r"`. Use outer single quotes to keep the host shell from expanding variables and command substitutions. If the directory is missing, check the path, then use `just setup mount DIR` and `just docker stop` if needed.
+- With herdr enabled, the host process takes the name of the first recognizable command among `claude`, `codex` and `agy`, even if Bash later skips it. If none is recognized, herdr treats it like `just run shell`.
 - Use one terminal or SSH connection per agent. Keep the main repository and all three Git worktrees in the workspace. In each shell, change to a different worktree on its own branch. Even with separate memory, the three processes share settings and logins. [Tests and limits](doc/test/TEST.md#concurrent-clis) cover three Claude Code or three Codex sessions. We could only test `agy` up to login.
 - Exit a CLI or shell before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
 - In a [herdr](https://herdr.dev) pane, use the same `just run` commands. To let the agents use herdr too, see [herdr](#herdr).

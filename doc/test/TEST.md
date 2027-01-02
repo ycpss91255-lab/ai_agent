@@ -1,6 +1,6 @@
 # TEST.md
 
-**245 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**248 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -301,6 +301,9 @@ The fixtures come from rc4 slug and workspace setup, with and without separate m
 
 | Test | Description |
 |------|-------------|
+| `just run executes one command line with container Bash and returns its status` | Container home, quoting, non-TTY, exit code and missing mount hint |
+| `just run keeps terminal options and the original CLI and shell arguments` | TTY and argument boundaries |
+| `herdr sees the first CLI command and ignores arguments and quoted text` | Host process name with herdr enabled and disabled |
 | `just run starts the container first when it is not running` | Arguments are passed on |
 | `just run asks for a build when the container does not become ready` | The image is older; the CLI starts after 5 seconds |
 | `just run gives the gh hint when it starts the container and not when it enters` | A failing check does not stop the start |
