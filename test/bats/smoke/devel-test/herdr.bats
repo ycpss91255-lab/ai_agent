@@ -5,6 +5,7 @@ setup() {
   unset "${!HERDR_@}"
   export HOME="${BATS_TEST_TMPDIR}/home" PATH="${BATS_TEST_TMPDIR}:$PATH"
   mkdir -p "$HOME/.gemini/config"
+  export AS_HOST_USER=1
   export HERDR_ENV=1 HERDR_PANE_ID=w1:p2 HERDR_SOCKET_PATH="$HOME/socket"
   export HERDR_BIN_PATH="$BATS_TEST_TMPDIR/herdr" AI_AGENT_HERDR_SHELL=1
   cat >"$HERDR_BIN_PATH" <<'SCRIPT'
