@@ -300,6 +300,11 @@ for before in none codex; do
   else
     grep -Fq "\"${HOME}/extra\"" setup.local.toml || fail "the test did not set a mount of its own"
     diff "/tmp/own.$$" setup.local.toml || fail "just setup mode container does not restore the user's own mounts"
+    echo custom >"${HOME}/extra/marker"
+    just setup memory separate 2>"${HOME}/memory.log"
+    grep -Fq "/.codex is not separated (custom source: ${HOME}/extra)" "${HOME}/memory.log" || fail "missing custom Codex mount warning"
+    just run shell -c 'grep -Fxq custom "${HOME}/.codex/marker"' </dev/null || fail "separate replaced the custom Codex mount"
+    just docker stop
   fi
 done
 cp "/tmp/conf.$$" setup.local.toml
