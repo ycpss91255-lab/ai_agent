@@ -121,3 +121,11 @@ pane release-agent $args"
     rm "$HOME/mask"
   done
 }
+
+@test "unavailable namespaces leave the CLI usable without injecting hooks" {
+  printf '#!/bin/bash\nexit 1\n' >"$BATS_TEST_TMPDIR/unshare"
+  run herdr-run "$BATS_TEST_TMPDIR/codex" 'two words'
+  assert_failure 37
+  assert_output --partial "cannot mount"
+  assert_equal "$(wc -l <"$HOME/log")" 2
+}
