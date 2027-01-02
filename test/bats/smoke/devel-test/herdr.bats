@@ -8,6 +8,17 @@ setup() {
   export AS_HOST_USER=1
   export HERDR_ENV=1 HERDR_PANE_ID=w1:p2 HERDR_SOCKET_PATH="$HOME/socket"
   export HERDR_BIN_PATH="$BATS_TEST_TMPDIR/herdr" AI_AGENT_HERDR_SHELL=1
+  cat >"$BATS_TEST_TMPDIR/bwrap" <<'SCRIPT'
+#!/bin/bash
+while [[ "$1" != -- ]]; do
+  if [[ "$1" == --ro-bind && "$3" == /etc/codex ]]; then cp "$2/hooks.json" "$HOME/merged"; fi
+  if [[ "$1" == --ro-bind && "$3" == "$HOME/.gemini/config/hooks.json" ]]; then cp "$2" "$HOME/merged"; fi
+  shift
+done
+shift
+exec "$@"
+SCRIPT
+  chmod +x "$BATS_TEST_TMPDIR/bwrap"
   cat >"$HERDR_BIN_PATH" <<'SCRIPT'
 #!/bin/bash
 echo "$*" >>"$HOME/log"
@@ -20,7 +31,7 @@ set -eu
 [[ -z "${HERDR_ENV:-}" && "$HERDR_SOCKET_PATH" == "$HOME/socket" ]]
 case ${0##*/} in
   claude) [[ "$1" == --settings ]]; file="$2"; shift 2 ;;
-  codex) file=/etc/codex/hooks.json ;;
+  codex) file="$HOME/merged" ;;
   agy) [[ "$1" == --no-server ]]; shift; file="$HOME/merged" ;;
 esac
 [[ "$1" == 'two words' ]]
@@ -56,16 +67,6 @@ pane release-agent $args"
 @test "agy merges private hooks without claiming approval detection" {
   file="$HOME/.gemini/config/hooks.json"
   echo '{"existing":{"Stop":[]}}' >"$file"
-  cat >"$BATS_TEST_TMPDIR/bwrap" <<'SCRIPT'
-#!/bin/bash
-while [[ "$1" != -- ]]; do
-  if [[ "$1" == --ro-bind && "$3" == "$HOME/.gemini/config/hooks.json" ]]; then cp "$2" "$HOME/merged"; fi
-  shift
-done
-shift
-exec "$@"
-SCRIPT
-  chmod +x "$BATS_TEST_TMPDIR/bwrap"
   run herdr-run "$BATS_TEST_TMPDIR/agy" 'two words' PreInvocation Stop
   assert_failure 37
   assert_equal "$(cat "$file")" '{"existing":{"Stop":[]}}'
@@ -78,6 +79,7 @@ pane release-agent $args"
 }
 
 @test "direct launches and shells without herdr do not self-report" {
+  refute test -e /etc/codex/hooks.json
   for cli in claude codex agy; do
     AI_AGENT_HERDR_SHELL="" run /opt/agent-cli/bin/"$cli" --version
     assert_success
