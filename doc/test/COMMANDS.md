@@ -26,7 +26,7 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup home off` | ai_agent | `readme` | |
 | `just in NAME mount` | ai_agent | `docker-build` | 單元測試 |
 | `just in NAME home` | ai_agent | `docker-build` | 檢查獨立記憶的 profile 會補齊掛載點 |
-| `just setup herdr on` | ai_agent | `readme` | CI 沒有 herdr；檢查 CLI 照常啟動並提示，實機以獨立的 herdr session 手動驗證 |
+| `just setup herdr on` | ai_agent | `readme`、`docker-build` | 測試僅 shell 啟用回報，直接啟動維持原生辨識。 CI 沒有 herdr；檢查 CLI 照常啟動並提示，實機以獨立的 herdr session 手動驗證 |
 | `just setup herdr off` | ai_agent | `readme` | 檢查恢復原本的行為 |
 | `just setup sessions on` | ai_agent | `readme` | 檢查共用 socket 目錄與容器的 pid 起點；訊息以假的 API 手動驗證 |
 | `just setup sessions off` | ai_agent | `docker-build` | |
@@ -49,8 +49,9 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just docker build` | base | `readme`、`release-archive` | |
 | `just docker build test` | base | `docker-build` | build worker 直接建置同一個 target |
 | `just docker setup apply` | base | `release-archive` | |
-| `just run "cd ~/projects/my-project && claude -r"` | ai_agent | `docker-build`、`readme` | Bats 檢查程序名稱、引號、TTY、退出碼與缺少掛載的提示。readme 以 `--version` 代替互動選單 |
-| `just run shell` | ai_agent | `readme` | 另以 rc4 共用與分開記憶的設定檢查升級只補新 gh 掛載，移除的登入目錄保持隔離。容器停止時先啟動；在 shell 中切換到專案目錄並啟動 CLI。以本機假模型檢查三個 Claude Code、三個 Codex 分別在不同 worktree 提交 |
+| `just run shell` | ai_agent | `readme`、`docker-build` | 用替身驗證 herdr 自訂名稱、狀態與離開釋放，驗證子程序保留 herdr 變數與 sudo 權限，agy 設定不存在時不建立檔案。另以 rc4 共用與分開記憶的設定檢查升級只補新 gh 掛載，移除的登入目錄保持隔離。容器停止時先啟動；在 shell 中切換到專案目錄並啟動 CLI。以本機假模型檢查三個 Claude Code、三個 Codex 分別在不同 worktree 提交 |
+| `just run shell -c` | ai_agent | `docker-build` | Bats 檢查原生辨識與容器回報只啟用一種 |
+| `just run "cd ~/projects/my-project && claude -r"` | ai_agent | `docker-build`、`readme` | Bats 檢查整串指令與 `just run shell -c` 的原生辨識和容器回報互斥、程序名稱、引號、TTY、退出碼與缺少掛載的提示。readme 以 `--version` 代替互動選單 |
 | `claude --resume` | Claude Code | 手動 | 互動選單。readme 以假模型和指定的 session ID 檢查接續對話 |
 | `codex resume` | Codex | 手動 | 互動選單。readme 以假模型和 codex exec resume 檢查接續對話 |
 | `mkdir -p ~/projects/abc_ws ~/projects/work_ws` | coreutils | `readme` | 在建立 profile 前建立工作區 |

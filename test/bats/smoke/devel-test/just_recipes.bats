@@ -102,6 +102,29 @@ two words"
   assert_output docker
 }
 
+@test "herdr uses exactly one reporting path for command strings and shell -c" {
+  run_checkout
+  mkdir data
+  touch data/herdr
+  export HERDR_ENV=1 HERDR_SOCKET_PATH=/h/herdr.sock HERDR_PANE_ID=w1:p2
+  for mode in command shell; do
+    args=()
+    if [[ "${mode}" == shell ]]; then args=(shell -c); fi
+    for cli in claude codex agy; do
+      run just run "${args[@]}" "cd ~/project && ${cli}" </dev/null
+      assert_success
+      run tail -n 1 "${CALLS}"
+      assert_output --partial "[--process-name][${cli}]"
+      refute_output --partial AI_AGENT_HERDR_SHELL
+    done
+    run just run "${args[@]}" 'echo "claude"; exec bash' </dev/null
+    assert_success
+    run tail -n 1 "${CALLS}"
+    refute_output --partial '[--process-name]'
+    assert_output --partial '[AI_AGENT_HERDR_SHELL=1]'
+  done
+}
+
 @test "just run starts the container first when it is not running" {
   run bash "${repo}/script/local/run/agent.sh" claude -p "a b" </dev/null
   assert_success
@@ -205,11 +228,15 @@ STUB
   touch "${repo}/data/herdr"
   run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
+  run bash "${repo}/script/local/run/agent.sh" as-host-user bash </dev/null
+  assert_success
   HERDR_ENV="" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
   assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][claude]
 [exec][-T][-u][root][devel][test][-S][/h/herdr.sock]
 [--process-name][claude][exec][-T][-e][HERDR_BIN_PATH=/usr/local/bin/herdr][-e][HERDR_ENV][-e][HERDR_PANE_ID][-e][HERDR_SOCKET_PATH][devel][claude]
+[exec][-T][-u][root][devel][test][-S][/h/herdr.sock]
+[exec][-T][-e][HERDR_BIN_PATH=/usr/local/bin/herdr][-e][HERDR_ENV][-e][HERDR_PANE_ID][-e][HERDR_SOCKET_PATH][-e][AI_AGENT_HERDR_SHELL=1][devel][as-host-user][bash]
 [exec][-T][devel][claude]"
 }
 

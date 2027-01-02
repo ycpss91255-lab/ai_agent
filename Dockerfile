@@ -412,6 +412,9 @@ COPY --chmod=0755 script/docker/seed-claude-json.sh /usr/local/bin/seed-claude-j
 COPY --chmod=0755 script/docker/with-host-codex.sh /usr/local/bin/with-host-codex
 COPY --chmod=0755 script/docker/runc-rootless.sh /usr/local/bin/runc-rootless
 COPY --chmod=0755 script/docker/docker-data.sh /usr/local/bin/docker-data
+COPY --chmod=0755 script/docker/herdr-run.py /usr/local/bin/herdr-run
+COPY config/herdr /etc/agent-cli
+COPY config/codex/config.toml /etc/agent-cli/codex/config.toml
 COPY --chmod=0755 script/docker/agent-cli.sh /opt/agent-cli/bin/claude
 RUN ln -s claude /opt/agent-cli/bin/codex && ln -s claude /opt/agent-cli/bin/agy
 ENV PATH="/opt/agent-cli/bin:${PATH}"

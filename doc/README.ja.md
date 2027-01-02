@@ -255,7 +255,9 @@ just in work stop
 
 - ホストに実行可能な herdr が必要です。`HERDR_SOCKET_PATH` には専用ディレクトリ内の有効なソケット（例 `$XDG_RUNTIME_DIR/herdr/herdr.sock`）を指定します。ディレクトリ全体がマウントされます。
 - herdr は `just run claude`、`just run codex`、`just run agy` と、`just in NAME` で起動した CLI を状態とともに一覧に出します。状態は `working`、承認待ちの `blocked`、`idle`、`done` です。スクリプトでは `herdr agent list`、`herdr agent get`、`herdr agent wait` を使えます。
-- `just run shell` の中で起動した CLI は、herdr の一覧に出ません。
+- コマンド文字列または `just run shell -c` から CLI を識別できる場合、herdr はその CLI 本来の名前を使います。識別できない場合、シェル内で後から起動した CLI には以下のカスタム名が付きます。
+- `just run shell` または profile のシェルでは、pane ごとに CLI を 1 つ起動してください。`container-claude`、`container-codex`、`container-agy` の名前で表示されます。起動時と各ターンの終了時に `idle`、作業中に `working` を報告し、終了時に pane を解放します。Claude Code と Codex は `PermissionRequest` で `blocked` を報告します。agy には承認待ちの hook がなく、待機中も作業中と表示されることがあります。
+- シェルから起動すると `HERDR_*` を保持し、専用のマウント名前空間でインストール済みの herdr session スクリプトを隠します。共有設定は書き換えません。マウントに失敗すると CLI は元の hook で起動し、状態の更新が止まる場合があります。直接起動では従来の自動認識を維持します。`~/.gemini/config/hooks.json` がないか無効な場合、agy は起動と終了のみを報告します。起動済みの agy server は以前の hook を使い続ける場合があります。
 - herdr が開く pane はホストのシェルです。そこからコンテナ内の agent を起動するには、checkout で `just run` を使います。
 - コンテナが herdr の外、または別の herdr セッションから起動されていた場合、`just run` はその旨を表示し、herdr なしで CLI を起動します。`just docker stop` を実行してから、その pane で起動してください。herdr を更新した後も同じです。
 - herdr を再起動すると、Claude Code と Codex の integration は、コンテナ内ではなくホスト上で会話を再開します。これを防ぐには、herdr の設定ファイルの `[session]` に `resume_agents_on_restore = false` を設定します。

@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "[ \"$AI_AGENT_HERDR_CLI\" != codex ] || /usr/local/bin/herdr-run"}]}],
+    "PermissionRequest": [{"hooks": [{"type": "command", "command": "[ \"$AI_AGENT_HERDR_CLI\" != codex ] || /usr/local/bin/herdr-run"}]}],
+    "PreToolUse": [{"hooks": [{"type": "command", "command": "[ \"$AI_AGENT_HERDR_CLI\" != codex ] || /usr/local/bin/herdr-run"}]}],
+    "PostToolUse": [{"hooks": [{"type": "command", "command": "[ \"$AI_AGENT_HERDR_CLI\" != codex ] || /usr/local/bin/herdr-run"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "[ \"$AI_AGENT_HERDR_CLI\" != codex ] || /usr/local/bin/herdr-run"}]}],
+    "Interrupt": [{"hooks": [{"type": "command", "command": "[ \"$AI_AGENT_HERDR_CLI\" != codex ] || /usr/local/bin/herdr-run"}]}]
+  }
+}

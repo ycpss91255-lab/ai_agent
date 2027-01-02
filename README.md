@@ -255,7 +255,9 @@ With `just setup herdr on`, the agents in the container can use the `herdr` of t
 
 - Use an executable herdr on the host. `HERDR_SOCKET_PATH` must point to a live socket in a dedicated directory, such as `$XDG_RUNTIME_DIR/herdr/herdr.sock`. The container mounts the entire directory.
 - herdr lists `just run claude`, `just run codex` and `just run agy`, and `just in NAME` with a CLI, with their state: `working`, `blocked` when the agent waits for approval, `idle` or `done`. Use `herdr agent list`, `herdr agent get` or `herdr agent wait` in scripts.
-- herdr does not list a CLI that you start inside `just run shell`.
+- For a quoted command or `just run shell -c`, herdr uses the native CLI name when recognized. Otherwise a CLI started later in the shell uses the custom names below.
+- Inside `just run shell` or a profile shell, run one CLI per pane. It appears as `container-claude`, `container-codex` or `container-agy`. It reports `idle` at startup and after a turn, `working` during a turn and releases the pane on exit. Claude Code and Codex report `blocked` on `PermissionRequest`. agy has no approval hook and can still show as working while waiting.
+- Shell launches preserve `HERDR_*` and mask the installed herdr session script in a private mount namespace. Shared settings stay unchanged. If the mount fails, the CLI starts with its original hooks and status updates may stop. Direct launches keep native detection. agy only reports startup and exit when `~/.gemini/config/hooks.json` is missing or invalid. A running agy server may still use its earlier hooks.
 - A pane that herdr opens is a shell on the host. To start an agent in the container from there, use `just run` in the checkout.
 - If the container was started outside herdr, or from another herdr session, `just run` says so and starts the CLI without herdr. Run `just docker stop`, then start it from the pane. Do the same after an update of herdr.
 - When herdr restarts, its Claude Code and Codex integrations resume the conversation on the host, not in the container. To prevent this, set `resume_agents_on_restore = false` under `[session]` in the configuration of herdr.
