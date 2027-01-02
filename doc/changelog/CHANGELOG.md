@@ -12,6 +12,8 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- With the whole home mounted, Bash startup files can no longer put host CLIs ahead of the image wrappers or redirect Docker away from the inner daemon or selected host socket (#146).
+
 - `just setup memory separate` warns when custom sources or extra mounts keep directories outside separate memory. The four READMEs cover these exceptions, host login selection, conversation history, profile overrides, archive updates and safe cleanup (#144).
 
 ## [v3.0.0]

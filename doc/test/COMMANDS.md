@@ -22,7 +22,7 @@ README 新增或修改指令時，在這裡加上對應的一列；`readme` job 
 | `just setup docker-data clean DIR` | ai_agent | `readme` | 停止後清空指定的專用子目錄 |
 | `just in NAME docker-data DIR` | ai_agent | `docker-build` | 每個 profile 獨立選擇 |
 | `just in NAME docker-data clean DIR` | ai_agent | 手動 | 只清理該 profile |
-| `just setup home` | ai_agent | `readme`、`docker-build` | 檢查獨立記憶的掛載點、CLI、`git`、`gh`、`ssh` 與分開的登入；主機的檔案內容、擁有者與權限不變 |
+| `just setup home` | ai_agent | `readme`、`docker-build` | 檢查主機 `~/.bashrc` 與 `~/.profile` 不影響直接啟動、整串指令與 shell 的 CLI 版本及內層 Docker，並檢查獨立記憶的掛載點、`git`、`gh`、`ssh` 與分開的登入；主機的檔案內容、擁有者與權限不變 |
 | `just setup home off` | ai_agent | `readme` | |
 | `just in NAME mount` | ai_agent | `docker-build` | 單元測試 |
 | `just in NAME home` | ai_agent | `docker-build` | 檢查獨立記憶的 profile 會補齊掛載點 |

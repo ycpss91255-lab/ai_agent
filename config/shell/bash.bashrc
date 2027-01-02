@@ -4,6 +4,6 @@ if [[ "${EUID}" != 0 && -z "${AS_HOST_USER:-}" ]] && read -r _ _host_uid _ <"${A
   exec as-host-user bash "${_argv[@]:1}"
 fi
 unset _host_uid
-claude() { /opt/agent-cli/bin/claude "$@"; }
-codex() { /opt/agent-cli/bin/codex "$@"; }
-agy() { /opt/agent-cli/bin/agy "$@"; }
+if ! shopt -q login_shell; then
+  . /etc/agent-cli/startup.bash
+fi

@@ -185,7 +185,8 @@ With the home directory:
 
 - `~/.claude.json`, `~/.gitconfig` and `~/.ssh` are the host's files, not copies, so changes reach the host. The workspace is only at its absolute path, not at `~/work`.
 - [Separate memory and logins](#separate-memory-and-logins) still work: their directories cover the host's.
-- Shells read the host's `~/.bashrc` and can use `~/.local/bin`, if its programs run in the container. `claude`, `codex` and `agy` typed in a shell are still the image's. The inner Docker does not use `~/.docker`, whose contexts and credential helpers belong to the host: `DOCKER_CONFIG` points elsewhere. `GIT_CONFIG_*` variables add the image's `gh`, because the path of `gh` in `~/.gitconfig` may not exist in the container.
+- Bash reads the host's startup files, including `~/.bashrc` or `~/.profile` when applicable. Even if they put `~/.local/bin` first, direct launches, whole commands and shell sessions use the image's pinned `claude`, `codex` and `agy`. Other host tools remain on the search path. Bash restores the container's `DOCKER_HOST` after startup so Docker uses its inner daemon or the selected host socket in host mode.
+- The inner Docker does not use `~/.docker`, whose contexts and credential helpers belong to the host: `DOCKER_CONFIG` points elsewhere. `GIT_CONFIG_*` variables add the image's `gh`, because the path of `gh` in `~/.gitconfig` may not exist in the container.
 - The container cannot see the Wi-Fi name or the VPN, so `Match exec` rules in `~/.ssh/config` that check them do not apply. Add a fixed rule for the container before them, which starts with `Match host NAME exec "test -e /.dockerenv"`.
 - It needs Docker Compose 2.24.4 or newer.
 

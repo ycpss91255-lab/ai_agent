@@ -185,7 +185,8 @@ just docker stop
 
 - `~/.claude.json`、`~/.gitconfig` 与 `~/.ssh` 是主机的文件，不是副本，所以修改会写回主机。工作区只在它的绝对路径，不在 `~/work`。
 - [分开记忆与登录](#分开记忆与登录)仍然有效：分开的目录会盖住主机的目录。
-- shell 会读取主机的 `~/.bashrc`，也可以使用 `~/.local/bin` 中能在容器运行的程序。在 shell 中输入的 `claude`、`codex` 与 `agy` 仍是 image 的版本。内层 Docker 不使用 `~/.docker`，因为其中的 context 与 credential helper 属于主机；`DOCKER_CONFIG` 会指向别处。`GIT_CONFIG_*` 变量会加上 image 的 `gh`，因为 `~/.gitconfig` 中 `gh` 的路径在容器内可能不存在。
+- Bash 会根据启动方式读取主机的 `~/.bashrc` 或 `~/.profile` 等配置文件。即使这些文件把 `~/.local/bin` 排在最前面，直接启动、执行整串命令或在 shell 中输入的 `claude`、`codex` 与 `agy` 都使用 image 固定的版本。其他主机工具仍在搜索路径中。Bash 读取配置后会还原容器的 `DOCKER_HOST`，让 Docker 连接内层 daemon，主机模式则使用选定的主机 socket。
+- 内层 Docker 不使用 `~/.docker`，因为其中的 context 与 credential helper 属于主机；`DOCKER_CONFIG` 会指向别处。`GIT_CONFIG_*` 变量会加上 image 的 `gh`，因为 `~/.gitconfig` 中 `gh` 的路径在容器内可能不存在。
 - 容器检测不到 Wi-Fi 名称或 VPN，所以 `~/.ssh/config` 中检查它们的 `Match exec` 规则不会生效。请在这些规则之前加上容器用的固定规则，以 `Match host NAME exec "test -e /.dockerenv"` 开头。
 - 需要 Docker Compose 2.24.4 以上。
 
