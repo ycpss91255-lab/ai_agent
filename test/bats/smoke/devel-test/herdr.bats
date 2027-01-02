@@ -8,17 +8,24 @@ setup() {
   export AS_HOST_USER=1
   export HERDR_ENV=1 HERDR_PANE_ID=w1:p2 HERDR_SOCKET_PATH="$HOME/socket"
   export HERDR_BIN_PATH="$BATS_TEST_TMPDIR/herdr" AI_AGENT_HERDR_SHELL=1
-  cat >"$BATS_TEST_TMPDIR/bwrap" <<'SCRIPT'
+  export HERDR_TAB_ID=w1:t1 HERDR_WORKSPACE_ID=w1 HERDR_SESSION=fixture
+  cat >"$BATS_TEST_TMPDIR/unshare" <<'SCRIPT'
 #!/bin/bash
-while [[ "$1" != -- ]]; do
-  if [[ "$1" == --ro-bind && "$3" == /etc/codex ]]; then cp "$2/hooks.json" "$HOME/merged"; fi
-  if [[ "$1" == --ro-bind && "$3" == "$HOME/.gemini/config/hooks.json" ]]; then cp "$2" "$HOME/merged"; fi
-  shift
-done
+while [[ "$1" != -- ]]; do shift; done
 shift
 exec "$@"
 SCRIPT
-  chmod +x "$BATS_TEST_TMPDIR/bwrap"
+  cat >"$BATS_TEST_TMPDIR/mount" <<'SCRIPT'
+#!/bin/bash
+echo "$*" >>"$HOME/mounts"
+case "$3" in
+  /etc/codex) cp "$2/hooks.json" "$HOME/merged" ;;
+  */hooks.json) cp "$2" "$HOME/merged" ;;
+  */herdr-agent-state.sh) cp "$2" "$HOME/mask" ;;
+  *) exit 1 ;;
+esac
+SCRIPT
+  chmod +x "$BATS_TEST_TMPDIR/"{mount,unshare}
   cat >"$HERDR_BIN_PATH" <<'SCRIPT'
 #!/bin/bash
 echo "$*" >>"$HOME/log"
@@ -28,11 +35,13 @@ SCRIPT
   cat >"$BATS_TEST_TMPDIR/claude" <<'SCRIPT'
 #!/bin/bash
 set -eu
-[[ -z "${HERDR_ENV:-}" && "$HERDR_SOCKET_PATH" == "$HOME/socket" ]]
+bash -ec '[[ "$HERDR_ENV" == 1 && "$HERDR_SOCKET_PATH" == "$HOME/socket" && "$HERDR_TAB_ID" == w1:t1 && "$HERDR_PANE_ID" == w1:p2 && "$HERDR_WORKSPACE_ID" == w1 && "$HERDR_SESSION" == fixture && -x "$HERDR_BIN_PATH" ]]'
+grep -Eq '^NoNewPrivs:[[:space:]]+0$' /proc/self/status
+sudo -n true
 case ${0##*/} in
   claude) [[ "$1" == --settings ]]; file="$2"; shift 2 ;;
   codex) file="$HOME/merged" ;;
-  agy) [[ "$1" == --no-server ]]; shift; file="$HOME/merged" ;;
+  agy) file="$HOME/merged" ;;
 esac
 [[ "$1" == 'two words' ]]
 for event in "$@"; do
@@ -87,4 +96,28 @@ pane release-agent $args"
     assert_success
   done
   refute test -e "$HOME/log"
+}
+
+@test "missing agy settings stay absent and only startup and exit are reported" {
+  rmdir "$HOME/.gemini/config" "$HOME/.gemini"
+  run herdr-run "$BATS_TEST_TMPDIR/agy" 'two words'
+  assert_failure 37
+  refute test -e "$HOME/.gemini"
+  refute test -e "$HOME/mounts"
+  assert_equal "$(wc -l <"$HOME/log")" 2
+}
+
+@test "only the installed session script is masked for each CLI" {
+  for pair in claude:.claude/hooks codex:.codex agy:.gemini/config/hooks; do
+    file="$HOME/${pair#*:}/herdr-agent-state.sh"
+    mkdir -p "$(dirname "$file")"
+    echo 'exit 42' >"$file"
+    run herdr-run "$BATS_TEST_TMPDIR/${pair%%:*}" 'two words'
+    assert_failure 37
+    assert grep -Fq " $file" "$HOME/mounts"
+    assert_equal "$(cat "$file")" 'exit 42'
+    run bash "$HOME/mask" session
+    assert_success
+    rm "$HOME/mask"
+  done
 }
