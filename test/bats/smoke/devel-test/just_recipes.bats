@@ -143,11 +143,15 @@ STUB
   touch "${repo}/data/herdr"
   run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
+  run bash "${repo}/script/local/run/agent.sh" as-host-user bash </dev/null
+  assert_success
   HERDR_ENV="" run bash "${repo}/script/local/run/agent.sh" claude </dev/null
   assert_success
   assert_equal "$(cat "${CALLS}")" "[exec][-T][devel][claude]
 [exec][-T][-u][root][devel][test][-S][/h/herdr.sock]
 [--process-name][claude][exec][-T][-e][HERDR_BIN_PATH=/usr/local/bin/herdr][-e][HERDR_ENV][-e][HERDR_PANE_ID][-e][HERDR_SOCKET_PATH][devel][claude]
+[exec][-T][-u][root][devel][test][-S][/h/herdr.sock]
+[exec][-T][-e][HERDR_BIN_PATH=/usr/local/bin/herdr][-e][HERDR_ENV][-e][HERDR_PANE_ID][-e][HERDR_SOCKET_PATH][-e][AI_AGENT_HERDR_SHELL=1][devel][as-host-user][bash]
 [exec][-T][devel][claude]"
 }
 
