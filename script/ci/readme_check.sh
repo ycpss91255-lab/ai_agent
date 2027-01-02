@@ -126,6 +126,7 @@ run_block 4 2>&1 | tee "${HOME}/login.log"
 grep -Fq 'Usage: claude auth login' "${HOME}/login.log" || fail "claude has no auth login command"
 grep -Fq 'Usage: agy login' "${HOME}/login.log" || fail "agy has no login command"
 run_block 8
+[[ "$(just run "cd ${HOME}/projects/my-project && claude --version" 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run cannot start Claude Code in a project"
 [[ "$(just run claude --version 2>/dev/null)" == *'(Claude Code)' ]] || fail "just run claude does not start Claude Code"
 [[ "$(just run codex --version 2>/dev/null)" == codex-cli\ * ]] || fail "just run codex does not start Codex"
 grep -Eq '^daemon_auto_start .* false$' <<<"$(just run codex features list 2>/dev/null)" || fail "Codex in the container uses the host's daemon state"

@@ -8,6 +8,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - With herdr enabled, shell-launched Claude Code, Codex and agy report activity and release their pane on exit. Claude Code and Codex also report approval requests. Shell launches keep herdr variables and existing sudo access. Direct launches retain native detection (#148).
+- `just run "cd ~/projects/my-project && claude -r"` runs a Bash command in the container. With herdr enabled, the first recognized CLI supplies the host process name (#149).
 
 ### Fixed
 

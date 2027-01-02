@@ -139,7 +139,8 @@ just docker stop
 | `just docker build` | 更新後重新建置 image；執行中的容器在 `just docker stop` 之前仍使用舊的 |
 
 - 其他都是選用：[分開記憶](#分開記憶與登入)、[多個工作區](#多個工作區)、[主機模式](#主機模式)與[設定](#設定)。
-- 要在某個專案中啟動，先用 `just run shell` 開啟 shell，再執行 `cd my-project` 與 `claude`。
+- 用 `just run "cd ~/projects/my-project && claude -r"` 在容器內以 Bash 執行整串指令。若有變數或命令替換，外層請用單引號，避免主機的 shell 先展開。找不到目錄時，先確認路徑，必要時執行 `just setup mount DIR` 和 `just docker stop`。
+- 啟用 herdr 時，主機程序會採用指令中第一個可辨識的 `claude`、`codex` 或 `agy` 名稱，即使 Bash 最後跳過該指令也一樣。都辨識不到時，herdr 的行為與 `just run shell` 相同。
 - 每個 agent 各用一個終端機或 SSH 連線。把主儲存庫和三個 Git worktree 都放在工作區內，在各 shell 切換到不同 worktree，各用自己的分支。即使記憶分開，三個程序仍共用設定與登入。[實測與限制](test/TEST.md#concurrent-clis)涵蓋三個 Claude Code 或三個 Codex 同時工作。`agy` 只測到登入前。
 - 先離開 CLI 或 shell，再關閉終端機。否則它會繼續在容器中執行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同樣的 `just run` 指令。要讓 agent 也能使用 herdr，請見 [herdr](#herdr)。

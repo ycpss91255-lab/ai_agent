@@ -2,6 +2,57 @@
 set -euo pipefail
 
 cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.."
+command_cli() {
+  local line="$1" token at_command=1
+  local word="^([^[:space:];&|()'\"\\\\]|'[^']*'|\"([^\"\\\\]|\\\\.)*\"|\\\\.)+"
+  while [[ -n "${line}" ]]; do
+    case "${line}" in
+      [\;\&\|\(\)$'\n']*) at_command=1 ;;
+      [[:space:]]*) ;;
+      '#'*)
+        [[ "${line}" == *$'\n'* ]] || break
+        line="${line#*$'\n'}"
+        at_command=1
+        continue
+        ;;
+      *)
+        [[ "${line}" =~ ${word} ]] || break
+        token="${BASH_REMATCH[0]}"
+        line="${line:${#token}}"
+        if (( at_command )); then
+          case "${token}" in
+            exec | command | env | '!' | [a-zA-Z_]*=*) ;;
+            claude | */claude | codex | */codex | agy | */agy)
+              echo "${token##*/}"
+              return
+              ;;
+            *) at_command=0 ;;
+          esac
+        fi
+        continue
+        ;;
+    esac
+    line="${line:1}"
+  done
+}
+
+cli=
+command_line=
+case "${1:-}" in
+  claude | codex | agy) cli="$1" ;;
+  shell) shift; set -- as-host-user bash "$@" ;;
+  as-host-user) ;;
+  *)
+    if (( $# != 1 )); then
+      echo 'usage: just run claude|codex|agy|shell [ARGS...] or just run "COMMAND"'
+      (( $# == 0 )) && exit 0
+      exit 2
+    fi
+    command_line="$1"
+    set -- as-host-user bash -c -- "${command_line}" 'just run (container, check mounts with just setup mount)'
+    ;;
+esac
+
 state=.
 lock=script/local/run/agent.sh
 stop='just docker stop'
@@ -116,6 +167,7 @@ if [[ "${HERDR_ENV:-}" == 1 ]] && ./script/local/run/enabled.sh herdr; then
       echo "just run: this container was started without this herdr; to use it, run '${stop}', then start again from a herdr pane" >&2
     fi
   fi
-  if [[ "$1" != as-host-user ]]; then process=(--process-name "$1"); fi
+  if [[ -n "${command_line}" ]]; then cli="$(command_cli "${command_line}")"; fi
+  if [[ -n "${cli}" ]]; then process=(--process-name "${cli}"); fi
 fi
 exec ./script/local/run/compose.sh "${process[@]}" exec "${options[@]}" devel "$@"
