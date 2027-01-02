@@ -102,6 +102,29 @@ two words"
   assert_output docker
 }
 
+@test "herdr uses exactly one reporting path for command strings and shell -c" {
+  run_checkout
+  mkdir data
+  touch data/herdr
+  export HERDR_ENV=1 HERDR_SOCKET_PATH=/h/herdr.sock HERDR_PANE_ID=w1:p2
+  for mode in command shell; do
+    args=()
+    if [[ "${mode}" == shell ]]; then args=(shell -c); fi
+    for cli in claude codex agy; do
+      run just run "${args[@]}" "cd ~/project && ${cli}" </dev/null
+      assert_success
+      run tail -n 1 "${CALLS}"
+      assert_output --partial "[--process-name][${cli}]"
+      refute_output --partial AI_AGENT_HERDR_SHELL
+    done
+    run just run "${args[@]}" 'echo "claude"; exec bash' </dev/null
+    assert_success
+    run tail -n 1 "${CALLS}"
+    refute_output --partial '[--process-name]'
+    assert_output --partial '[AI_AGENT_HERDR_SHELL=1]'
+  done
+}
+
 @test "just run starts the container first when it is not running" {
   run bash "${repo}/script/local/run/agent.sh" claude -p "a b" </dev/null
   assert_success
