@@ -199,3 +199,54 @@ ${HOME}/own"
   assert [ -f "${HOME}/found" ]
   assert [ -f "${HOME}/seeded" ]
 }
+
+host_shell_files() {
+  rootful
+  export HOME="${BATS_TEST_TMPDIR}/home" HISTFILE=/dev/null
+  mkdir -p "${HOME}/.local/bin"
+  for cli in claude codex agy host-tool; do
+    ln -s /bin/false "${HOME}/.local/bin/${cli}"
+  done
+  for file in .bashrc .profile; do
+    cat >"${HOME}/${file}" <<'RC'
+export PATH="$HOME/.local/bin:$PATH"
+export DOCKER_HOST=unix:///run/user/1000/docker.sock
+export STARTED_FROM="${BASH_SOURCE[0]}"
+RC
+  done
+}
+
+@test "Bash keeps the image wrappers and inner Docker after host startup files" {
+  host_shell_files
+  unset DOCKER_HOST
+  for flags in -ic -lc -ilc; do
+    file=.profile
+    if [[ "${flags}" == -ic ]]; then file=.bashrc; fi
+    run bash "${flags}" '
+      echo "$STARTED_FROM"
+      type -P host-tool
+      echo "docker=${DOCKER_HOST-unset}"
+      type -P claude codex agy
+      bash -c "command -v claude codex agy; test -z \"\$DOCKER_HOST\""
+    '
+    assert_success
+    assert_line "${HOME}/${file}"
+    assert_line "${HOME}/.local/bin/host-tool"
+    assert_line "docker=unset"
+    for cli in claude codex agy; do
+      assert_line "/opt/agent-cli/bin/${cli}"
+      refute_line "${HOME}/.local/bin/${cli}"
+    done
+  done
+}
+
+@test "Bash preserves the selected host Docker socket and image CLIs" {
+  host_shell_files
+  export DOCKER_HOST=unix:///run/selected.sock
+  for flags in -ic -lc; do
+    run bash "${flags}" 'printenv DOCKER_HOST; type -P claude codex agy'
+    assert_success
+    assert_line "${DOCKER_HOST}"
+    for cli in claude codex agy; do assert_line "/opt/agent-cli/bin/${cli}"; done
+  done
+}

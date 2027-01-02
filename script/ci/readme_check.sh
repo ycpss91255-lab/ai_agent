@@ -242,12 +242,25 @@ inventory() {
   ) | sort
 }
 just setup home
+for cli in claude codex agy; do ln -s /bin/false "${HOME}/.local/bin/${cli}"; done
+for file in .bashrc .profile; do
+  cat >"${HOME}/${file}" <<'RC'
+export PATH="$HOME/.local/bin:$PATH"
+export DOCKER_HOST=unix:///run/user/1000/docker.sock
+export HISTFILE=/dev/null
+RC
+done
 inventory >"/tmp/inventory.$$"
 load_hello
 just run shell -c 'set -e; mountpoint "${HOME}"; pwd; for cli in claude codex agy; do "${cli}" --version; done; git config --global user.name; gh auth token; printf "protocol=https\nhost=github.com\n" | GIT_TERMINAL_PROMPT=0 git credential fill; ssh -G target; cat /mnt/extra/file "${HOME}/.claude/.credentials.json"; echo changed >"${HOME}/.codex/auth.json"; docker run --rm --pull=never hello-world' </dev/null | tee "/tmp/home.$$" || fail "a command fails with the home mounted"
 for line in "${HOME}/projects" fromHost token-of-host password=token-of-host 'hostname from-host' extra own-login; do
   grep -Fxq -- "${line}" "/tmp/home.$$" || fail "with the home mounted, there is no: ${line}"
 done
+for cli in claude codex agy; do just run "${cli}" --version </dev/null; done
+probe='set -e; test -z "${DOCKER_HOST:-}"; docker info >/dev/null; claude --version; codex --version; agy --version'
+just run "${probe}" </dev/null
+just run shell -lc "${probe}" </dev/null
+printf '%s\n' "${probe}" exit | just run shell -i
 grep -Fq 'Hello from Docker' "/tmp/home.$$" || fail "the inner Docker does not work with the home mounted"
 just docker stop
 inventory | diff "/tmp/inventory.$$" - || fail "just setup home changes the host's files"
