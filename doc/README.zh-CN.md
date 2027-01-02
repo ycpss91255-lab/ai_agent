@@ -20,6 +20,7 @@
 - [集中到一个私有目录](#集中到一个私有目录)
 - [登录](#登录)
 - [日常使用](#日常使用)
+- [在容器接续主机的对话](#在容器接续主机的对话)
 - [与主机共用的内容](#与主机共用的内容)
 - [挂载更多目录](#挂载更多目录)
 - [分开记忆与登录](#分开记忆与登录)
@@ -41,7 +42,7 @@
 
 - Linux x86_64 主机，或 WSL 2。
 - Docker Engine 与 Compose v2，rootful 或 rootless 都可以。你的账号要有使用 Docker 的权限。
-- `git`、`curl` 与 `bash`。
+- `git`、`curl`、`bash`、GNU coreutils 与 `flock`（util-linux）。
 - 要使用的 CLI 的账号。见[登录](#登录)。
 
 下载 repo。之后的命令都在 checkout 的根目录执行。
@@ -143,6 +144,12 @@ just docker stop
 - 先退出 CLI 或 shell，再关闭终端。否则它会继续在容器中运行，直到 `just docker stop`。
 - 在 [herdr](https://herdr.dev) 的 pane 中，使用同样的 `just run` 命令。要让 agent 也能使用 herdr，请见 [herdr](#herdr)。
 
+## 在容器接续主机的对话
+
+等主机上的工作完成并退出 CLI。执行 `just run shell`，再用 `cd my-project` 回到原项目的相同绝对路径。执行 `claude --resume` 或 `codex resume` 选择对话。只能接续已保存的历史，运行中的工具与终端状态会留在主机。
+
+`shared` 与 `memory login` 共用历史，`mode host` 默认也共用。`memory separate` 默认看不到主机历史。接续对话不必开启 herdr、`sessions on` 或挂入整个家目录。
+
 ## 与主机共用的内容
 
 | 主机 | 容器 | 模式 |
@@ -169,7 +176,8 @@ just docker stop
 
 - **挂载主目录后，agent 可以读取和修改你所有的密钥、密码与个人文件**，也包含主机会执行的文件，例如 `~/.bashrc`。
 - 目录保留相同的绝对路径，可读写。要换路径或设为只读，使用 `just setup mount DIR TARGET ro`；`TARGET` 是绝对路径。只读可以避免误写，但不是安全边界：agent 可以在 privileged 容器中用 `sudo` 把挂载改成可写。
-- `just setup mount` 列出挂载。`just setup mount DIR off` 与 `just setup home off` 取消挂载，不会删除文件。
+- `just setup mount` 只列出额外挂载及已启用的整个家目录挂载。`just setup mount DIR off` 与 `just setup home off` 取消挂载，保留文件。
+- `DIR` 必须存在。同一目标的新挂载会取代旧挂载。目标不能是容器家目录或其上层。嵌套挂载缺少挂载点时，启动可能失败。
 - profile 使用 `just in NAME mount` 与 `just in NAME home`。新的 profile 一开始沿用 checkout 指定的目录，但不沿用主目录。
 
 挂载主目录时：
@@ -198,6 +206,7 @@ just setup memory separate
 just docker stop
 ```
 
+- 只有标准来源会自动切换。请检查警告列出的目录，这些目录沿用自定义的 `[[volumes]]` 来源或 `just setup mount` 的额外挂载，可能仍共用登录与历史。
 - 之后 agent 使用 checkout 中 Git 忽略的 `data/memory/`。请从容器重新登录。
 - 默认启动容器时不会在主机家目录创建 agent 与 GitHub CLI 的目录。若启用 `just setup sessions on`，启动时仍会按需创建 `~/.claude/sessions`。
 - 用 `just setup home` 或 `just in NAME home` 挂载整个家目录时，启动容器会在主机补齐缺少的 agent 与 GitHub CLI 目录，作为挂载点。
@@ -207,7 +216,7 @@ just docker stop
 要使用另一个账号，但沿用主机的记忆、设置与历史，请执行 `just setup memory login`，再执行 `just docker stop`。只有登录会分开。要指定 CLI 时，加上名称：`just setup memory login codex`。
 
 - 请从容器重新登录。登录存放在 `data/login/`；在容器登录或登出，不会改变主机的登录。这只是分开存放，并未隐藏：agent 仍可读取主机的登录。
-- 主机还没有的设置、记忆与历史，会创建在主机。其他新增的最上层文件与目录，会留在 `data/login/`；主机之后新增的，要执行 `just docker stop` 后才会出现。
+- 主机还没有的设置、记忆与历史，会创建在主机。其他新增的最上层文件与目录，会留在 `data/login/`；主机之后新增的，要执行 `just docker stop` 后才会出现。若同名，重启后仍优先使用 `data/login/` 中的文件或非空目录。处理冲突前请先备份双方数据。
 - 其他登录仍使用主机的：`gh`，以及共用设置中的 token，例如 `~/.claude/settings.json` 的 `apiKeyHelper` 或 `env`。有这种 token 时，Claude Code 可能仍使用主机的账号。
 - `~/.claude.json` 只复制一次，不含账号。之后任何一边对它的变更，例如 `claude mcp add --scope user`，都不会传到另一边。
 - 要归档 Codex 对话，请在 `just run shell` 中使用 `codex archive` 命令。在 Codex 界面中归档只会失败，对话不受影响。
@@ -216,9 +225,10 @@ just docker stop
 
 ## 多个工作区
 
-一份 checkout 可以同时用于多个工作区。给每个工作区取名并指定目录，再把 `just in NAME` 放在命令前面：
+用 `just in NAME` 选择工作区。名称限 1–31 个小写英文字母、数字、`-` 或 `_`，以字母或数字开头。请先创建目录，解析后的路径不得含空白或冒号。
 
 ```bash
+mkdir -p ~/projects/abc_ws ~/projects/work_ws
 just setup profile abc ~/projects/abc_ws
 just setup profile work ~/projects/work_ws separate
 just in abc claude
@@ -233,14 +243,16 @@ just in work stop
 - 设置在 `data/profile/NAME/setup.local.toml`，一开始是 `setup.local.toml` 的副本。可以直接编辑，执行 `just in NAME stop` 后生效。
 - 要更换目录或记忆的方式，就再执行一次 `just setup profile`。执行过 `just setup slug` 时，先执行 `just in NAME stop`，再执行 `just setup profile`。
 - 要移除 profile，先停止它，再删除 `data/profile/NAME/`。分开的登录与记忆也在里面。
+- herdr 与 session 消息以 checkout 的开关为默认值，profile 自己的设置优先。主机模式另有自己的开关。每个受影响的 profile 都要执行 `just in NAME stop`。
 
 ## herdr
 
-执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以关闭。 挂入整个家目录会一并挂入 `~/.config/herdr` 下的默认 socket，只关闭 herdr 仍可连接，请一并执行 `just setup home off`。
+执行 `just setup herdr on` 后，容器中的 agent 可以使用启动它的 pane 的 `herdr`，herdr 也会把它们列为 agent。接着执行 `just docker stop`，再从 herdr 的 pane 启动容器。单个 profile 可覆盖默认值，使用 `just in NAME herdr on` 或 `just in NAME herdr off`。`just setup herdr off` 可以关闭。 挂入整个家目录会一并挂入 `~/.config/herdr` 下的默认 socket，只关闭 herdr 仍可连接，请一并执行 `just setup home off`。
 
 > [!WARNING]
 > 开启后，agent 可以在主机上打开 pane、对每个 pane 输入并读取其输出。它们能以你的身份在主机上、容器之外执行任何命令。herdr 的 socket 所在目录也会挂入；默认 session 的目录包含 herdr 的设置与 log，以及所有具名 session 的 socket。
 
+- 主机需有可执行的 herdr。`HERDR_SOCKET_PATH` 须指向专用目录内有效的 socket，例如 `$XDG_RUNTIME_DIR/herdr/herdr.sock`。容器会挂入整个目录。
 - herdr 会列出 `just run claude`、`just run codex`、`just run agy`，以及 `just in NAME` 启动的 CLI，并显示状态：`working`；`blocked` 表示 agent 正在等待批准；`idle` 或 `done`。脚本可使用 `herdr agent list`、`herdr agent get` 或 `herdr agent wait`。
 - 在 `just run shell` 中启动的 CLI，herdr 不会列出。
 - herdr 打开的 pane 是主机上的 shell。要从那里启动容器中的 agent，请在 checkout 中使用 `just run`。
@@ -249,7 +261,7 @@ just in work stop
 
 ## Session 之间的消息
 
-执行 `just setup sessions on`，再执行 `just docker stop` 后，容器中、此 checkout 的其他容器中与主机上的 Claude Code session 可以互相列出并发送消息，记忆分开时也可以。这会应用到此 checkout 的所有 profile；只用在一个 profile 时，使用 `just in NAME sessions on` 或 `just in NAME sessions off`。`just setup sessions off` 可以关闭。
+执行 `just setup sessions on`，再执行 `just docker stop` 后，容器中、此 checkout 的其他容器中与主机上的 Claude Code session 可以互相列出并发送消息，记忆分开时也可以。单个 profile 可覆盖默认值，使用 `just in NAME sessions on` 或 `just in NAME sessions off`。`just setup sessions off` 可以关闭。
 
 > [!WARNING]
 > 开启后，容器中的 agent 可以发消息给你在主机上的 session，并得知它们的名称与目录。主机上的 session 可能按消息行动，使用的是它自己的权限，而且在容器之外。
@@ -259,11 +271,11 @@ just in work stop
 
 ## 主机模式
 
-只想用容器切换登录时，执行 `just setup mode host`，再执行 `just docker stop`，并从容器重新登录。其他部分会尽量和主机相同。`just setup mode container` 切回原本的模式，并还原先前的设置。
+执行 `just setup mode host`。若要分开全部三个 CLI 的登录，接着执行 `just setup memory login`。再执行 `just docker stop`，从容器重新登录选中的 CLI。`just setup mode container` 会还原先前的设置。
 
 | | 原本的模式 | 主机模式 |
 | --- | --- | --- |
-| 登录 | 与主机共用 | 分开，与 `just setup memory login` 相同 |
+| 登录 | 与主机共用 | 保留先前的 `memory login` 选择（例如 `just setup memory login codex` 只分开 Codex），未选过才默认分开三者 |
 | 网络与主机名 | 容器自己的 | 主机的 |
 | Docker | 自己的 daemon，容器使用 privileged | 通过 socket 使用主机的；不使用 privileged |
 | 文件 | 工作区与 agent 目录 | 整个主目录与 `/tmp` |
@@ -288,13 +300,14 @@ just in work stop
 
 | 设置 | 默认值 | 说明 |
 | --- | --- | --- |
-| `[[image.rules]]`、`[project] name` | `ai_agent` | image 与 Compose project 名称；由 `just setup slug` 写入 |
+| `[[image.rules]]` | `ai_agent` | image 名称 |
+| `[project] name` | `""` | 留空时，Compose project 默认为 `<DOCKER_HUB_USER>-ai_agent` |
 | `[[volumes]]` | 工作区与 agent 目录 | 挂载；第一项是工作区，由 `just setup workspace` 写入；agent 目录由 `just setup memory` 写入 |
 | `[[build.args]]` | 台湾的镜像站、`Asia/Taipei` | APT 镜像站与时区 |
 | `[network] mode` | `bridge` | rootless Docker 下，内层 Docker 需要这个设置 |
 | `[security] privileged` | `true` | 内层 Docker 需要这个设置；rootless Docker 下，CLI 也需要 |
 
-没有执行 `just setup workspace` 时，工作区是名称以 `_ws` 结尾的最近一层上层目录；没有的话，就是 checkout 本身。所有设置见 [`.base/README.md`](../.base/README.md)。
+`just setup slug` 以 checkout 实际绝对路径的哈希前 12 位将两者命名为 `ai_agent-<hash>`。未执行 `just setup workspace` 时，名为 `docker_XXX` 的 checkout 优先用同层的 `XXX_ws`。否则从 checkout 本身往上找最近以 `_ws` 结尾的目录，找不到就用 checkout。所有设置见 [`.base/README.md`](../.base/README.md)。
 
 ## Rootless Docker
 
@@ -308,24 +321,26 @@ just docker exec as-host-user python3 script.py
 
 ## 更新
 
-执行 `git pull` 或将新版压缩包解压覆盖到原目录。`setup.local.toml` 与 `data/` 会保留。依次执行 `just docker build`、`just docker stop`。每个 profile 另执行 `just in NAME stop`。
+先备份 `setup.local.toml` 与 `data/`。Git 版执行 `git pull`。压缩包版请解压到别处，将版本目录的**内容**（含隐藏文件）复制到原 checkout。新版移除的旧文件可能残留。再依次执行 `just docker build`、`just docker stop`，每个 profile 另执行 `just in NAME stop`。
 
 版本固定在 [`Dockerfile`](../Dockerfile)，CLI 不会自行更新。修改 npm 的版本，或依 [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) 修改 `AGY_URL` 与 `AGY_SHA512`，再执行 `just docker build` 与 `just docker stop`。下一次 `just run` 就会启动新版本。
 
 ## 清理
 
-移除容器与 image。
+用 `pwd -P` 确认 checkout 路径，查看 `.env.generated` 和各 `data/profile/NAME/.env.generated` 中的 `WS_PATH`。将项目移出 checkout，备份 `data/`（含登录与记忆），再停止所有容器。
 
 ```bash
 just docker stop
+for dir in data/profile/*; do [ ! -f "$dir/setup.local.toml" ] || just in "${dir##*/}" stop; done
+```
+
+若要删除持久化的 Docker 数据，趁设置与 image 还在，对各自选用的目录执行 `just setup docker-data clean DIR` 或 `just in NAME docker-data clean DIR`。最后移除 image。
+
+```bash
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-接着删除 checkout。**如果工作区就是 checkout 或在其中，先把项目移出，否则会一起删除。** `data/memory/`、`data/login/` 与 `data/profile/` 中分开的登录与记忆也会删除。请先以 `just in NAME stop` 停止每个 profile。`grep ^WS_PATH= .env.generated` 会显示工作区。
-
-```bash
-cd .. && rm -rf ai_agent
-```
+离开 checkout，手动删除刚才确认的目录，注意名称中的版本号。
 
 这些会留在主机上：含有共用登录与记忆的 `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh`，checkout 以外的项目，`just`，构建过的 `:test` image，以及 Docker 的构建缓存与 `test-tools`、`config-gen` image；这个组织的其他 repo 也会使用它们。
 

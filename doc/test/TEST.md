@@ -1,6 +1,6 @@
 # TEST.md
 
-**243 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**245 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -252,7 +252,7 @@ Runs in both `devel-test` and `runtime-test`.
 
 ## test/bats/smoke/devel-test/upgrade.bats
 
-### Earlier release candidates (10)
+### Earlier release candidates (12)
 
 The fixtures come from rc4 slug and workspace setup, with and without separate memory. Only the slug and workspace path are normalized. The README check also starts containers from both lists.
 
@@ -268,6 +268,8 @@ The fixtures come from rc4 slug and workspace setup, with and without separate m
 | `equivalent gh targets in settings and extra mounts prevent duplicates` | Normalize paths |
 | `custom memory never imports host gh on upgrade` | Print guidance only |
 | `absolute host sources and targets switch to private memory` | Match expanded paths |
+| `separate warns for each custom source and keeps it` | Name both skipped targets, switch standard sources and stay quiet in shared and login modes |
+| `separate warns only for extra mounts over profile memory` | Report exact and nested targets, ignoring unrelated and checkout mounts |
 
 ## test/bats/smoke/devel-test/just_profile.bats
 
@@ -370,7 +372,7 @@ Runs in the `release-archive` CI job, before any release. It packs the release a
 
 With docker-data selected, host mode with and without Docker must omit the data mount.
 
-Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. It fails if a test file here has the name of one of base's, which it would replace in the image. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that `just setup mount` and `just setup home` make the host's files usable without changing any of them, that the container's `just` has the pinned version, that a CLI starts in a project directory, that the cleanup removes the container, the image and the checkout, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
+Runs in the `readme` CI job. It checks that the four READMEs have the same commands and structure, that their links and anchors exist, and that [COMMANDS.md](COMMANDS.md) lists every command. It fails if a test file here has the name of one of base's, which it would replace in the image. Then it runs the README's commands in an empty home directory, from the clone to `just docker stop`. `just run <CLI>` gets `--version`, because CI has no login. It also checks that files made in the shared directories belong to the host user, that the errors of failing commands are shown and `just run` adds none of its own, that Codex does not start its daemon by itself, that the inner Docker runs a container, that `just setup memory` switches between the host's files and GitHub login and separate ones, that `just setup mount` and `just setup home` make the host's files usable without changing any of them, that the container's `just` has the pinned version, that a CLI starts in a project directory, that a custom Codex source triggers a warning and remains mounted, that cleanup stops the default container and a running profile before removing the image and leaves the checkout intact, and that `just run` asks for a build once the image is gone. The login commands get `--help`.
 
 ## script/ci/release_notes_check.sh
 

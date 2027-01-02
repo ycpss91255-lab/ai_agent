@@ -138,3 +138,35 @@ MOUNT
   assert_success
   assert_line 'volumes.mount_4 ./data/memory/codex:/home/me/.codex/'
 }
+
+@test "separate warns for each custom source and keeps it" {
+  fixture shared
+  echo USER_NAME=me >.env.generated
+  sed -i 's|${HOME}/.codex|/custom/code|;s|${HOME}/.claude|/custom/chat|' setup.local.toml
+  run bash script/local/setup/memory.sh separate
+  assert_success
+  assert_line 'setup memory: warning: /home/me/.claude is not separated (custom source: /custom/chat)'
+  assert_line 'setup memory: warning: /home/me/.codex is not separated (custom source: /custom/code)'
+  assert_line 'volumes.mount_4 /custom/code:/home/${USER_NAME}/.codex'
+  assert_line 'volumes.mount_5 ./data/memory/gemini:/home/${USER_NAME}/.gemini'
+  for mode in shared login; do
+    run bash script/local/setup/memory.sh "$mode"
+    assert_success
+    refute_output --partial 'is not separated'
+  done
+}
+
+@test "separate warns only for extra mounts over profile memory" {
+  export AI_AGENT_PROFILE=work
+  mkdir -p data/profile/work
+  cp "${BATS_TEST_DIRNAME}/rc4/shared.toml" data/profile/work/setup.local.toml
+  echo USER_NAME=me >data/profile/work/.env.generated
+  printf 'rw\t/other\t/home/me/.agents\n' >data/mounts
+  printf 'ro\t/custom\t/home/me/.config/gh\nrw\t/chat\t/home/me/.claude/projects\nrw\t/docs\t/home/me/.codex-docs\n' >data/profile/work/mounts
+  run bash script/local/setup/memory.sh separate
+  assert_success
+  assert_line 'setup memory: warning: /home/me/.config/gh is not separated (extra mount: /custom)'
+  assert_line 'setup memory: warning: /home/me/.claude/projects is not separated (extra mount: /chat)'
+  refute_output --partial 'extra mount: /docs'
+  refute_output --partial 'extra mount: /other'
+}

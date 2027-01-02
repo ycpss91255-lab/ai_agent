@@ -42,7 +42,11 @@ for i in "${!mounts[@]}"; do
   private="${root}/memory/${name#.}"
   case "$(mount_path "${mounts[i]%%:*}")" in
     "$(mount_path "${shared}")" | "${private}" | "./data/memory/${name#.}" | ./data/host-claude) ;;
-    *) continue ;;
+    *)
+      if [[ "${mode}" == separate ]]; then
+        echo "setup memory: warning: ${target} is not separated (custom source: ${mounts[i]%%:*})" >&2
+      fi
+      continue ;;
   esac
   if [[ "${mode}" == separate ]]; then
     mounts[i]="${private}:${rest}"
@@ -50,6 +54,17 @@ for i in "${!mounts[@]}"; do
     mounts[i]="${shared}:${rest}"
   fi
 done
+if [[ "${mode}" == separate && -f "${root}/mounts" ]]; then
+  while IFS=$'\t' read -r _ path target; do
+    target="$(mount_path "${target}")"
+    for dir in "${!source[@]}"; do
+      if [[ "${target}/" == "${dir}/"* ]]; then
+        echo "setup memory: warning: ${target} is not separated (extra mount: ${path})" >&2
+        break
+      fi
+    done
+  done <"${root}/mounts"
+fi
 for target in "${!source[@]}"; do
   if [[ "${target}" != "${mount_home}/.config/gh" && -z "${found["${target}"]:-}" ]]; then
     echo "setup memory: no mount for ${target}; copy its [[volumes]] entry from setup.toml to setup.local.toml first" >&2
