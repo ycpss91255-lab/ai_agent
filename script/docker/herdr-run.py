@@ -43,29 +43,40 @@ def hook():
         print("{}")
 
 
-def agy_command(argv, tmp):
+def private_command(cli, argv, tmp):
+    mount = ["bwrap", "--dev-bind", "/", "/"]
+    try:
+        if cli == "codex":
+            mount.extend(["--ro-bind", "/etc/agent-cli/codex", "/etc/codex"])
+        else:
+            mount.extend(agy_mount(tmp))
+        mount.append("--")
+        subprocess.run(mount + ["/bin/true"], check=True, stderr=subprocess.DEVNULL)
+    except (OSError, ValueError, TypeError, subprocess.CalledProcessError):
+        print(f"{cli}: cannot mount private herdr hooks, only reporting startup and exit", file=sys.stderr)
+        return argv
+    if cli == "agy":
+        argv.insert(1, "--no-server")
+    return mount + argv
+
+
+def agy_mount(tmp):
     directory = Path.home() / ".gemini/config"
     hooks = directory / "hooks.json"
     merged = Path(tmp) / "hooks.json"
-    mount = ["bwrap", "--dev-bind", "/", "/"]
-    try:
-        existing = json.loads(hooks.read_text()) if hooks.exists() else {}
-        existing["ai-agent-herdr"] = {
-            event: [{"type": "command", "command": "/usr/local/bin/herdr-run"}]
-            for event in ("PreInvocation", "Stop")
-        }
-        merged.write_text(json.dumps(existing))
-        if not hooks.exists():
-            directory.mkdir(parents=True, exist_ok=True)
-            mount.extend(["--tmpfs", str(directory)])
-            for entry in directory.iterdir():
-                mount.extend(["--bind", str(entry), str(entry)])
-        mount.extend(["--ro-bind", str(merged), str(hooks), "--"])
-        subprocess.run(mount + ["/bin/true"], check=True, stderr=subprocess.DEVNULL)
-    except (OSError, ValueError, TypeError, subprocess.CalledProcessError):
-        print("agy: cannot mount private herdr hooks, only reporting startup and exit", file=sys.stderr)
-        return argv
-    return mount + [argv[0], "--no-server", *argv[1:]]
+    mount = []
+    existing = json.loads(hooks.read_text()) if hooks.exists() else {}
+    existing["ai-agent-herdr"] = {
+        event: [{"type": "command", "command": "/usr/local/bin/herdr-run"}]
+        for event in ("PreInvocation", "Stop")
+    }
+    merged.write_text(json.dumps(existing))
+    if not hooks.exists():
+        directory.mkdir(parents=True, exist_ok=True)
+        mount.extend(["--tmpfs", str(directory)])
+        for entry in directory.iterdir():
+            mount.extend(["--bind", str(entry), str(entry)])
+    return mount + ["--ro-bind", str(merged), str(hooks)]
 
 
 def launch(argv):
@@ -76,8 +87,8 @@ def launch(argv):
     with tempfile.TemporaryDirectory() as tmp:
         if cli == "claude":
             argv[1:1] = ["--settings", "/etc/agent-cli/claude.json"]
-        elif cli == "agy":
-            argv = agy_command(argv, tmp)
+        else:
+            argv = private_command(cli, argv, tmp)
         report(cli, "idle")
         try:
             child = subprocess.Popen(argv)
