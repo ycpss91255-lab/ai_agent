@@ -1,6 +1,6 @@
 # TEST.md
 
-**245 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**248 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -107,6 +107,16 @@ Runs in both `devel-test` and `runtime-test`.
 | `an interactive shell with the host's startup files still moves and starts the image's CLIs` | `~/.local/bin` of the host |
 | `as-host-user leaves the owner of mounted directories alone` | `/proc/self/mountinfo` |
 | `rootless ownership and seeding exclude other starts but the CLI holds no lock` | A competing start cannot remove a temporary file during the ownership scan or snapshot copy. The CLI can take the lock and inherits no descriptor. |
+
+## test/bats/smoke/devel-test/herdr.bats
+
+| Test | Description |
+|------|-------------|
+| `Claude and Codex report shell turns and release even on failure` | Replay prompt, approval, tool and stop events with a failing herdr stub. Check session suppression, output, arguments and exit status. |
+| `agy merges private hooks without claiming approval detection` | Simulate the mount and replay invocation and stop. Preserve the shared file. |
+| `direct launches and shells without herdr do not self-report` | No global Codex hooks or extra reports. |
+
+The image uses [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [Codex hooks](https://developers.openai.com/codex/hooks/) for `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop` and `Interrupt`. Claude Code also handles `PostToolUseFailure` and `StopFailure`. [agy hooks](https://antigravity.google/docs/hooks/?tab=cli) include `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` and `Stop`. Use `PreInvocation` and `Stop` because a model invocation can end before the turn does. A tool call alone does not imply approval. The wrapper owns startup and exit for all three, even without a session end event.
 
 ## test/bats/smoke/devel-test/host_login.bats
 
@@ -386,7 +396,7 @@ The `readme` job runs [three_clis.sh](../../script/ci/three_clis.sh) in a dispos
 
 ### Monitoring from another machine
 
-- For interactive panes, enable [herdr](../../README.md#herdr) and start the CLI directly via `just run`. Query `herdr agent list`, then `herdr agent get` or `herdr agent wait` by pane. A CLI launched inside `just run shell` is invisible to herdr. Treat `blocked` as a request for attention and `unknown` as inconclusive. An idle pane alone does not prove that a commit succeeded.
+- For interactive panes, enable [herdr](../../README.md#herdr) and start the CLI directly via `just run`. Query `herdr agent list`, then `herdr agent get` or `herdr agent wait` by pane. For `just run shell`, check the custom agent label, then check that the entry disappears when the CLI exits. agy cannot signal approval waits. Treat `blocked` as a request for attention and `unknown` as inconclusive. An idle pane alone does not prove that a commit succeeded.
 - For SSH jobs, use one connection per worktree, for example `just run shell -c 'cd tree-a && exec claude -p --output-format json "task"'`. Capture stdout and stderr separately. Wait for the remote exit status and check the JSON result for `is_error: false`. With `codex exec --json`, read JSON lines through `turn.completed` and check the exit status. Check the resulting commit in both cases. A disconnected client may leave a process running.
 - `agy login --status` checks authentication only. With no account, `agy -p` can wait for browser authorization. Bound the wait inside the container.
 
