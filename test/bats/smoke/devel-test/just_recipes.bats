@@ -40,6 +40,68 @@ STUB
   echo "${dir}"
 }
 
+run_checkout() {
+  cd "${repo}"
+  echo "import 'script/local/justfile.local'" >justfile
+  export RUNNING=abc123
+}
+
+@test "just run executes one command line with container Bash and returns its status" {
+  run_checkout
+  cat >script/local/run/compose.sh <<'STUB'
+#!/bin/bash
+[[ "$1 $2 $3 $4 $5" == "exec -T devel as-host-user bash" ]] || exit 99
+shift 4
+HOME="${BATS_TEST_TMPDIR}/container" exec "$@"
+STUB
+  mkdir -p "${BATS_TEST_TMPDIR}/container/my project"
+  run --separate-stderr just run 'cd ~/"my project" && printf "%s\n" "$PWD" "$(echo two words)"; exit 17' </dev/null
+  assert_failure 17
+  assert_output "${BATS_TEST_TMPDIR}/container/my project
+two words"
+  assert_equal "${stderr}" ""
+  run just run 'cd ~/missing && echo unreachable' </dev/null
+  assert_failure
+  assert_output --partial "/container/missing"
+  assert_output --partial "just setup mount"
+  refute_output --partial unreachable
+}
+
+@test "just run keeps terminal options and the original CLI and shell arguments" {
+  run_checkout
+  run env TERM=xterm COLORTERM=truecolor script -qec 'just run "cd ~/project && claude -r"' /dev/null </dev/null
+  assert_success
+  run just run claude -p 'a && codex' </dev/null
+  assert_success
+  run just run shell -c 'echo ok' </dev/null
+  assert_success
+  run cat "${CALLS}"
+  assert_line --partial '[exec][-e][TERM][-e][COLORTERM][devel][as-host-user][bash][-c]'
+  assert_line '[exec][-T][devel][claude][-p][a && codex]'
+  assert_line '[exec][-T][devel][as-host-user][bash][-c][echo ok]'
+}
+
+@test "herdr sees the first CLI command and ignores arguments and quoted text" {
+  run_checkout
+  cp /lint/local/run/compose.sh script/local/run/compose.sh
+  ln -sf /bin/bash "${BATS_TEST_TMPDIR}/bin/docker"
+  echo 'echo abc123' >ps
+  echo 'head -z -n 1 "/proc/$$/cmdline" | tr -d "\0"' >compose
+  mkdir data
+  export HERDR_ENV=1 HERDR_SOCKET_PATH=/h/herdr.sock
+  run just run 'cd ~/project && claude -r' </dev/null
+  assert_output docker
+  touch data/herdr
+  run just run 'cd ~/project && claude -r' </dev/null
+  assert_output claude
+  run just run 'echo "hi; claude" && codex resume || agy' </dev/null
+  assert_output codex
+  run just run 'echo codex;exec /usr/local/bin/agy' </dev/null
+  assert_output agy
+  run just run 'echo claude "&& codex"; agy-tools' </dev/null
+  assert_output docker
+}
+
 @test "just run starts the container first when it is not running" {
   run bash "${repo}/script/local/run/agent.sh" claude -p "a b" </dev/null
   assert_success
