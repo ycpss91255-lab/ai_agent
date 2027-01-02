@@ -1,6 +1,6 @@
 # TEST.md
 
-**248 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
+**251 tests** owned by this repo. base ships its own smoke tests under `.base/` and runs them in the same build.
 
 ## test/bats/smoke/devel-test/agent_env.bats
 
@@ -115,6 +115,11 @@ Runs in both `devel-test` and `runtime-test`.
 | `Claude and Codex report shell turns and release even on failure` | Replay prompt, approval, tool and stop events with a failing herdr stub. Check session suppression, output, arguments and exit status. |
 | `agy merges private hooks without claiming approval detection` | Simulate the mount and replay invocation and stop. Preserve the shared file. |
 | `direct launches and shells without herdr do not self-report` | No global Codex hooks or extra reports. |
+| `missing agy settings stay absent and only startup and exit are reported` | No new directory, file or mount. |
+| `only the installed session script is masked for each CLI` | Preserve the original file, child environment, sudo and CLI arguments. |
+| `unavailable namespaces leave the CLI usable without injecting hooks` | Warn and start the unmodified CLI. |
+
+In an isolated herdr session, compare `herdr pane current --current`, `sudo -n id` and `NoNewPrivs` before and inside the CLI. Compare names and hashes of fixture settings after exit. With the rootless single-UID mapping, sudo already lacks a mapped UID 0. The wrapper cannot restore it.
 
 The image uses [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [Codex hooks](https://developers.openai.com/codex/hooks/) for `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop` and `Interrupt`. Claude Code also handles `PostToolUseFailure` and `StopFailure`. [agy hooks](https://antigravity.google/docs/hooks/?tab=cli) include `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` and `Stop`. Use `PreInvocation` and `Stop` because a model invocation can end before the turn does. A tool call alone does not imply approval. The wrapper owns startup and exit for all three, even without a session end event.
 

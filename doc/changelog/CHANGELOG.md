@@ -7,7 +7,7 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- With herdr enabled, shell-launched Claude Code, Codex and agy report activity and release their pane on exit. Claude Code and Codex also report approval requests. Direct launches retain native detection (#148).
+- With herdr enabled, shell-launched Claude Code, Codex and agy report activity and release their pane on exit. Claude Code and Codex also report approval requests. Shell launches keep herdr variables and existing sudo access. Direct launches retain native detection (#148).
 
 ### Fixed
 
