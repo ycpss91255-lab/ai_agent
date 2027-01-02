@@ -20,6 +20,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 - [専用ディレクトリにまとめる](#専用ディレクトリにまとめる)
 - [ログイン](#ログイン)
 - [日常の使い方](#日常の使い方)
+- [ホストの会話をコンテナで再開する](#ホストの会話をコンテナで再開する)
 - [ホストと共有する内容](#ホストと共有する内容)
 - [ほかのディレクトリをマウントする](#ほかのディレクトリをマウントする)
 - [メモリとログインを分ける](#メモリとログインを分ける)
@@ -41,7 +42,7 @@ Claude Code、OpenAI Codex、Antigravity CLI（`agy`）を 1 つのコンテナ�
 
 - Linux x86_64 ホスト、または WSL 2。
 - Docker Engine と Compose v2。rootful でも rootless でも使えます。Docker を使う権限が必要です。
-- `git`、`curl`、`bash`。
+- `git`、`curl`、`bash`、GNU coreutils、`flock`（util-linux）。
 - 使う CLI のアカウント。[ログイン](#ログイン)を参照してください。
 
 リポジトリを clone します。以降のコマンドはすべて checkout のルートで実行します。
@@ -143,6 +144,12 @@ just docker stop
 - ターミナルを閉じる前に CLI またはシェルを終了してください。終了しないと、`just docker stop` までコンテナ内で動き続けます。
 - [herdr](https://herdr.dev) の pane でも、同じ `just run` コマンドを使います。agent にも herdr を使わせるには、[herdr](#herdr) を参照してください。
 
+## ホストの会話をコンテナで再開する
+
+ホストで作業が終わったら CLI を終了します。`just run shell` を実行し、`cd my-project` で元のプロジェクトと同じ絶対パスに移動します。`claude --resume` または `codex resume` で会話を選びます。保存済みの履歴だけを引き継ぎます。実行中のツールや端末の状態はホストに残ります。
+
+`shared` と `memory login` は履歴を共有し、`mode host` も既定で共有します。`memory separate` では通常ホストの履歴は見えません。herdr、`sessions on`、ホーム全体のマウントは不要です。
+
 ## ホストと共有する内容
 
 | ホスト | コンテナ | モード |
@@ -169,7 +176,8 @@ agent にホストの別のディレクトリを使わせるには、それを�
 
 - **ホームディレクトリをマウントすると、agent はすべての鍵、パスワード、個人ファイルを読み取り、変更できます**。`~/.bashrc` など、ホストが実行するファイルも含みます。
 - ディレクトリは同じ絶対パスのままで、読み書きできます。別のパスや読み取り専用にするには、`just setup mount DIR TARGET ro` を使います。`TARGET` は絶対パスです。読み取り専用は誤った書き込みを防ぎますが、セキュリティ境界ではありません。agent は privileged コンテナ内で `sudo` を使い、マウントを書き込み可能にできます。
-- `just setup mount` はマウントを一覧表示します。`just setup mount DIR off` と `just setup home off` はマウントを取り消します。ファイルは削除しません。
+- `just setup mount` は追加マウントと有効なホーム全体のマウントだけを表示します。`just setup mount DIR off` と `just setup home off` でファイルを残したまま解除できます。
+- `DIR` は既存のディレクトリを指定します。同じマウント先は上書きされます。コンテナのホームとその親階層は指定できません。入れ子のマウント先がないと起動に失敗する場合があります。
 - profile では `just in NAME mount` と `just in NAME home` を使います。新しい profile は、checkout で指定したディレクトリを引き継ぎますが、ホームディレクトリは引き継ぎません。
 
 ホームディレクトリをマウントした場合：
@@ -198,6 +206,7 @@ just setup memory separate
 just docker stop
 ```
 
+- 自動で切り替わるのは標準のマウント元だけです。警告に出たディレクトリは独自の `[[volumes]]` 設定や `just setup mount` の追加マウントを使い続けるため、ログインや履歴を共有している可能性があります。
 - その後、agent は checkout 内の、Git が無視する `data/memory/` を使います。コンテナからログインし直してください。
 - デフォルトでは、コンテナの起動時にホストのホームディレクトリに agent や GitHub CLI のディレクトリを作成しません。`just setup sessions on` を有効にすると、起動時に必要に応じて `~/.claude/sessions` を作成します。
 - `just setup home` または `just in NAME home` でホームディレクトリ全体をマウントすると、起動時にホストにない agent と GitHub CLI のディレクトリをマウントポイントとして作成します。
@@ -207,7 +216,7 @@ just docker stop
 ホストのメモリ、設定、履歴を使ったまま別のアカウントを使うには、`just setup memory login`、次に `just docker stop` を実行します。分かれるのはログインだけです。CLI を選ぶには、名前を付けます：`just setup memory login codex`。
 
 - コンテナからログインし直してください。ログインは `data/login/` に保存され、コンテナでログインやログアウトをしても、ホストのログインは変わりません。別に保存するだけで、隠してはいません。agent はホストのログインを読み取れます。
-- ホストにまだない設定、メモリ、履歴は、ホストに作成されます。それ以外の新しい最上位のファイルとディレクトリは、`data/login/` に残ります。ホストに後から追加されたものは、`just docker stop` の後に現れます。
+- ホストにまだない設定、メモリ、履歴は、ホストに作成されます。それ以外の新しい最上位のファイルとディレクトリは、`data/login/` に残ります。ホストに後から追加されたものは、`just docker stop` の後に現れます。同名の場合、再起動後も `data/login/` のファイルや空でないディレクトリが優先されます。競合を解消する前に両方をバックアップしてください。
 - その他のログインはホストのものを使います。`gh` と、共有する設定に含まれる token（`~/.claude/settings.json` の `apiKeyHelper` や `env` など）です。このような token がある場合、Claude Code がホストのアカウントを使うことがあります。
 - `~/.claude.json` は、アカウントを除いて一度だけコピーされます。その後の変更（`claude mcp add --scope user` など）は、どちらの側で行っても、もう一方には反映されません。
 - Codex の会話をアーカイブするには、`just run shell` で `codex archive` コマンドを使います。Codex の画面でのアーカイブは失敗するだけで、会話はそのまま残ります。
@@ -216,9 +225,10 @@ just docker stop
 
 ## 複数のワークスペース
 
-1 つの checkout で、複数のワークスペースを同時に使えます。それぞれに名前とディレクトリを指定し、コマンドの前に `just in NAME` を付けます：
+`just in NAME` でワークスペースを選びます。名前は英小文字、数字、`-`、`_` の 1～31 文字で、先頭は英小文字か数字です。先にディレクトリを作成してください。解決後のパスに空白やコロンは使えません。
 
 ```bash
+mkdir -p ~/projects/abc_ws ~/projects/work_ws
 just setup profile abc ~/projects/abc_ws
 just setup profile work ~/projects/work_ws separate
 just in abc claude
@@ -233,14 +243,16 @@ just in work stop
 - 設定は `data/profile/NAME/setup.local.toml` にあり、最初は `setup.local.toml` のコピーです。直接編集でき、`just in NAME stop` の後に反映されます。
 - ディレクトリやメモリの方式を変えるときは、`just setup profile` をもう一度実行します。`just setup slug` を実行した後は、先に `just in NAME stop`、次に `just setup profile` を実行します。
 - profile を削除するには、停止してから `data/profile/NAME/` を削除します。分けたログインとメモリもその中にあります。
+- herdr とセッション間のメッセージは checkout の設定が既定値で、profile 独自の設定が優先されます。ホストモードには専用の設定があります。変更が及ぶ各 profile で `just in NAME stop` を実行してください。
 
 ## herdr
 
-`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME herdr on` または `just in NAME herdr off` を使います。`just setup herdr off` で無効にします。 ホーム全体をマウントすると `~/.config/herdr` の既定のソケットも共有されるため、完全に切断するには `just setup home off` も実行してください。
+`just setup herdr on` を実行すると、コンテナ内の agent は起動元の pane の `herdr` を使えるようになり、herdr もそれらを agent として一覧に出します。続けて `just docker stop` を実行し、herdr の pane からコンテナを起動してください。profile ごとに既定値を上書きするには `just in NAME herdr on` または `just in NAME herdr off` を使います。`just setup herdr off` で無効にします。 ホーム全体をマウントすると `~/.config/herdr` の既定のソケットも共有されるため、完全に切断するには `just setup home off` も実行してください。
 
 > [!WARNING]
 > 有効にすると、agent はホスト上で pane を開き、すべての pane に入力し、その出力を読めます。コンテナの外で、あなたの権限でホストの任意のコマンドを実行できます。herdr のソケットがあるディレクトリもマウントされます。既定のセッションのディレクトリには、herdr の設定とログ、およびすべての名前付きセッションのソケットが含まれます。
 
+- ホストに実行可能な herdr が必要です。`HERDR_SOCKET_PATH` には専用ディレクトリ内の有効なソケット（例 `$XDG_RUNTIME_DIR/herdr/herdr.sock`）を指定します。ディレクトリ全体がマウントされます。
 - herdr は `just run claude`、`just run codex`、`just run agy` と、`just in NAME` で起動した CLI を状態とともに一覧に出します。状態は `working`、承認待ちの `blocked`、`idle`、`done` です。スクリプトでは `herdr agent list`、`herdr agent get`、`herdr agent wait` を使えます。
 - `just run shell` の中で起動した CLI は、herdr の一覧に出ません。
 - herdr が開く pane はホストのシェルです。そこからコンテナ内の agent を起動するには、checkout で `just run` を使います。
@@ -249,7 +261,7 @@ just in work stop
 
 ## セッション間のメッセージ
 
-`just setup sessions on` を実行し、続けて `just docker stop` を実行すると、コンテナ内、この checkout の他のコンテナ内、ホスト上の Claude Code セッションが互いを一覧に出し、メッセージを送れるようになります。メモリを分けている場合も同じです。この設定は checkout のすべての profile に適用されます。1 つの profile だけに使うには `just in NAME sessions on` または `just in NAME sessions off` を使います。`just setup sessions off` で無効にします。
+`just setup sessions on` を実行し、続けて `just docker stop` を実行すると、コンテナ内、この checkout の他のコンテナ内、ホスト上の Claude Code セッションが互いを一覧に出し、メッセージを送れるようになります。メモリを分けている場合も同じです。profile ごとに既定値を上書きするには `just in NAME sessions on` または `just in NAME sessions off` を使います。`just setup sessions off` で無効にします。
 
 > [!WARNING]
 > 有効にすると、コンテナ内の agent はホスト上のセッションにメッセージを送り、その名前とディレクトリを知ることができます。ホスト上のセッションは、コンテナの外で、自身の権限でそのメッセージに従って動作する可能性があります。
@@ -259,11 +271,11 @@ just in work stop
 
 ## ホストモード
 
-ログインの切り替えだけにコンテナを使うには、`just setup mode host` を実行し、続けて `just docker stop` を実行して、コンテナからログインし直します。ほかの部分は、できるだけホストと同じになります。`just setup mode container` で元のモードに戻り、以前の設定も復元されます。
+`just setup mode host` を実行します。3 つの CLI すべてのログインを分けるには、続けて `just setup memory login` を実行します。その後 `just docker stop` を実行し、選択した CLI にコンテナからログインし直します。`just setup mode container` で以前の設定に戻ります。
 
 | | 元のモード | ホストモード |
 | --- | --- | --- |
-| ログイン | ホストと共有 | 分ける。`just setup memory login` と同じ |
+| ログイン | ホストと共有 | 以前の `memory login` の選択を維持（例 `just setup memory login codex` なら Codex のみ）。未設定なら 3 つとも分ける |
 | ネットワークとホスト名 | コンテナ独自 | ホストのもの |
 | Docker | 独自の daemon。コンテナは privileged | socket 経由でホストのもの。privileged ではない |
 | ファイル | ワークスペースと agent のディレクトリ | ホームディレクトリ全体と `/tmp` |
@@ -288,13 +300,14 @@ rc4 から更新しても削除したマウントは復元されず、独自の�
 
 | 設定 | 既定値 | 説明 |
 | --- | --- | --- |
-| `[[image.rules]]`、`[project] name` | `ai_agent` | image と Compose project の名前。`just setup slug` が書き込む |
+| `[[image.rules]]` | `ai_agent` | image 名 |
+| `[project] name` | `""` | 空の場合、Compose project 名は既定で `<DOCKER_HUB_USER>-ai_agent` |
 | `[[volumes]]` | ワークスペースと agent のディレクトリ | マウント。先頭がワークスペースで、`just setup workspace` が書き込む。agent のディレクトリは `just setup memory` が書き込む |
 | `[[build.args]]` | 台湾のミラー、`Asia/Taipei` | APT ミラーとタイムゾーン |
 | `[network] mode` | `bridge` | rootless Docker で内側の Docker に必要 |
 | `[security] privileged` | `true` | 内側の Docker に必要。rootless Docker では CLI にも必要 |
 
-`just setup workspace` を実行しない場合、ワークスペースは名前が `_ws` で終わる最も近い親ディレクトリです。なければ checkout 自体になります。すべての設定は [`.base/README.md`](../.base/README.md) を参照してください。
+`just setup slug` は checkout の物理パスのハッシュの先頭 12 桁を使い、両方を `ai_agent-<hash>` に設定します。`just setup workspace` を省略すると、`docker_XXX` という checkout では同じ階層の `XXX_ws` を優先します。それ以外は checkout 自体から上に向かって末尾が `_ws` の最も近いディレクトリを探し、なければ checkout を使います。すべての設定は [`.base/README.md`](../.base/README.md) を参照してください。
 
 ## Rootless Docker
 
@@ -308,24 +321,26 @@ just docker exec as-host-user python3 script.py
 
 ## 更新
 
-`git pull` を実行するか、新しいアーカイブを元のディレクトリに上書き展開します。`setup.local.toml` と `data/` は保持されます。`just docker build`、`just docker stop` の順に実行し、各 profile で `just in NAME stop` も実行します。
+まず `setup.local.toml` と `data/` をバックアップします。Git 版は `git pull` を実行します。アーカイブ版は別の場所に展開し、バージョン付きディレクトリの**中身**を隠しファイルも含めて元の checkout にコピーします。新版で削除されたファイルが残る場合があります。次に `just docker build`、`just docker stop`、各 profile の `just in NAME stop` を実行します。
 
 バージョンは [`Dockerfile`](../Dockerfile) で固定され、CLI は自動更新しません。npm のバージョン、または [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) に従って `AGY_URL` と `AGY_SHA512` を変更し、`just docker build` と `just docker stop` を実行します。次の `just run` から新しいバージョンが起動します。
 
 ## 削除
 
-コンテナと image を削除します。
+`pwd -P` で checkout のパスを確認し、`.env.generated` と各 `data/profile/NAME/.env.generated` の `WS_PATH` を確認します。プロジェクトを checkout の外に移し、ログインとメモリを含む `data/` をバックアップしてから、すべてのコンテナを停止します。
 
 ```bash
 just docker stop
+for dir in data/profile/*; do [ ! -f "$dir/setup.local.toml" ] || just in "${dir##*/}" stop; done
+```
+
+永続化した Docker データを削除する場合は、設定と image が残っているうちに各ディレクトリで `just setup docker-data clean DIR` または `just in NAME docker-data clean DIR` を実行します。最後に image を削除します。
+
+```bash
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-次に checkout を削除します。**ワークスペースが checkout 自体またはその中にある場合は、先にプロジェクトを移動してください。一緒に削除されます。** `data/memory/`、`data/login/`、`data/profile/` に分けて保存したログインとメモリも削除されます。先に `just in NAME stop` ですべての profile を停止してください。`grep ^WS_PATH= .env.generated` でワークスペースを確認できます。
-
-```bash
-cd .. && rm -rf ai_agent
-```
+checkout を出て、バージョン番号も含めて確認したディレクトリだけを手動で削除します。
 
 次のものはホストに残ります：共有のログインとメモリを含む `~/.claude`、`~/.codex`、`~/.gemini`、`~/.agents`、`~/.config/gh`、checkout の外にあるプロジェクト、`just`、ビルドした場合は `:test` image、Docker のビルドキャッシュと `test-tools`、`config-gen` image。これらの image は、この組織の他のリポジトリでも使われます。
 

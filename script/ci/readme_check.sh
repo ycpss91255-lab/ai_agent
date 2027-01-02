@@ -40,7 +40,7 @@ HOME="$(mktemp -d)"
 export HOME
 cleanup() {
   if [[ -n "${server:-}" ]]; then kill "${server}" 2>/dev/null || true; fi
-  if [[ -f "${HOME}/ai_agent/.env.generated" ]]; then
+  if [[ -z "${cleaned:-}" && -f "${HOME}/ai_agent/.env.generated" ]]; then
     (
       cd "${HOME}/ai_agent"
       for conf in data/profile/*/setup.local.toml; do
@@ -56,7 +56,7 @@ cleanup() {
 trap cleanup EXIT
 git config --global url."${repo}".insteadOf https://github.com/ycpss91255-lab/ai_agent.git
 git config --global --add safe.directory "${repo}/.git"
-mkdir -p "${HOME}/projects/"{my-project,abc_ws,work_ws}
+mkdir -p "${HOME}/projects/my-project"
 echo 'print("script.py ran")' >"${HOME}/projects/script.py"
 
 run_block() {
@@ -344,11 +344,13 @@ run_block 5
 [[ "$(cat "${HOME}/projects/my-project/where")" == "${HOME}/projects/my-project" ]] || fail "a CLI in a project does not start there"
 project="$(sed -n 's/^PROJECT_NAME=//p' .env.generated)"
 image="$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/${project}:devel"
+just in abc shell -c true
 run_block 9
+[[ -z "$(docker ps -aq --filter "name=^${project}-")" ]] || fail "the cleanup left a container"
+run_block 10
 if output="$(just run shell -c true 2>&1 </dev/null)"; then fail "just run works without an image"; fi
 [[ "${output}" == *'just docker build'* ]] || fail "just run does not ask for a build when the image is missing"
-run_block 10
-[[ -z "$(docker ps -aq --filter "name=^${project}-")" ]] || fail "the cleanup left a container"
 if docker image inspect "${image}" >/dev/null 2>&1; then fail "the cleanup left the image"; fi
-[[ ! -e "${HOME}/ai_agent" && -e "${HOME}/.claude/made" ]] || fail "the cleanup did not remove only the checkout"
+[[ -e "${HOME}/ai_agent/setup.local.toml" && -e "${HOME}/.claude/made" ]] || fail "the cleanup removed user files"
+cleaned=1
 echo "readme_check: ok"

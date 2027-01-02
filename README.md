@@ -20,6 +20,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 - [One private directory](#one-private-directory)
 - [Log in](#log-in)
 - [Daily use](#daily-use)
+- [Resume a host conversation](#resume-a-host-conversation)
 - [What is shared with the host](#what-is-shared-with-the-host)
 - [Mount more directories](#mount-more-directories)
 - [Separate memory and logins](#separate-memory-and-logins)
@@ -41,7 +42,7 @@ Run Claude Code, OpenAI Codex and Antigravity CLI (`agy`) in one container that 
 
 - A Linux x86_64 host, or WSL 2.
 - Docker Engine with Compose v2, rootful or rootless. Your account needs access to it.
-- `git`, `curl` and `bash`.
+- `git`, `curl`, `bash`, GNU coreutils and `flock` (util-linux).
 - An account for each CLI you want to use. See [Log in](#log-in).
 
 Clone the repository. Run all remaining commands from the checkout root.
@@ -143,6 +144,12 @@ These are the commands you need:
 - Exit a CLI or shell before you close its terminal. Otherwise it keeps running in the container until `just docker stop`.
 - In a [herdr](https://herdr.dev) pane, use the same `just run` commands. To let the agents use herdr too, see [herdr](#herdr).
 
+## Resume a host conversation
+
+Finish work and exit the host CLI. Run `just run shell`, then `cd my-project` to return to the same absolute path. Run `claude --resume` or `codex resume` and select the conversation. Only saved history carries over. Running tools and terminal state stay on the host.
+
+`shared` and `memory login` share history, as does `mode host` by default. With `memory separate`, host history is normally unavailable. You need neither herdr nor `sessions on` nor a whole-home mount.
+
 ## What is shared with the host
 
 | Host | Container | Mode |
@@ -169,7 +176,8 @@ To give the agents another directory of the host, name it, for example `just set
 
 - **With the home directory, the agents can read and change all your keys, passwords and personal files**, and files the host runs, such as `~/.bashrc`.
 - A directory keeps its absolute path and is read-write. For another path, or read-only, use `just setup mount DIR TARGET ro`; `TARGET` is an absolute path. Read-only prevents mistakes, but it is not a security boundary: an agent can use `sudo` in the privileged container to make the mount writable.
-- `just setup mount` lists the mounts. `just setup mount DIR off` and `just setup home off` undo them, and delete no files.
+- `just setup mount` lists only extra mounts and the whole home if enabled. Remove them with `just setup mount DIR off` and `just setup home off`. Files stay in place.
+- `DIR` must exist. A new mount replaces one at the same target. The container home and its ancestors are reserved. Startup may reject nested mounts with missing mount points.
 - For a profile, use `just in NAME mount` and `just in NAME home`. A new profile starts with the directories of the checkout, but without the home directory.
 
 With the home directory:
@@ -198,6 +206,7 @@ just setup memory separate
 just docker stop
 ```
 
+- Only standard sources switch automatically. Check warnings for directories still using custom `[[volumes]]` sources or extra mounts from `just setup mount`. They may still share logins and history.
 - The agents then use `data/memory/` in the checkout, which Git ignores. Log in again from the container.
 - By default, starting the container leaves the host's agent and GitHub CLI directories untouched. If you enable `just setup sessions on`, startup still creates `~/.claude/sessions` if needed.
 - When you mount the whole home directory with `just setup home` or `just in NAME home`, startup creates any missing agent and GitHub CLI directories on the host as mount points.
@@ -207,7 +216,7 @@ just docker stop
 To use another account with the host's memory, settings and history, run `just setup memory login`, then `just docker stop`. Only the logins are separate. To choose the CLIs, name them: `just setup memory login codex`.
 
 - Log in again from the container. Its logins are in `data/login/`; logging in or out there does not change the host's. They are only kept apart, not hidden: the agents can still read the host's logins.
-- Settings, memory and history that the host does not have yet are created there. Other new top-level files and directories stay in `data/login/`; those that the host gets later appear after `just docker stop`.
+- Settings, memory and history that the host does not have yet are created there. Other new top-level files and directories stay in `data/login/`; those that the host gets later appear after `just docker stop`. After a restart, files and nonempty directories in `data/login/` still take precedence over later host entries of the same name. Back up both before resolving conflicts.
 - Other logins are still the host's: `gh`, and any token in the shared settings, such as `apiKeyHelper` or `env` in `~/.claude/settings.json`. With such a token, Claude Code may still use the host's account.
 - `~/.claude.json` is copied only once, without its account. Later changes to it on either side, such as those of `claude mcp add --scope user`, do not reach the other.
 - Archive Codex conversations with the `codex archive` command in `just run shell`. Archiving in the Codex screen only fails; the conversation stays as it is.
@@ -216,9 +225,10 @@ To use another account with the host's memory, settings and history, run `just s
 
 ## Several workspaces
 
-One checkout can serve several workspaces at the same time. Give each a name and a directory, then put `just in NAME` before the command:
+Use `just in NAME` for each workspace. Names are 1–31 lowercase ASCII letters, digits, `-` or `_`, starting with a letter or digit. Create the directories first. Resolved paths cannot contain whitespace or colons.
 
 ```bash
+mkdir -p ~/projects/abc_ws ~/projects/work_ws
 just setup profile abc ~/projects/abc_ws
 just setup profile work ~/projects/work_ws separate
 just in abc claude
@@ -233,14 +243,16 @@ just in work stop
 - The settings are in `data/profile/NAME/setup.local.toml`, which starts as a copy of `setup.local.toml`. You can edit it; the changes apply after `just in NAME stop`.
 - Run `just setup profile` again to change the directory or the memory. After `just setup slug`, run `just in NAME stop` first, then `just setup profile`.
 - To remove a profile, stop it, then delete `data/profile/NAME/`. Separate logins and memory are in there.
+- For herdr and session messages, checkout switches supply defaults. A profile’s own settings take priority. Host mode uses its own switches. Run `just in NAME stop` for each affected profile.
 
 ## herdr
 
-With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. This applies to every profile of the checkout; for one profile, use `just in NAME herdr on` or `just in NAME herdr off`. `just setup herdr off` turns it off. Mounting the whole home also exposes the default socket in `~/.config/herdr`. To disconnect it, also run `just setup home off`.
+With `just setup herdr on`, the agents in the container can use the `herdr` of the pane they were started in, and herdr lists them as agents. Then run `just docker stop`, and start the container from a herdr pane. For a profile, override the default with `just in NAME herdr on` or `just in NAME herdr off`. `just setup herdr off` turns it off. Mounting the whole home also exposes the default socket in `~/.config/herdr`. To disconnect it, also run `just setup home off`.
 
 > [!WARNING]
 > The agents can then open panes on the host, type into every pane and read its output. They can run any command on the host as you, outside the container. The directory of herdr's socket is mounted too; for the default session it holds herdr's settings and logs, and the sockets of all named sessions.
 
+- Use an executable herdr on the host. `HERDR_SOCKET_PATH` must point to a live socket in a dedicated directory, such as `$XDG_RUNTIME_DIR/herdr/herdr.sock`. The container mounts the entire directory.
 - herdr lists `just run claude`, `just run codex` and `just run agy`, and `just in NAME` with a CLI, with their state: `working`, `blocked` when the agent waits for approval, `idle` or `done`. Use `herdr agent list`, `herdr agent get` or `herdr agent wait` in scripts.
 - herdr does not list a CLI that you start inside `just run shell`.
 - A pane that herdr opens is a shell on the host. To start an agent in the container from there, use `just run` in the checkout.
@@ -249,7 +261,7 @@ With `just setup herdr on`, the agents in the container can use the `herdr` of t
 
 ## Messages between sessions
 
-With `just setup sessions on`, then `just docker stop`, Claude Code sessions in the container, in other containers of this checkout and on the host can list each other and send messages, also with separate memory. This applies to every profile of the checkout; for one profile, use `just in NAME sessions on` or `just in NAME sessions off`. `just setup sessions off` turns it off.
+With `just setup sessions on`, then `just docker stop`, Claude Code sessions in the container, in other containers of this checkout and on the host can list each other and send messages, also with separate memory. For a profile, override the default with `just in NAME sessions on` or `just in NAME sessions off`. `just setup sessions off` turns it off.
 
 > [!WARNING]
 > The agents in the container can then send messages to your sessions on the host, and learn their names and directories. A session on the host may act on such a message with its own permissions, outside the container.
@@ -259,11 +271,11 @@ With `just setup sessions on`, then `just docker stop`, Claude Code sessions in 
 
 ## Host mode
 
-To use the container only for its separate logins, run `just setup mode host`, then `just docker stop`. Log in again from the container. Everything else is then as close to the host as possible. `just setup mode container` goes back to the original mode, with the settings from before.
+Run `just setup mode host`. To separate all three CLI logins, run `just setup memory login` next. Then run `just docker stop` and log in again for the selected CLIs. `just setup mode container` restores the previous settings.
 
 | | Original mode | Host mode |
 | --- | --- | --- |
-| Logins | Shared with the host | Separate, as with `just setup memory login` |
+| Logins | Shared with the host | Keeps the previous `memory login` selection (e.g. `just setup memory login codex` separates only Codex). Otherwise separates all three |
 | Network and host name | Its own | The host's |
 | Docker | Its own daemon, in a privileged container | The host's, through its socket; not privileged |
 | Files | The workspace and the agent directories | The whole home directory and `/tmp` |
@@ -288,13 +300,14 @@ Upgrading from rc4 preserves removed mounts and custom sources. Only `~/.config/
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `[[image.rules]]`, `[project] name` | `ai_agent` | Image and Compose project names; written by `just setup slug` |
+| `[[image.rules]]` | `ai_agent` | Image name |
+| `[project] name` | `""` | An empty project name gives `<DOCKER_HUB_USER>-ai_agent` by default |
 | `[[volumes]]` | Workspace and agent directories | Mounts; the first is the workspace, written by `just setup workspace`; the agent directories by `just setup memory` |
 | `[[build.args]]` | Taiwan mirrors, `Asia/Taipei` | APT mirrors and time zone |
 | `[network] mode` | `bridge` | The inner Docker needs it under rootless Docker |
 | `[security] privileged` | `true` | The inner Docker needs it; under rootless Docker, the CLIs too |
 
-Without `just setup workspace`, the workspace is the nearest parent directory whose name ends in `_ws`, or the checkout itself. All settings are described in [`.base/README.md`](.base/README.md).
+`just setup slug` sets both names to `ai_agent-<hash>` using the first 12 hex digits of a hash of the physical checkout path. Without `just setup workspace`, a `docker_XXX` checkout first looks for a sibling `XXX_ws`. Otherwise the search starts at the checkout and goes up to the nearest directory ending in `_ws`, falling back to the checkout. All settings are in [`.base/README.md`](.base/README.md).
 
 ## Rootless Docker
 
@@ -308,24 +321,26 @@ just docker exec as-host-user python3 script.py
 
 ## Update
 
-Run `git pull` or extract the new archive over the existing checkout. Both preserve `setup.local.toml` and `data/`. Run `just docker build`, then `just docker stop`. For each profile, also run `just in NAME stop`.
+Back up `setup.local.toml` and `data/` first. For Git, run `git pull`. For an archive, extract elsewhere and copy the **contents** of the versioned directory, including hidden files, into the existing checkout. Files removed upstream may remain. Then run `just docker build`, `just docker stop` and `just in NAME stop` for each profile.
 
 The versions are pinned in the [`Dockerfile`](Dockerfile) and the CLIs do not update themselves. Edit the npm versions, or `AGY_URL` and `AGY_SHA512` from the [`agy` manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json), then run `just docker build` and `just docker stop`. The next `just run` starts the new versions.
 
 ## Clean up
 
-Remove the container and the image.
+Check the checkout path with `pwd -P` and `WS_PATH` in `.env.generated` and each `data/profile/NAME/.env.generated`. Move projects out of the checkout and back up `data/` (including logins and memory). Stop all containers.
 
 ```bash
 just docker stop
+for dir in data/profile/*; do [ ! -f "$dir/setup.local.toml" ] || just in "${dir##*/}" stop; done
+```
+
+To delete persistent Docker data, use `just setup docker-data clean DIR` or `just in NAME docker-data clean DIR` for each selected directory while the settings and image still exist. Then remove the image.
+
+```bash
 docker rmi "$(sed -n 's/^DOCKER_HUB_USER=//p' .env.generated)/$(sed -n 's/^IMAGE_NAME=//p' .env.generated):devel"
 ```
 
-Then delete the checkout. **If the workspace is the checkout or inside it, move your projects out first; they are deleted too.** So are separate logins and memory in `data/memory/`, `data/login/` and `data/profile/`. Stop every profile first, with `just in NAME stop`. `grep ^WS_PATH= .env.generated` shows the workspace.
-
-```bash
-cd .. && rm -rf ai_agent
-```
+Leave the checkout and manually delete only the exact directory you verified, including any version suffix.
 
 These stay on the host: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.config/gh` with shared logins and memory, projects outside the checkout, `just`, the `:test` image if you built it, and Docker's build cache with the `test-tools` and `config-gen` images, which other repositories of this organization also use.
 

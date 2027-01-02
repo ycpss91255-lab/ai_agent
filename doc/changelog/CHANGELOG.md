@@ -5,6 +5,10 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `just setup memory separate` warns when custom sources or extra mounts keep directories outside separate memory. The four READMEs cover these exceptions, host login selection, conversation history, profile overrides, archive updates and safe cleanup (#144).
+
 ## [v3.0.0]
 
 One container runs Claude Code, OpenAI Codex and Antigravity CLI with the host's memory, settings and logins. The repository now builds on [base](https://github.com/ycpss91255-lab/base) v0.43.0-rc9.
